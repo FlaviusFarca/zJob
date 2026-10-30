@@ -6,6 +6,7 @@ import Navbar from './components/Navbar'
 
 /* ── Lazy-loaded pages (code-split per route) ── */
 const AuthPage = lazy(() => import('./pages/AuthPage'))
+const HomePage = lazy(() => import('./pages/HomePage'))
 const DashboardPage = lazy(() => import('./pages/DashboardPage'))
 const AddCompanyPage = lazy(() => import('./pages/AddCompanyPage'))
 const CompanyStatusPage = lazy(() => import('./pages/CompanyStatusPage'))
@@ -40,7 +41,7 @@ export default function App() {
       <Suspense fallback={<PageLoader />}>
         <Routes>
           {/* Public Routes */}
-          <Route path="/" element={<AuthPage />} />
+          <Route path="/" element={<HomePage />} />
           <Route path="/auth" element={<AuthPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/p/:username" element={<PublicProfilePage />} />

@@ -25,4 +25,10 @@ i18n
     }
   })
 
+i18n.on('languageChanged', (language) => {
+  if (typeof document !== 'undefined') document.documentElement.lang = language
+})
+
+if (typeof document !== 'undefined') document.documentElement.lang = i18n.resolvedLanguage || i18n.language
+
 export default i18n

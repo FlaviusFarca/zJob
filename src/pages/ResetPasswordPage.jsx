@@ -93,8 +93,9 @@ export default function ResetPasswordPage() {
                   </div>
 
                   <div className="auth-field">
-                    <label className="auth-field__label">{t('auth.new_password_label', 'Noua Parolă')}</label>
+                    <label className="auth-field__label" htmlFor="reset-password">{t('auth.new_password_label', 'Noua Parolă')}</label>
                     <input 
+                      id="reset-password"
                       type="password" 
                       required 
                       placeholder={t('auth.password_rules', 'Minim 8 caractere')} 

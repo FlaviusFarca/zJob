@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import LanguageSwitcher from './LanguageSwitcher'
 
 function NotificationBell({ profile }) {
+  const { t, i18n } = useTranslation()
   const [notifications, setNotifications] = useState([])
   const [isOpen, setIsOpen] = useState(false)
   const dropdownRef = useRef(null)
@@ -79,26 +80,26 @@ function NotificationBell({ profile }) {
       {isOpen && (
         <div style={{ position: 'absolute', top: '45px', right: '0', width: '320px', background: 'var(--c-bg)', border: '1px solid var(--c-border)', borderRadius: 'var(--radius-md)', boxShadow: 'var(--shadow-md)', zIndex: 100 }}>
           <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--c-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h4 style={{ margin: 0, fontSize: '14px' }}>Notificări</h4>
+            <h4 style={{ margin: 0, fontSize: '14px' }}>{t('nav.notifications')}</h4>
             {unreadCount > 0 && (
               <button onClick={markAllAsRead} style={{ background: 'none', border: 'none', color: 'var(--c-accent)', fontSize: '12px', cursor: 'pointer' }}>
-                Marchează tot ca citit
+                {t('nav.mark_all_read')}
               </button>
             )}
           </div>
           <div style={{ maxHeight: '300px', overflowY: 'auto' }}>
             {notifications.length === 0 ? (
-              <div style={{ padding: '24px', textAlign: 'center', color: 'var(--c-text-secondary)', fontSize: '13px' }}>Nu ai notificări noi.</div>
+              <div style={{ padding: '24px', textAlign: 'center', color: 'var(--c-text-secondary)', fontSize: '13px' }}>{t('nav.no_notifications')}</div>
             ) : (
               notifications.map(n => (
                 <div key={n.id} style={{ padding: '12px 16px', borderBottom: '1px solid var(--c-border)', background: n.is_read ? 'transparent' : 'rgba(52, 211, 153, 0.05)', display: 'flex', gap: '12px' }}>
                   <div style={{ flex: 1 }}>
                     <div style={{ fontWeight: 600, fontSize: '13px', color: 'var(--c-dark)', marginBottom: '4px' }}>{n.title}</div>
                     <div style={{ fontSize: '12px', color: 'var(--c-text-secondary)', marginBottom: '8px' }}>{n.message}</div>
-                    <div style={{ fontSize: '10px', color: 'var(--c-text-secondary)' }}>{new Date(n.created_at).toLocaleString('ro-RO')}</div>
+                    <div style={{ fontSize: '10px', color: 'var(--c-text-secondary)' }}>{new Date(n.created_at).toLocaleString(i18n.resolvedLanguage === 'en' ? 'en-GB' : 'ro-RO')}</div>
                   </div>
                   {!n.is_read && (
-                    <button onClick={() => handleMarkAsRead(n.id)} style={{ background: 'none', border: 'none', color: 'var(--c-accent)', cursor: 'pointer' }} title="Marchează ca citit">
+                    <button onClick={() => handleMarkAsRead(n.id)} style={{ background: 'none', border: 'none', color: 'var(--c-accent)', cursor: 'pointer' }} title={t('nav.mark_read')} aria-label={t('nav.mark_read')}>
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="8"/></svg>
                     </button>
                   )}
@@ -117,11 +118,11 @@ function Navbar() {
   const location = useLocation()
   const { t } = useTranslation()
 
-  if (location.pathname === '/' || location.pathname === '/auth' || location.pathname === '/reset-password') {
+  if (location.pathname === '/auth' || location.pathname === '/reset-password') {
     return null
   }
 
-  let homeLink = '/dashboard'
+  let homeLink = user ? '/dashboard' : '/'
   if (profile?.role === 'candidat') {
     homeLink = '/jobs'
   }
@@ -137,6 +138,12 @@ function Navbar() {
           zJob
         </Link>
         
+        {!user && (
+          <nav className="dash-topbar__menu">
+            <NavLink to="/jobs" className="public-nav-link">{t('nav.jobs')}</NavLink>
+          </nav>
+        )}
+
         {profile?.role === 'candidat' && (
           <nav className="dash-topbar__menu">
             <NavLink 
@@ -150,7 +157,7 @@ function Navbar() {
                 transition: 'all 0.2s'
               })}
             >
-              Dashboard
+              {t('nav.dashboard')}
             </NavLink>
             <NavLink 
               to="/jobs" 
@@ -163,7 +170,7 @@ function Navbar() {
                 transition: 'all 0.2s'
               })}
             >
-              Joburi
+              {t('nav.jobs')}
             </NavLink>
             <NavLink 
               to="/applications" 
@@ -176,7 +183,7 @@ function Navbar() {
                 transition: 'all 0.2s'
               })}
             >
-              Aplicații
+              {t('nav.applications')}
             </NavLink>
             <NavLink 
               to="/alerts" 
@@ -189,7 +196,7 @@ function Navbar() {
                 transition: 'all 0.2s'
               })}
             >
-              Alerte
+              {t('nav.alerts')}
             </NavLink>
             <NavLink 
               to="/saved-jobs" 
@@ -202,7 +209,7 @@ function Navbar() {
                 transition: 'all 0.2s'
               })}
             >
-              Joburi Salvate
+              {t('nav.saved_jobs')}
             </NavLink>
           </nav>
         )}

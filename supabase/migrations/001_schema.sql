@@ -138,7 +138,11 @@ begin
     new.id,
     coalesce(new.raw_user_meta_data->>'first_name', ''),
     coalesce(new.raw_user_meta_data->>'last_name',  ''),
-    coalesce(new.raw_user_meta_data->>'role',        'candidat')
+    case
+      when new.raw_user_meta_data->>'role' in ('candidat', 'angajator')
+        then new.raw_user_meta_data->>'role'
+      else 'candidat'
+    end
   );
   return new;
 end;

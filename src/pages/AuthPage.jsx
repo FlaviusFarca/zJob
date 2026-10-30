@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabaseClient'
 import LanguageSwitcher from '../components/LanguageSwitcher'
 import { useTranslation } from 'react-i18next'
@@ -8,16 +8,17 @@ import { useAuth } from '../lib/AuthProvider'
 /* ─── reusable form primitives ─── */
 
 function Field({ label, children }) {
+  const fieldId = children.props.id || `auth-${children.props.name}`
   return (
     <div className="auth-field">
-      <label className="auth-field__label">{label}</label>
+      <label className="auth-field__label" htmlFor={fieldId}>{label}</label>
       {children}
     </div>
   )
 }
 
 function Input(props) {
-  return <input {...props} className="auth-input" />
+  return <input {...props} id={props.id || `auth-${props.name}`} className="auth-input" />
 }
 
 /* ─── main component ─── */
@@ -25,10 +26,11 @@ function Input(props) {
 export default function AuthPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const authReady = Boolean(supabase)
   const { user, profile, loading: authLoading } = useAuth()
-  const [panel, setPanel] = useState('login')
-  const [role, setRole] = useState('candidat')
+  const [panel, setPanel] = useState(() => searchParams.get('mode') === 'register' ? 'register' : 'login')
+  const [role, setRole] = useState(() => searchParams.get('role') === 'angajator' ? 'angajator' : 'candidat')
   const [form, setForm] = useState({ email: '', password: '', firstName: '', lastName: '' })
   const [rememberMe, setRememberMe] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -258,6 +260,7 @@ export default function AuthPage() {
                           type="button"
                           onClick={() => setRole(item.id)}
                           className={`auth-role-btn ${role === item.id ? 'auth-role-btn--active' : ''}`}
+                          aria-pressed={role === item.id}
                         >
                           <span className="auth-role-btn__icon">{item.icon}</span>
                           {item.label}

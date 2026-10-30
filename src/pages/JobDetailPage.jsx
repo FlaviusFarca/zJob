@@ -3,10 +3,12 @@ import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../lib/AuthProvider'
 import { supabase } from '../lib/supabaseClient'
 import FavoriteStar from '../components/FavoriteStar'
+import { useTranslation } from 'react-i18next'
 
 export default function JobDetailPage() {
   const { id } = useParams()
   const { user, profile } = useAuth()
+  const { t, i18n } = useTranslation()
   
   const [job, setJob] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -42,6 +44,20 @@ export default function JobDetailPage() {
   const [hasApplied, setHasApplied] = useState(false)
   const [isSaved, setIsSaved] = useState(false)
   const [savingJob, setSavingJob] = useState(false)
+  const [saveError, setSaveError] = useState('')
+
+  useEffect(() => {
+    if (!job) return undefined
+    const previousTitle = document.title
+    const descriptionTag = document.querySelector('meta[name="description"]')
+    const previousDescription = descriptionTag?.getAttribute('content')
+    document.title = `${job.title} — ${job.companies?.name || 'zJob'}`
+    if (descriptionTag) descriptionTag.setAttribute('content', (job.description || job.title).replace(/\s+/g, ' ').slice(0, 160))
+    return () => {
+      document.title = previousTitle
+      if (descriptionTag && previousDescription !== null) descriptionTag.setAttribute('content', previousDescription)
+    }
+  }, [job])
 
   useEffect(() => {
     async function fetchJob() {
@@ -94,22 +110,26 @@ export default function JobDetailPage() {
   const handleSaveJob = async () => {
     if (!profile || profile.role !== 'candidat') return
     setSavingJob(true)
+    setSaveError('')
     try {
-      if (isSaved) {
-        await supabase
+      const { error } = isSaved
+        ? await supabase
           .from('saved_jobs')
           .delete()
           .eq('job_id', id)
           .eq('candidate_id', profile.id)
-        setIsSaved(false)
-      } else {
-        await supabase
+        : await supabase
           .from('saved_jobs')
           .insert({ job_id: id, candidate_id: profile.id })
-        setIsSaved(true)
+
+      if (error) {
+        setSaveError(t('jobDetail.save_error'))
+      } else {
+        setIsSaved(!isSaved)
       }
     } catch (err) {
       console.error(err)
+      setSaveError(t('jobDetail.save_error'))
     } finally {
       setSavingJob(false)
     }
@@ -153,22 +173,22 @@ export default function JobDetailPage() {
 
   const formatExperience = (exp) => {
     const map = {
-      'fara experienta': 'Fără experiență',
-      'entry': 'Entry-level (0-2 ani)',
-      'mid': 'Mid-level (2-5 ani)',
-      'senior': 'Senior (5+ ani)',
-      'executiv': 'Executiv / Director'
+      'fara experienta': t('jobBoard.no_experience'),
+      'entry': t('jobBoard.entry'),
+      'mid': t('jobBoard.mid'),
+      'senior': t('jobBoard.senior'),
+      'executiv': t('jobBoard.executive')
     }
     return map[exp] || exp
   }
 
-  if (loading) return <div className="dash-loading">Se încarcă detaliile...</div>
-  if (!job) return <div className="dash-loading">Jobul nu a fost găsit.</div>
+  if (loading) return <div className="dash-loading">{t('jobDetail.loading')}</div>
+  if (!job) return <div className="dash-loading">{t('jobDetail.not_found')}</div>
 
   return (
     <div className="dash-layout job-detail-layout">
       <main className="dash-main job-detail-page">
-        <Link to="/jobs" className="job-detail__back">← Înapoi la joburi</Link>
+        <Link to="/jobs" className="job-detail__back">← {t('jobDetail.back')}</Link>
         
         <article className="job-detail__surface">
           <div className="job-detail__header">
@@ -180,15 +200,15 @@ export default function JobDetailPage() {
             </div>
 
             {(!user || !profile) ? (
-              <Link to="/auth" className="auth-btn auth-btn--primary" style={{ width: 'auto', padding: '10px 24px' }}>Autentifică-te pentru a aplica</Link>
+              <Link to="/auth" className="auth-btn auth-btn--primary" style={{ width: 'auto', padding: '10px 24px' }}>{t('jobDetail.sign_in_apply')}</Link>
             ) : profile.role === 'candidat' ? (
               <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
                 <button 
                   onClick={handleSaveJob}
                   disabled={savingJob}
                   className={`auth-btn auth-btn--secondary job-detail__favorite ${isSaved ? 'job-detail__favorite--saved' : ''}`}
-                  title={isSaved ? 'Șterge din Favorite' : 'Salvează Job'}
-                  aria-label={isSaved ? 'Elimină jobul din favorite' : 'Adaugă jobul la favorite'}
+                  title={isSaved ? t('jobDetail.remove_saved') : t('jobDetail.save_job')}
+                  aria-label={isSaved ? t('jobDetail.remove_saved') : t('jobDetail.save_job')}
                   aria-pressed={isSaved}
                 >
                   <FavoriteStar size={20} filled={isSaved} />
@@ -196,68 +216,70 @@ export default function JobDetailPage() {
 
                 {hasApplied ? (
                   <button className="auth-btn auth-btn--secondary" disabled style={{ width: 'auto', padding: '10px 24px', cursor: 'not-allowed', opacity: 0.7 }}>
-                    Ai aplicat deja
+                    {t('jobDetail.already_applied')}
                   </button>
                 ) : (
                   <button onClick={() => setApplyModalOpen(true)} className="auth-btn auth-btn--primary" style={{ width: 'auto', padding: '10px 24px' }}>
-                    Aplică Acum
+                    {t('jobDetail.apply_now')}
                   </button>
                 )}
               </div>
             ) : null}
           </div>
 
+          {saveError && <p className="jb-filter-warning" role="alert">{saveError}</p>}
+
           <div className="job-detail__metadata">
             <div>
-              <span style={{ display: 'block', fontSize: '12px', color: '#64748b', textTransform: 'uppercase', fontWeight: '700', marginBottom: '4px' }}>Locație</span>
-              <span style={{ fontWeight: '500' }}>{[job.city, job.country].filter(Boolean).join(', ') || (job.work_mode === 'remote' || job.is_remote ? 'Oriunde' : 'Locație nespecificată')}</span>
+              <span style={{ display: 'block', fontSize: '12px', color: '#64748b', textTransform: 'uppercase', fontWeight: '700', marginBottom: '4px' }}>{t('jobDetail.location')}</span>
+              <span style={{ fontWeight: '500' }}>{[job.city, job.country].filter(Boolean).join(', ') || (job.work_mode === 'remote' || job.is_remote ? t('jobBoard.anywhere') : t('jobBoard.location_unspecified'))}</span>
             </div>
             <div>
-              <span className="job-detail__meta-label">Mod de lucru</span>
-              <span className="job-detail__work-mode">{job.work_mode === 'hybrid' ? 'Hybrid' : job.work_mode === 'remote' || job.is_remote ? 'Remote' : 'On-site'}</span>
+              <span className="job-detail__meta-label">{t('jobDetail.work_mode')}</span>
+              <span className="job-detail__work-mode">{job.work_mode === 'hybrid' ? t('jobBoard.hybrid') : job.work_mode === 'remote' || job.is_remote ? t('jobBoard.remote') : t('jobBoard.on_site')}</span>
             </div>
             <div>
-              <span style={{ display: 'block', fontSize: '12px', color: '#64748b', textTransform: 'uppercase', fontWeight: '700', marginBottom: '4px' }}>Tip Job</span>
+              <span style={{ display: 'block', fontSize: '12px', color: '#64748b', textTransform: 'uppercase', fontWeight: '700', marginBottom: '4px' }}>{t('jobDetail.job_type')}</span>
               <span style={{ fontWeight: '500' }}>{job.job_type}</span>
             </div>
             <div>
-              <span style={{ display: 'block', fontSize: '12px', color: '#64748b', textTransform: 'uppercase', fontWeight: '700', marginBottom: '4px' }}>Experiență</span>
+              <span style={{ display: 'block', fontSize: '12px', color: '#64748b', textTransform: 'uppercase', fontWeight: '700', marginBottom: '4px' }}>{t('jobDetail.experience')}</span>
               <span style={{ fontWeight: '500' }}>{formatExperience(job.experience_level)}</span>
             </div>
             {(job.salary_min || job.salary_max) && (
               <div>
-                <span style={{ display: 'block', fontSize: '12px', color: '#64748b', textTransform: 'uppercase', fontWeight: '700', marginBottom: '4px' }}>Salariu</span>
+                <span style={{ display: 'block', fontSize: '12px', color: '#64748b', textTransform: 'uppercase', fontWeight: '700', marginBottom: '4px' }}>{t('jobDetail.salary')}</span>
                 <span style={{ fontWeight: '600', color: 'var(--c-accent)' }}>
                   {job.salary_min && job.salary_max
-                    ? `${job.salary_min.toLocaleString()} – ${job.salary_max.toLocaleString()} RON/lună`
+                    ? `${job.salary_min.toLocaleString()} – ${job.salary_max.toLocaleString()} RON/${t('jobDetail.month')}`
                     : job.salary_min
-                    ? `De la ${job.salary_min.toLocaleString()} RON/lună`
-                    : `Până la ${job.salary_max.toLocaleString()} RON/lună`
+                    ? `${t('jobBoard.from')} ${job.salary_min.toLocaleString()} RON/${t('jobDetail.month')}`
+                    : `${t('jobBoard.up_to')} ${job.salary_max.toLocaleString()} RON/${t('jobDetail.month')}`
                   }
                 </span>
               </div>
             )}
             <div>
-              <span style={{ display: 'block', fontSize: '12px', color: '#64748b', textTransform: 'uppercase', fontWeight: '700', marginBottom: '4px' }}>Postat la</span>
-              <span style={{ fontWeight: '500' }}>{new Date(job.created_at).toLocaleDateString('ro-RO')}</span>
+              <span style={{ display: 'block', fontSize: '12px', color: '#64748b', textTransform: 'uppercase', fontWeight: '700', marginBottom: '4px' }}>{t('jobDetail.posted')}</span>
+              <span style={{ fontWeight: '500' }}>{new Date(job.created_at).toLocaleDateString(i18n.resolvedLanguage === 'en' ? 'en-GB' : 'ro-RO')}</span>
             </div>
           </div>
 
           <div className="job-detail__sections">
             <section className="job-detail__section">
-              <h2>Despre rol</h2>
+              <h2>{t('jobDetail.about')}</h2>
               <div>{job.description}</div>
             </section>
             {job.responsibilities?.trim() && <section className="job-detail__section">
-              <h2>Responsabilități</h2>
+              <h2>{t('jobDetail.responsibilities')}</h2>
               <div>{job.responsibilities}</div>
             </section>}
             {job.requirements?.trim() && <section className="job-detail__section">
-              <h2>Cerințe</h2>
+              <h2>{t('jobDetail.requirements')}</h2>
               <div>{job.requirements}</div>
             </section>}
             {job.benefits?.trim() && <section className="job-detail__section">
-              <h2>Beneficii</h2>
+              <h2>{t('jobDetail.benefits')}</h2>
               <div>{job.benefits}</div>
             </section>}
           </div>

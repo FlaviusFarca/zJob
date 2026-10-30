@@ -1,16 +1,9 @@
 import { useEffect, useState, useMemo, useCallback, useRef } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabaseClient'
 import { useAuth } from '../lib/AuthProvider'
 import FavoriteStar from '../components/FavoriteStar'
-
-const EXP_LABELS = {
-  'fara experienta': 'Fara experienta',
-  'entry': 'Entry-level',
-  'mid': 'Mid-level',
-  'senior': 'Senior',
-  'executiv': 'Executiv'
-}
+import { useTranslation } from 'react-i18next'
 
 const FILTERS_STORAGE_KEY = 'jobusor:job-board-filters'
 const RETURN_SCROLL_KEY = 'jobusor:job-board-return-scroll'
@@ -42,7 +35,7 @@ function readViewedJobIds(profileId) {
   }
 }
 
-function MultiSelectFilter({ label, name, options, selected, placeholder, onToggle }) {
+function MultiSelectFilter({ label, name, options, selected, placeholder, hint, onToggle }) {
   const [open, setOpen] = useState(false)
   const filterRef = useRef(null)
   const selectedOptions = options.filter(option => selected.includes(option.value))
@@ -65,11 +58,12 @@ function MultiSelectFilter({ label, name, options, selected, placeholder, onTogg
 
   return (
     <div className="jb-field">
-      <span className="jb-field__label">{label}</span>
+      <span className="jb-field__label" id={`${name}-filter-label`}>{label}</span>
       <div className="jb-multiselect" ref={filterRef}>
         <button
           type="button"
           className="jb-select jb-multiselect__trigger"
+          aria-labelledby={`${name}-filter-label`}
           aria-haspopup="true"
           aria-expanded={open}
           onClick={() => setOpen(value => !value)}
@@ -82,7 +76,7 @@ function MultiSelectFilter({ label, name, options, selected, placeholder, onTogg
             <path d="m6 9 6 6 6-6" />
           </svg>
         </button>
-        <span className="jb-field__hint">Poți selecta mai multe opțiuni.</span>
+        <span className="jb-field__hint">{hint}</span>
         {open && (
           <div className="jb-multiselect__menu" role="group" aria-label={label}>
             {options.map(option => (
@@ -103,8 +97,10 @@ function MultiSelectFilter({ label, name, options, selected, placeholder, onTogg
 }
 
 export default function JobBoardPage() {
+  const { t } = useTranslation()
   const { profile } = useAuth()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const [jobs, setJobs] = useState([])
   const [savedJobs, setSavedJobs] = useState(new Set())
   const [appliedJobs, setAppliedJobs] = useState(new Set())
@@ -112,10 +108,15 @@ export default function JobBoardPage() {
   const [loading, setLoading] = useState(true)
   const [jobsError, setJobsError] = useState('')
   const [legacyModeWarning, setLegacyModeWarning] = useState(false)
+  const [saveError, setSaveError] = useState('')
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [availableLocations, setAvailableLocations] = useState({})
   const jobsRequestRef = useRef(0)
 
-  const [filters, setFilters] = useState(readSavedFilters)
+  const [filters, setFilters] = useState(() => {
+    const saved = readSavedFilters()
+    return searchParams.has('search') ? { ...saved, search: searchParams.get('search') || '' } : saved
+  })
   const [returnScrollPosition] = useState(() => {
     const saved = sessionStorage.getItem(RETURN_SCROLL_KEY)
     sessionStorage.removeItem(RETURN_SCROLL_KEY)
@@ -173,7 +174,8 @@ export default function JobBoardPage() {
   }, [])
 
   useEffect(() => {
-    fetchJobs()
+    const timer = window.setTimeout(fetchJobs, filters.search.trim() ? 300 : 0)
+    return () => window.clearTimeout(timer)
   }, [filters])
 
   async function fetchJobs() {
@@ -227,7 +229,7 @@ export default function JobBoardPage() {
       if (fallbackModes.length === 0) {
         if (requestId !== jobsRequestRef.current) return
         setJobs([])
-        setJobsError('Filtrul Hybrid necesită actualizarea structurii bazei de date. Aplică migrarea 015 pentru a-l folosi.')
+        setJobsError(t('jobBoard.hybrid_unavailable'))
         setLoading(false)
         return
       }
@@ -254,7 +256,7 @@ export default function JobBoardPage() {
     } else {
       console.error(error)
       setJobs([])
-      setJobsError('Nu am putut încărca joburile. Verifică filtrele și încearcă din nou.')
+      setJobsError(t('jobBoard.load_error_copy'))
     }
     
     setLoading(false)
@@ -270,17 +272,22 @@ export default function JobBoardPage() {
     }
 
     const isSaved = savedJobs.has(jobId)
-    const newSaved = new Set(savedJobs)
-    
-    if (isSaved) {
-      newSaved.delete(jobId)
-      setSavedJobs(newSaved)
-      await supabase.from('saved_jobs').delete().match({ candidate_id: profile.id, job_id: jobId })
-    } else {
-      newSaved.add(jobId)
-      setSavedJobs(newSaved)
-      await supabase.from('saved_jobs').insert({ candidate_id: profile.id, job_id: jobId })
+    setSaveError('')
+    const { error } = isSaved
+      ? await supabase.from('saved_jobs').delete().match({ candidate_id: profile.id, job_id: jobId })
+      : await supabase.from('saved_jobs').insert({ candidate_id: profile.id, job_id: jobId })
+
+    if (error) {
+      setSaveError(t('jobBoard.save_error'))
+      return
     }
+
+    setSavedJobs(current => {
+      const next = new Set(current)
+      if (isSaved) next.delete(jobId)
+      else next.add(jobId)
+      return next
+    })
   }
 
   const handleFilterChange = useCallback((e) => {
@@ -317,6 +324,7 @@ export default function JobBoardPage() {
 
   const requiresCity = filters.work_modes.some(mode => mode === 'on-site' || mode === 'hybrid')
   const citySelectionMissing = requiresCity && (!filters.country || !filters.city)
+  const activeFilterCount = filters.work_modes.length + filters.experience_level.length + filters.job_type.length + Number(Boolean(filters.country)) + Number(Boolean(filters.city))
 
   const rememberListPosition = () => {
     sessionStorage.setItem(RETURN_SCROLL_KEY, String(window.scrollY))
@@ -324,83 +332,95 @@ export default function JobBoardPage() {
 
   return (
     <div className="dash-layout jb-layout">
+      <div className="jb-mobile-toolbar">
+        <label className="sr-only" htmlFor="mobile-job-search">{t('jobBoard.keyword')}</label>
+        <input id="mobile-job-search" type="search" name="search" value={filters.search} onChange={handleFilterChange} placeholder={t('jobBoard.keyword_placeholder')} />
+        <button type="button" onClick={() => setFiltersOpen(open => !open)} aria-expanded={filtersOpen} aria-controls="job-board-filters">
+          {filtersOpen ? t('jobBoard.hide_filters') : t('jobBoard.filters')}
+          {activeFilterCount > 0 && <span className="jb-mobile-toolbar__count">{activeFilterCount}</span>}
+        </button>
+      </div>
       
       {/* Sidebar Filters */}
-      <aside className="jb-sidebar">
-        <h2 className="jb-sidebar__title">Filtreaza joburile</h2>
+      <aside id="job-board-filters" className={`jb-sidebar ${filtersOpen ? 'jb-sidebar--open' : ''}`}>
+        <h2 className="jb-sidebar__title">{t('jobBoard.filter_jobs')}</h2>
 
         {/* Free text search */}
         <div className="jb-field">
-          <label className="jb-field__label">Cauta dupa cuvant cheie</label>
+          <label className="jb-field__label" htmlFor="filter-keyword">{t('jobBoard.keyword')}</label>
           <input
+            id="filter-keyword"
             type="text"
             name="search"
             value={filters.search}
             onChange={handleFilterChange}
-            placeholder="Ex: React, Python, Manager..."
+            placeholder={t('jobBoard.keyword_placeholder')}
             className="jb-select"
             style={{ padding: '8px 12px' }}
           />
         </div>
 
         <MultiSelectFilter
-          label="Mod de lucru"
+          label={t('jobBoard.work_mode')}
           name="work_modes"
           selected={filters.work_modes}
-          placeholder="Toate modurile"
+          placeholder={t('jobBoard.all_work_modes')}
+          hint={t('jobBoard.multi_hint')}
           onToggle={toggleMultiFilter}
           options={[
-            { value: 'on-site', label: 'On-site' },
-            { value: 'hybrid', label: 'Hybrid' },
-            { value: 'remote', label: 'Remote' },
+            { value: 'on-site', label: t('jobBoard.on_site') },
+            { value: 'hybrid', label: t('jobBoard.hybrid') },
+            { value: 'remote', label: t('jobBoard.remote') },
           ]}
         />
-          {filters.work_modes.includes('remote') && <p className="jb-field__hint jb-field__remote-hint">La Remote, locația este opțională. Alege o țară sau un oraș dacă vrei să restrângi rezultatele.</p>}
+          {filters.work_modes.includes('remote') && <p className="jb-field__hint jb-field__remote-hint">{t('jobBoard.remote_location_hint')}</p>}
 
         <div className="jb-field">
-          <label className="jb-field__label" htmlFor="filter-country">Țara{requiresCity ? ' *' : ''}</label>
+          <label className="jb-field__label" htmlFor="filter-country">{t('jobBoard.country')}{requiresCity ? ' *' : ''}</label>
           <select id="filter-country" name="country" value={filters.country} onChange={handleCountryChange} className="jb-select" aria-required={requiresCity}>
-            <option value="">{requiresCity ? 'Alege o țară' : 'Toate țările'}</option>
+            <option value="">{requiresCity ? t('jobBoard.choose_country') : t('jobBoard.all_countries')}</option>
             {sortedCountries.map(country => (
               <option key={country} value={country}>{country}</option>
             ))}
           </select>
-          <p className="jb-field__hint">Alege o țară pentru a putea filtra după oraș.</p>
+          <p className="jb-field__hint">{t('jobBoard.country_hint')}</p>
         </div>
 
         <div className={`jb-field ${!filters.country ? 'jb-field--dependent' : ''}`}>
-          <label className="jb-field__label" htmlFor="filter-city">Oraș{requiresCity ? ' *' : ''}</label>
+          <label className="jb-field__label" htmlFor="filter-city">{t('jobBoard.city')}{requiresCity ? ' *' : ''}</label>
           <select id="filter-city" name="city" value={filters.city} onChange={handleFilterChange} disabled={!filters.country} className="jb-select" aria-required={requiresCity} aria-describedby="city-filter-hint">
-            <option value="">{!filters.country ? 'Selectează mai întâi o țară' : requiresCity ? 'Alege un oraș' : 'Toate orașele'}</option>
+            <option value="">{!filters.country ? t('jobBoard.choose_country_first') : requiresCity ? t('jobBoard.choose_city') : t('jobBoard.all_cities')}</option>
             {citiesForCountry.map(city => (
               <option key={city} value={city}>{city}</option>
             ))}
           </select>
           <p className="jb-field__hint" id="city-filter-hint">
-            {citySelectionMissing ? 'Pentru On-site și Hybrid, alege țara și orașul ca să vezi rezultatele.' : filters.country ? `Orașe disponibile în ${filters.country}.` : 'Filtrul de oraș se activează după alegerea țării.'}
+            {citySelectionMissing ? t('jobBoard.city_required_hint') : filters.country ? t('jobBoard.city_available_hint', { country: filters.country }) : t('jobBoard.city_disabled_hint')}
           </p>
         </div>
 
         <MultiSelectFilter
-          label="Nivel de experiență"
+          label={t('jobBoard.experience')}
           name="experience_level"
           selected={filters.experience_level}
-          placeholder="Toate nivelurile"
+          placeholder={t('jobBoard.all_experience')}
+          hint={t('jobBoard.multi_hint')}
           onToggle={toggleMultiFilter}
           options={[
-            { value: 'fara experienta', label: 'Fără experiență' },
-            { value: 'entry', label: 'Entry-level' },
-            { value: 'mid', label: 'Mid-level' },
-            { value: 'senior', label: 'Senior' },
-            { value: 'executiv', label: 'Executiv' },
+            { value: 'fara experienta', label: t('jobBoard.no_experience') },
+            { value: 'entry', label: t('jobBoard.entry') },
+            { value: 'mid', label: t('jobBoard.mid') },
+            { value: 'senior', label: t('jobBoard.senior') },
+            { value: 'executiv', label: t('jobBoard.executive') },
           ]}
         />
 
         <MultiSelectFilter
-          label="Tip job"
+          label={t('jobBoard.job_type')}
           name="job_type"
           selected={filters.job_type}
-          placeholder="Toate tipurile"
+          placeholder={t('jobBoard.all_job_types')}
+          hint={t('jobBoard.multi_hint')}
           onToggle={toggleMultiFilter}
           options={[
             { value: 'full-time', label: 'Full-time' },
@@ -411,15 +431,16 @@ export default function JobBoardPage() {
         />
         
         <button onClick={resetFilters} className="jb-reset-btn">
-          Reseteaza filtrele
+          {t('jobBoard.reset_filters')}
         </button>
       </aside>
 
       {/* Main List */}
       <main className="jb-main">
-        <h1 className="jb-main__title">Joburi disponibile</h1>
-        <p className="jb-main__subtitle">Afisam {jobs.length} rezultate bazate pe filtrele tale.</p>
-        {legacyModeWarning && !jobsError && <p className="jb-filter-warning">Rezultatele Hybrid sunt indisponibile momentan. Baza de date nu are încă structura necesară (migrarea 015).</p>}
+        <h1 className="jb-main__title">{t('jobBoard.available_jobs')}</h1>
+        <p className="jb-main__subtitle" aria-live="polite">{loading ? t('jobBoard.loading_count') : t('jobBoard.result_count', { count: jobs.length })}</p>
+        {saveError && <p className="jb-filter-warning" role="alert">{saveError}</p>}
+        {legacyModeWarning && !jobsError && <p className="jb-filter-warning">{t('jobBoard.hybrid_unavailable')}</p>}
 
         {loading ? (
           <div className="page-loader" style={{ minHeight: '200px' }}>
@@ -427,13 +448,14 @@ export default function JobBoardPage() {
           </div>
         ) : jobsError ? (
           <div className="jb-empty" role="alert">
-            <h3>Nu am putut aplica filtrul</h3>
+            <h3>{t('jobBoard.load_error_title')}</h3>
             <p>{jobsError}</p>
           </div>
         ) : jobs.length === 0 ? (
           <div className="jb-empty">
-            <h3>Nu am gasit niciun job</h3>
-            <p>Incearca sa schimbi filtrele pentru a vedea mai multe rezultate.</p>
+            <h3>{t('jobBoard.empty_title')}</h3>
+            <p>{t('jobBoard.empty_copy')}</p>
+            <button type="button" onClick={resetFilters} className="jb-empty__reset">{t('jobBoard.reset_filters')}</button>
           </div>
         ) : (
           <div className="jb-grid">
@@ -446,7 +468,7 @@ export default function JobBoardPage() {
                         <h2 className="jb-card__title">{job.title}</h2>
                         {profile?.role === 'candidat' && (appliedJobs.has(job.id) || viewedJobs.has(job.id)) && (
                           <span className={`jb-card__history ${appliedJobs.has(job.id) ? 'jb-card__history--applied' : ''}`}>
-                            {appliedJobs.has(job.id) ? 'Applied' : 'Viewed'}
+                            {appliedJobs.has(job.id) ? t('jobBoard.applied') : t('jobBoard.viewed')}
                           </span>
                         )}
                       </div>
@@ -455,17 +477,17 @@ export default function JobBoardPage() {
                   </div>
 
                   <div className="jb-card__meta">
-                    <span className="jb-card__work-mode">{job.work_mode === 'hybrid' ? 'Hybrid' : job.work_mode === 'remote' || job.is_remote ? 'Remote' : 'On-site'}</span>
-                    <span>{[job.city, job.country].filter(Boolean).join(', ') || (job.work_mode === 'remote' || job.is_remote ? 'Oriunde' : 'Locație nespecificată')}</span>
-                    <span>{EXP_LABELS[job.experience_level] || job.experience_level}</span>
+                    <span className="jb-card__work-mode">{job.work_mode === 'hybrid' ? t('jobBoard.hybrid') : job.work_mode === 'remote' || job.is_remote ? t('jobBoard.remote') : t('jobBoard.on_site')}</span>
+                    <span>{[job.city, job.country].filter(Boolean).join(', ') || (job.work_mode === 'remote' || job.is_remote ? t('jobBoard.anywhere') : t('jobBoard.location_unspecified'))}</span>
+                    <span>{job.experience_level === 'fara experienta' ? t('jobBoard.no_experience') : job.experience_level === 'entry' ? t('jobBoard.entry') : job.experience_level === 'mid' ? t('jobBoard.mid') : job.experience_level === 'senior' ? t('jobBoard.senior') : job.experience_level === 'executiv' ? t('jobBoard.executive') : job.experience_level}</span>
                     <span>{job.job_type}</span>
                     {(job.salary_min || job.salary_max) && (
                       <span className="jb-card__salary">
                         {job.salary_min && job.salary_max
                           ? `${job.salary_min.toLocaleString()} – ${job.salary_max.toLocaleString()} RON`
                           : job.salary_min
-                          ? `De la ${job.salary_min.toLocaleString()} RON`
-                          : `Până la ${job.salary_max.toLocaleString()} RON`
+                          ? `${t('jobBoard.from')} ${job.salary_min.toLocaleString()} RON`
+                          : `${t('jobBoard.up_to')} ${job.salary_max.toLocaleString()} RON`
                         }
                       </span>
                     )}
