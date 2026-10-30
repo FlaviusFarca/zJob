@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next'
 
 const FILTERS_STORAGE_KEY = 'jobusor:job-board-filters'
 const RETURN_SCROLL_KEY = 'jobusor:job-board-return-scroll'
+const JOB_PAGE_SIZE = 20
 const defaultFilters = {
   search: '', country: '', city: '', work_modes: [], experience_level: [], job_type: []
 }
@@ -102,6 +103,11 @@ export default function JobBoardPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const [jobs, setJobs] = useState([])
+  const [resultCount, setResultCount] = useState(0)
+  const [hasMore, setHasMore] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [loadMoreError, setLoadMoreError] = useState('')
+  const [page, setPage] = useState(0)
   const [savedJobs, setSavedJobs] = useState(new Set())
   const [appliedJobs, setAppliedJobs] = useState(new Set())
   const [viewedJobs, setViewedJobs] = useState(() => readViewedJobIds(profile?.id))
@@ -174,29 +180,39 @@ export default function JobBoardPage() {
   }, [])
 
   useEffect(() => {
-    const timer = window.setTimeout(fetchJobs, filters.search.trim() ? 300 : 0)
+    const timer = window.setTimeout(() => fetchJobs(0, false), filters.search.trim() ? 300 : 0)
     return () => window.clearTimeout(timer)
   }, [filters])
 
-  async function fetchJobs() {
+  async function fetchJobs(pageIndex = 0, append = false) {
     const requestId = ++jobsRequestRef.current
-    setLoading(true)
-    setJobsError('')
+    if (append) {
+      setLoadingMore(true)
+      setLoadMoreError('')
+    } else {
+      setLoading(true)
+      setJobsError('')
+      setHasMore(false)
+    }
 
     const requiresCity = filters.work_modes.some(mode => mode === 'on-site' || mode === 'hybrid')
     if (requiresCity && (!filters.country || !filters.city)) {
       if (requestId !== jobsRequestRef.current) return
       setJobs([])
+      setResultCount(0)
+      setPage(0)
       setLoading(false)
+      setLoadingMore(false)
       return
     }
 
     const buildJobsQuery = (legacyMode = false, selectedModes = filters.work_modes) => {
       let query = supabase
         .from('jobs')
-        .select('*, companies!inner(name)')
+        .select('*, companies!inner(name)', { count: 'exact' })
         .eq('status', 'activ')
         .order('created_at', { ascending: false })
+        .order('id', { ascending: true })
 
       if (selectedModes.length) {
         if (legacyMode) {
@@ -214,10 +230,11 @@ export default function JobBoardPage() {
       if (filters.search.trim()) {
         query = query.or(`title.ilike.%${filters.search.trim()}%,description.ilike.%${filters.search.trim()}%`)
       }
+      query = query.range(pageIndex * JOB_PAGE_SIZE, (pageIndex + 1) * JOB_PAGE_SIZE - 1)
       return query
     }
 
-    let { data, error } = await buildJobsQuery()
+    let { data, error, count } = await buildJobsQuery()
     const missingWorkModeColumn = error && /work_mode/i.test(error.message || '') && (
       error.code === '42703' || error.code === 'PGRST204' || /does not exist|schema cache|could not find/i.test(error.message || '')
     )
@@ -229,11 +246,14 @@ export default function JobBoardPage() {
       if (fallbackModes.length === 0) {
         if (requestId !== jobsRequestRef.current) return
         setJobs([])
+        setResultCount(0)
+        setHasMore(false)
         setJobsError(t('jobBoard.hybrid_unavailable'))
         setLoading(false)
+        setLoadingMore(false)
         return
       }
-      ;({ data, error } = await buildJobsQuery(true, fallbackModes))
+      ;({ data, error, count } = await buildJobsQuery(true, fallbackModes))
     } else if (!error) {
       setLegacyModeWarning(false)
     }
@@ -241,9 +261,12 @@ export default function JobBoardPage() {
     if (requestId !== jobsRequestRef.current) return
 
     if (!error && data) {
-      setJobs(data)
+      setJobs(current => append ? [...current, ...data] : data)
+      setResultCount(count || 0)
+      setHasMore(typeof count === 'number' ? (pageIndex + 1) * JOB_PAGE_SIZE < count : data.length === JOB_PAGE_SIZE)
+      setPage(pageIndex)
       // Fetch saved jobs if candidate
-      if (profile?.role === 'candidat') {
+      if (!append && profile?.role === 'candidat') {
         const { data: savedData } = await supabase
           .from('saved_jobs')
           .select('job_id')
@@ -255,11 +278,22 @@ export default function JobBoardPage() {
       }
     } else {
       console.error(error)
-      setJobs([])
-      setJobsError(t('jobBoard.load_error_copy'))
+      if (append) {
+        setLoadMoreError(t('jobBoard.load_more_error'))
+      } else {
+        setResultCount(0)
+        setHasMore(false)
+        setJobs([])
+        setJobsError(t('jobBoard.load_error_copy'))
+      }
     }
     
     setLoading(false)
+    setLoadingMore(false)
+  }
+
+  const loadMoreJobs = () => {
+    if (!loading && !loadingMore && hasMore) fetchJobs(page + 1, true)
   }
 
   const toggleSaveJob = async (e, jobId) => {
@@ -438,7 +472,7 @@ export default function JobBoardPage() {
       {/* Main List */}
       <main className="jb-main">
         <h1 className="jb-main__title">{t('jobBoard.available_jobs')}</h1>
-        <p className="jb-main__subtitle" aria-live="polite">{loading ? t('jobBoard.loading_count') : t('jobBoard.result_count', { count: jobs.length })}</p>
+        <p className="jb-main__subtitle" aria-live="polite">{loading ? t('jobBoard.loading_count') : t('jobBoard.result_count', { count: resultCount })}</p>
         {saveError && <p className="jb-filter-warning" role="alert">{saveError}</p>}
         {legacyModeWarning && !jobsError && <p className="jb-filter-warning">{t('jobBoard.hybrid_unavailable')}</p>}
 
@@ -458,6 +492,7 @@ export default function JobBoardPage() {
             <button type="button" onClick={resetFilters} className="jb-empty__reset">{t('jobBoard.reset_filters')}</button>
           </div>
         ) : (
+          <>
           <div className="jb-grid">
             {jobs.map(job => (
               <article key={job.id} className="jb-card">
@@ -510,6 +545,13 @@ export default function JobBoardPage() {
               </article>
             ))}
           </div>
+          {loadMoreError && <p className="jb-filter-warning" role="alert">{loadMoreError}</p>}
+          {hasMore && (
+            <button type="button" className="jb-load-more" onClick={loadMoreJobs} disabled={loadingMore}>
+              {loadingMore ? t('jobBoard.loading_more') : t('jobBoard.load_more')}
+            </button>
+          )}
+          </>
         )}
       </main>
     </div>
