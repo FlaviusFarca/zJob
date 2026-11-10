@@ -533,20 +533,6 @@
     "terms_candidate": "Candidate obligations",
     "terms_candidate_copy": "Candidates must provide truthful information, must not publish fraudulent or illegal content, and must use the platform exclusively for job searching.",
     "terms_liability": "Liability",
-    "terms_liability_copy": "zJob functions as a technical intermediary and does not guarantee actual employment, nor is it responsible for the accuracy of information provided by employers or candidates.",
-    "footer_tagline": "Simple and transparent job recruitment platform.",
-    "footer_company": "zJob — Job recruitment platform",
-    "footer_cui": "CUI [code] · Trade Register [number]",
-    "footer_address": "Headquarters: [address]",
-    "footer_email": "Contact: [email]",
-    "footer_privacy": "Privacy Policy",
-    "footer_cookies": "Cookie Policy",
-    "footer_terms": "Terms and Conditions",
-    "footer_anpc": "ANSPDCP — National Supervisory Authority for Personal Data Processing",
-    "footer_legal_links": "Legal links",
-    "footer_company_info": "Company information",
-    "footer_cookie_settings": "Cookie settings",
-    "footer_phone": "Phone: [phone]",
-    "footer_disclaimer": "This is a generic document for demonstration. Before launch, replace placeholders with real company data."
+    "terms_liability_copy": "zJob functions as a technical intermediary and does not guarantee actual employment, nor is it responsible for the accuracy of information provided by employers or candidates."
   }
 }

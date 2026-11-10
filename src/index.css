@@ -3926,10 +3926,3 @@ body {
   .jb-loading-toolbar > span { background: #edf1ef; }
 }
 
-/* Site Footer */
-.site-footer { background: #f8fafc; border-top: 1px solid #e2e8f0; margin-top: auto; padding: 32px 24px 32px; }
-.site-footer .footer__container { max-width: 1200px; margin: 0 auto; padding: 0; display: flex; flex-direction: column; gap: 16px; }
-.site-footer .footer__authority { margin-top: 24px; }
-.site-footer .footer__anpc { color: #94a3b8; font-size: 11px; line-height: 1.5; margin: 0; }
-.site-footer .footer__bottom { margin-top: 24px; padding-top: 24px; border-top: 1px solid #e2e8f0; }
-.site-footer .footer__disclaimer { color: #94a3b8; font-size: 12px; font-style: italic; margin: 0; }

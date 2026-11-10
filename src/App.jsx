@@ -4,7 +4,6 @@ import { AuthProvider } from './lib/AuthProvider'
 import ProtectedRoute from './components/ProtectedRoute'
 import Navbar from './components/Navbar'
 import CookieConsent from './components/CookieConsent'
-import Footer from './components/Footer'
 import { readCachedJobCount, readSavedJobFilters } from './lib/jobBoardCache'
 
 /* ── Lazy-loaded pages (code-split per route) ── */
@@ -215,7 +214,6 @@ export default function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         <CookieConsent />
-        <Footer />
       </Suspense>
     </AuthProvider>
   )
