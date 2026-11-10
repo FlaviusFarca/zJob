@@ -31,13 +31,24 @@ export default function AuthPage() {
   const { user, profile, loading: authLoading } = useAuth()
   const [panel, setPanel] = useState(() => searchParams.get('mode') === 'register' ? 'register' : 'login')
   const [role, setRole] = useState(() => searchParams.get('role') === 'angajator' ? 'angajator' : 'candidat')
-  const [form, setForm] = useState({ email: '', password: '', firstName: '', lastName: '', companyName: '' })
+  const [registerStep, setRegisterStep] = useState(1)
+  const [form, setForm] = useState({
+    email: '',
+    password: '',
+    firstName: '',
+    lastName: '',
+    companyName: '',
+    companyWebsite: '',
+    companySize: '',
+    companyIndustry: '',
+    companyLocation: ''
+  })
   const [rememberMe, setRememberMe] = useState(false)
   const [loading, setLoading] = useState(false)
   const [feedback, setFeedback] = useState(null)
+  const [skipCompany, setSkipCompany] = useState(false)
 
   useEffect(() => {
-    // Dacă utilizatorul este deja logat și profilul este încărcat, redirectează-l
     if (user && profile && !authLoading) {
       if (profile.role === 'candidat') {
         navigate('/jobs', { replace: true })
@@ -49,11 +60,32 @@ export default function AuthPage() {
 
   const handlePanelSwitch = (newPanel) => {
     setPanel(newPanel)
+    setRegisterStep(1)
     setFeedback(null)
     setForm((prev) => ({ ...prev, password: '' }))
   }
 
   const change = (e) => setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }))
+
+  const nextStep = () => {
+    if (registerStep === 1) {
+      if (!form.email || !form.password) {
+        setFeedback({ type: 'error', msg: 'Completează emailul și parola.' })
+        return
+      }
+      if (form.password.length < 8) {
+        setFeedback({ type: 'error', msg: 'Parola trebuie să aibă minim 8 caractere.' })
+        return
+      }
+    }
+    setRegisterStep(2)
+    setFeedback(null)
+  }
+
+  const prevStep = () => {
+    setRegisterStep(1)
+    setFeedback(null)
+  }
 
   const handleLogin = async (e) => {
     e.preventDefault()
@@ -87,18 +119,14 @@ export default function AuthPage() {
       setFeedback({ type: 'error', msg: 'Lipsesc variabilele Supabase din .env. Completeaza-le ca sa folosesti inregistrarea.' })
       return
     }
-    
+
     if (form.password.length < 8) {
-      setFeedback({ type: 'error', msg: 'Parola trebuie să aibă minim 8 caractere pentru o securitate sporită.' })
+      setFeedback({ type: 'error', msg: 'Parola trebuie să aibă minim 8 caractere.' })
       return
     }
-    
-    // Validare complexitate parolă pentru protecție împotriva atacurilor brute-force / parole slabe
-    const hasUpperCase = /[A-Z]/.test(form.password);
-    const hasLowerCase = /[a-z]/.test(form.password);
-    const hasNumbers = /\d/.test(form.password);
-    if (!(hasUpperCase && hasLowerCase && hasNumbers)) {
-      setFeedback({ type: 'error', msg: 'Pentru securitatea contului, parola trebuie să conțină cel puțin o literă mică, o literă mare și un număr.' })
+
+    if (role === 'angajator' && !skipCompany && !form.companyName) {
+      setFeedback({ type: 'error', msg: 'Numele companiei este obligatoriu.' })
       return
     }
 
@@ -108,10 +136,15 @@ export default function AuthPage() {
       password: form.password,
       options: {
         data: {
-          first_name: form.firstName,
-          last_name: form.lastName,
-          company_name: role === 'angajator' ? form.companyName : undefined,
+          first_name: role === 'angajator' ? '' : form.firstName,
+          last_name: role === 'angajator' ? '' : form.lastName,
+          company_name: role === 'angajator' && !skipCompany ? form.companyName : undefined,
+          company_website: role === 'angajator' && !skipCompany ? form.companyWebsite : undefined,
+          company_size: role === 'angajator' && !skipCompany ? form.companySize : undefined,
+          company_industry: role === 'angajator' && !skipCompany ? form.companyIndustry : undefined,
+          company_location: role === 'angajator' && !skipCompany ? form.companyLocation : undefined,
           role,
+          company_profile_complete: role === 'angajator' && !skipCompany ? false : true,
         },
       },
     })
@@ -142,6 +175,25 @@ export default function AuthPage() {
     setLoading(false)
   }
 
+  const companySizes = [
+    { label: '1-10 angajați', value: '1-10' },
+    { label: '11-50 angajați', value: '11-50' },
+    { label: '51-200 angajați', value: '51-200' },
+    { label: '201-500 angajați', value: '201-500' },
+    { label: '500+ angajați', value: '500+' },
+  ]
+
+  const industries = [
+    { label: 'Tehnologia informației', value: 'it' },
+    { label: 'Finanțe și bancaritate', value: 'finance' },
+    { label: 'Marketing și publicitate', value: 'marketing' },
+    { label: 'Sănătate și farmacie', value: 'healthcare' },
+    { label: 'Educație', value: 'education' },
+    { label: 'Comertul cu amănuntul', value: 'retail' },
+    { label: 'Inginerie și producție', value: 'engineering' },
+    { label: 'Altele', value: 'other' },
+  ]
+
   return (
     <main className="auth-page">
       <div className="auth-layout">
@@ -153,7 +205,7 @@ export default function AuthPage() {
             <div className="auth-desktop-lang" style={{ position: 'absolute', top: '24px', right: '24px', zIndex: 10 }}>
               <LanguageSwitcher />
             </div>
-            
+
             {/* alerts */}
             {!authReady && (
               <div className="auth-alert auth-alert--warn">
@@ -246,7 +298,7 @@ export default function AuthPage() {
                   </form>
                 )}
 
-                {panel === 'register' && (
+                {panel === 'register' && registerStep === 1 && (
                   <form onSubmit={handleRegister} className="auth-form">
                     <div className="auth-form__header">
                       <h1 className="auth-form__title">{t('auth.create_account')}</h1>
@@ -282,31 +334,140 @@ export default function AuthPage() {
                       </button>
                     </div>
 
-                    {/* employer specific field */}
-                    {role === 'angajator' && (
-                      <div className="auth-employer-section">
-                        <Field label={t('auth.company_name_label')}>
-                          <Input
-                            type="text"
-                            name="companyName"
-                            required
-                            placeholder={t('auth.company_name_placeholder')}
-                            value={form.companyName || ''}
-                            onChange={change}
-                          />
-                        </Field>
+                    <Field label={t('auth.email_label')}>
+                      <Input type="email" name="email" required placeholder={t('auth.email_placeholder')} value={form.email} onChange={change} autoComplete="username" />
+                    </Field>
 
-                        <div className="auth-employer-note">
-                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                            <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.5"/>
-                            <path d="M12 7v6M12 16h.01" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
-                          </svg>
-                          <p>{t('auth.employer_note')}</p>
-                        </div>
-                      </div>
-                    )}
+                    <Field label={t('auth.password_label')}>
+                      <Input type="password" name="password" minLength={8} required placeholder={t('auth.password_rules')} value={form.password} onChange={change} autoComplete="new-password" />
+                    </Field>
 
-                    {/* name row */}
+                    <div style={{ display: 'flex', gap: '12px', marginTop: '16px' }}>
+                      <button
+                        type="button"
+                        onClick={nextStep}
+                        disabled={!form.email || !form.password || form.password.length < 8}
+                        className="auth-btn auth-btn--primary"
+                      >
+                        {t('auth.next_step', 'Următorul pas')} →
+                      </button>
+                    </div>
+
+                    <p className="auth-switch">
+                      {t('auth.already_have_account')}{' '}
+                      <button
+                        type="button"
+                        onClick={() => handlePanelSwitch('login')}
+                        className="auth-switch__link"
+                      >
+                        {t('auth.login_link')}
+                      </button>
+                    </p>
+                  </form>
+                )}
+
+                {panel === 'register' && registerStep === 2 && role === 'angajator' && (
+                  <form onSubmit={handleRegister} className="auth-form">
+                    <div className="auth-form__header">
+                      <h1 className="auth-form__title">{t('auth.company_setup_title', 'Configurează compania')}</h1>
+                      <p className="auth-form__desc">{t('auth.company_setup_desc', 'Aceste detalii vor apărea pe pagina ta de companie și pe anunțurile de joburi.')}</p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={prevStep}
+                      className="auth-btn auth-btn--secondary"
+                      style={{ marginBottom: '20px', alignSelf: 'flex-start' }}
+                    >
+                      ← {t('auth.prev_step', 'Înapoi')}
+                    </button>
+
+                    <Field label={t('auth.company_name_label')}>
+                      <Input
+                        type="text"
+                        name="companyName"
+                        required
+                        placeholder={t('auth.company_name_placeholder')}
+                        value={form.companyName}
+                        onChange={change}
+                      />
+                    </Field>
+
+                    <Field label={t('auth.company_website')}>
+                      <Input
+                        type="url"
+                        name="companyWebsite"
+                        placeholder="https://www.companie.ro"
+                        value={form.companyWebsite}
+                        onChange={change}
+                      />
+                    </Field>
+
+                    <Field label={t('auth.company_size')}>
+                      <select name="companySize" className="auth-input" value={form.companySize} onChange={change}>
+                        <option value="">{t('auth.company_size_placeholder', 'Selectează mărimea')}</option>
+                        {companySizes.map((size) => (
+                          <option key={size.value} value={size.value}>{size.label}</option>
+                        ))}
+                      </select>
+                    </Field>
+
+                    <Field label={t('auth.company_industry')}>
+                      <select name="companyIndustry" className="auth-input" value={form.companyIndustry} onChange={change}>
+                        <option value="">{t('auth.company_industry_placeholder', 'Selectează domeniul')}</option>
+                        {industries.map((ind) => (
+                          <option key={ind.value} value={ind.value}>{ind.label}</option>
+                        ))}
+                      </select>
+                    </Field>
+
+                    <Field label={t('auth.company_location')}>
+                      <Input
+                        type="text"
+                        name="companyLocation"
+                        placeholder="Cluj-Napoca, România"
+                        value={form.companyLocation}
+                        onChange={change}
+                      />
+                    </Field>
+
+                    <button type="submit" disabled={loading} className="auth-btn auth-btn--primary" style={{ marginTop: '8px' }}>
+                      {loading ? t('auth.loading') : t('auth.finish_setup', 'Finalizează configurarea')}
+                    </button>
+
+                    <p className="auth-switch">
+                      {t('auth.company_setup_later', 'Poți completa aceste detalii mai târziu din panou.')}{' '}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSkipCompany(true)
+                          handleRegister(e)
+                        }}
+                        className="auth-switch__link"
+                        style={{ textDecoration: 'underline', color: 'var(--c-text-secondary)' }}
+                      >
+                        {t('auth.skip_for_now', 'Sare peste pentru moment')}
+                      </button>
+                    </p>
+                  </form>
+                )}
+
+                {panel === 'register' && registerStep === 2 && role === 'candidat' && (
+                  <form onSubmit={handleRegister} className="auth-form">
+                    <div className="auth-form__header">
+                      <h1 className="auth-form__title">{t('auth.create_account')}</h1>
+                      <p className="auth-form__desc">{t('auth.role_desc')}</p>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={prevStep}
+                      className="auth-btn auth-btn--secondary"
+                      style={{ marginBottom: '20px', alignSelf: 'flex-start' }}
+                    >
+                      ← {t('auth.prev_step', 'Înapoi')}
+                    </button>
+
                     <div className="auth-name-row">
                       <Field label={t('auth.first_name_label')}>
                         <Input type="text" name="firstName" required placeholder={t('auth.first_name_placeholder')} value={form.firstName} onChange={change} />
@@ -316,16 +477,8 @@ export default function AuthPage() {
                       </Field>
                     </div>
 
-                    <Field label={t('auth.email_label')}>
-                      <Input type="email" name="email" required placeholder={t('auth.email_placeholder')} value={form.email} onChange={change} autoComplete="username" />
-                    </Field>
-
-                    <Field label={t('auth.password_label')}>
-                      <Input type="password" name="password" minLength={8} required placeholder={t('auth.password_rules')} value={form.password} onChange={change} autoComplete="new-password" />
-                    </Field>
-
-                    <button type="submit" disabled={loading} className="auth-btn auth-btn--primary">
-                      {loading ? t('auth.loading') : t('auth.create_account_btn')}
+                    <button type="submit" disabled={loading} className="auth-btn auth-btn--primary" style={{ marginTop: '8px' }}>
+                      {loading ? t('auth.loading') : t('auth.create_account_btn', 'Creează cont gratuit')}
                     </button>
 
                     <p className="auth-switch">
