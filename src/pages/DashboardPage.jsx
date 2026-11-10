@@ -5,6 +5,8 @@ import { supabase } from '../lib/supabaseClient'
 import StatusBadge from '../components/StatusBadge'
 import { useTranslation } from 'react-i18next'
 import CandidateDashboardView from '../components/dashboard/CandidateDashboardView'
+import StatCard from '../components/dashboard/StatCard'
+import DashboardIcon from '../components/dashboard/DashboardIcon'
 
 export default function DashboardPage() {
   const { user, profile, profileError, loading, signOut } = useAuth()
@@ -133,7 +135,6 @@ export default function DashboardPage() {
    ============================================================ */
 function AngajatorView({ companies, loading }) {
   const { t } = useTranslation()
-  const { profile } = useAuth()
   const [jobs, setJobs] = useState([])
   const [applications, setApplications] = useState([])
   const [jobsLoading, setJobsLoading] = useState(false)
@@ -193,63 +194,10 @@ function AngajatorView({ companies, loading }) {
 
   return (
     <div className="emp-dash">
-      {/* Sidebar */}
-      <aside className="emp-dash__sidebar">
-        <div className="emp-dash__brand">
-          <div className="emp-dash__brand-icon">ZJ</div>
-          <div className="emp-dash__brand-text">zJob</div>
-        </div>
-        <nav className="emp-dash__nav">
-          <a
-            href="/dashboard"
-            className={`emp-dash__nav-item ${activeTab === 'overview' ? 'emp-dash__nav-item--active' : ''}`}
-            onClick={(e) => { e.preventDefault(); setActiveTab('overview') }}
-          >
-            <span className="emp-dash__nav-icon">📊</span>
-            {t('dashboard.welcome', 'Panou')}
-          </a>
-          <a
-            href="/dashboard/company/new"
-            className={`emp-dash__nav-item ${activeTab === 'companies' ? 'emp-dash__nav-item--active' : ''}`}
-            onClick={(e) => { e.preventDefault(); setActiveTab('companies') }}
-          >
-            <span className="emp-dash__nav-icon">🏢</span>
-            {t('dashboard.my_companies')}
-          </a>
-          <a
-            href="/dashboard/jobs"
-            className={`emp-dash__nav-item ${activeTab === 'jobs' ? 'emp-dash__nav-item--active' : ''}`}
-            onClick={(e) => { e.preventDefault(); setActiveTab('jobs') }}
-          >
-            <span className="emp-dash__nav-icon">💼</span>
-            {t('dashboard.employer.your_jobs')}
-          </a>
-          <a
-            href="/dashboard/jobs/new"
-            className={`emp-dash__nav-item ${activeTab === 'post' ? 'emp-dash__nav-item--active' : ''}`}
-            onClick={(e) => { e.preventDefault(); setActiveTab('post') }}
-          >
-            <span className="emp-dash__nav-icon">➕</span>
-            {t('dashboard.employer.post_job')}
-          </a>
-        </nav>
-        <div className="emp-dash__sidebar-footer">
-          <div className="emp-dash__user">
-            <div className="emp-dash__user-avatar">
-              {profile?.first_name?.[0] || 'U'}{profile?.last_name?.[0] || ''}
-            </div>
-            <div className="emp-dash__user-info">
-              <div className="emp-dash__user-name">{profile?.first_name} {profile?.last_name}</div>
-              <div className="emp-dash__user-role">{t('dashboard.employer.company_space')}</div>
-            </div>
-          </div>
-        </div>
-      </aside>
-
-      {/* Main content */}
       <main className="emp-dash__main">
         <header className="emp-dash__header">
           <div className="emp-dash__header-left">
+            <p className="emp-dash__eyebrow">{t('dashboard.employer.company_space')}</p>
             <h1 className="emp-dash__title">
               {activeTab === 'overview' ? t('dashboard.employer.company_space') : activeTab === 'jobs' ? t('dashboard.employer.your_jobs') : activeTab === 'companies' ? t('dashboard.my_companies') : t('dashboard.employer.post_job')}
             </h1>
@@ -258,9 +206,10 @@ function AngajatorView({ companies, loading }) {
             </p>
           </div>
           <div className="emp-dash__header-right">
-            <button className="emp-dash__btn-primary">
+            <Link to="/dashboard/jobs/new" className="emp-dash__btn-primary">
+              <DashboardIcon name="briefcase" size={17} />
               {activeTab === 'overview' ? t('dashboard.employer.post_job') : t('dashboard.add_company')}
-            </button>
+            </Link>
           </div>
         </header>
 
@@ -268,54 +217,35 @@ function AngajatorView({ companies, loading }) {
           <>
             {/* Stat cards */}
             <div className="emp-dash__stats">
-              <div className="emp-dash__stat emp-dash__stat--jobs">
-                <div className="emp-dash__stat-icon">💼</div>
-                <div className="emp-dash__stat-value">{activeJobsCount}</div>
-                <div className="emp-dash__stat-label">{t('dashboard.active_jobs')}</div>
-              </div>
-              <div className="emp-dash__stat emp-dash__stat--apps">
-                <div className="emp-dash__stat-icon">📄</div>
-                <div className="emp-dash__stat-value">{totalApplications}</div>
-                <div className="emp-dash__stat-label">{t('dashboard.employer.manage_desc_short')}</div>
-              </div>
-              <div className="emp-dash__stat emp-dash__stat--pending">
-                <div className="emp-dash__stat-icon">⏳</div>
-                <div className="emp-dash__stat-value">{pendingApplications}</div>
-                <div className="emp-dash__stat-label">Candidaturi noi</div>
-              </div>
-              <div className="emp-dash__stat emp-dash__stat--companies">
-                <div className="emp-dash__stat-icon">🏢</div>
-                <div className="emp-dash__stat-value">{companies.length}</div>
-                <div className="emp-dash__stat-label">{t('dashboard.my_companies')}</div>
-              </div>
+              <StatCard label={t('dashboard.active_jobs')} value={activeJobsCount} icon="briefcase" tone="blue" />
+              <StatCard label={t('dashboard.employer.manage_desc_short')} value={totalApplications} icon="file" tone="amber" />
+              <StatCard label="Candidaturi noi" value={pendingApplications} icon="applications" tone="green" />
+              <StatCard label={t('dashboard.my_companies')} value={companies.length} icon="building" tone="violet" />
             </div>
 
             {/* Quick actions */}
             <div className="emp-dash__actions">
-              <div className="emp-dash__action emp-dash__action--post">
-                <div className="emp-dash__action-icon">➕</div>
+              <a href="/dashboard/jobs/new" className="emp-dash__action" onClick={(e) => { e.preventDefault(); setActiveTab('post') }}>
+                <DashboardIcon name="briefcase" size={18} />
                 <div className="emp-dash__action-content">
                   <h3>{t('dashboard.employer.post_job')}</h3>
                   <p>{t('dashboard.employer.post_desc')}</p>
                 </div>
-                <Link to="/dashboard/jobs/new" className="emp-dash__action-link">{t('dashboard.employer.create_job')} →</Link>
-              </div>
-              <div className="emp-dash__action emp-dash__action--company">
-                <div className="emp-dash__action-icon">🏢</div>
+              </a>
+              <a href="/dashboard/company/new" className="emp-dash__action" onClick={(e) => { e.preventDefault(); setActiveTab('companies') }}>
+                <DashboardIcon name="building" size={18} />
                 <div className="emp-dash__action-content">
                   <h3>{t('dashboard.add_company')}</h3>
                   <p>Adaugă o nouă firmă pe platformă.</p>
                 </div>
-                <Link to="/dashboard/company/new" className="emp-dash__action-link">Configură firmă →</Link>
-              </div>
-              <div className="emp-dash__action emp-dash__action--applications">
-                <div className="emp-dash__action-icon">📄</div>
+              </a>
+              <a href="/dashboard/jobs" className="emp-dash__action" onClick={(e) => { e.preventDefault(); setActiveTab('jobs') }}>
+                <DashboardIcon name="briefcase" size={18} />
                 <div className="emp-dash__action-content">
-                  <h3>Candidaturi</h3>
-                  <p>Vezi și gestionă candidaturile primite.</p>
+                  <h3>Anunțurile tale</h3>
+                  <p>Vezi postările și candidaturile primite.</p>
                 </div>
-                <Link to="/dashboard/jobs" className="emp-dash__action-link">Vezi anunțurile →</Link>
-              </div>
+              </a>
             </div>
 
             {/* Recent jobs */}

@@ -3930,9 +3930,9 @@ body {
    Employer Dashboard — Professional Design
    ════════════════════════════════════════════════════════════════════════════════ */
 .emp-dash {
-  display: flex;
-  height: 100vh;
-  background: #f8fafc;
+  display: grid;
+  gap: 24px;
+  color: #1e293b;
 }
 
 /* Sidebar */
@@ -4046,44 +4046,59 @@ body {
 
 /* Main content */
 .emp-dash__main {
-  flex: 1;
-  overflow-y: auto;
-  padding: 32px 40px;
-  background: #f8fafc;
+  display: grid;
+  gap: 24px;
 }
 
 .emp-dash__header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 32px;
+  margin-bottom: 8px;
+}
+
+.emp-dash__eyebrow {
+  margin: 0 0 6px;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 
 .emp-dash__header-left h1 {
-  margin: 0 0 6px;
-  font-size: 24px;
-  font-weight: 700;
-  color: #0f172a;
+  margin: 0 0 8px;
+  color: #172b3a;
+  font-size: 28px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
 }
 
 .emp-dash__subtitle {
   margin: 0;
-  font-size: 14px;
   color: #64748b;
+  font-size: 14px;
+}
+
+.emp-dash__header-right {
+  display: flex;
+  gap: 8px;
 }
 
 .emp-dash__btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   background: #059669;
   color: #fff;
   border: none;
   border-radius: 8px;
-  padding: 10px 20px;
+  padding: 10px 16px;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
   text-decoration: none;
-  display: inline-flex;
-  align-items: center;
   transition: background 0.2s;
 }
 
@@ -4092,30 +4107,39 @@ body {
 }
 
 .emp-dash__btn-outline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   background: transparent;
   color: #059669;
   border: 1px solid #059669;
   border-radius: 8px;
-  padding: 10px 20px;
+  padding: 10px 16px;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
   text-decoration: none;
-  display: inline-flex;
-  align-items: center;
   transition: all 0.2s;
 }
 
 .emp-dash__btn-outline:hover {
   background: #f0fdfa;
+  border-color: #047857;
 }
 
 /* Stats */
 .emp-dash__stats {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
-  margin-bottom: 32px;
+  margin-bottom: 4px;
+}
+
+.emp-dash__actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 4px;
 }
 
 .emp-dash__stat {
@@ -4162,65 +4186,52 @@ body {
   font-weight: 500;
 }
 
-/* Quick actions */
 .emp-dash__actions {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
-  margin-bottom: 32px;
+  margin-bottom: 4px;
 }
 
 .emp-dash__action {
-  background: #fff;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 19px 20px;
   border: 1px solid #e2e8f0;
   border-radius: 12px;
-  padding: 20px;
-  display: flex;
-  gap: 16px;
-  transition: transform 0.2s, box-shadow 0.2s;
+  background: #fff;
+  text-decoration: none;
+  color: inherit;
+  transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
 }
 
 .emp-dash__action:hover {
-  transform: translateY(-2px);
+  transform: translateY(-1px);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+  border-color: #cbd5e1;
 }
 
-.emp-dash__action-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
-  background: #f1f5f9;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 20px;
+.emp-dash__action svg {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
 }
 
 .emp-dash__action-content h3 {
   margin: 0 0 6px;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
-  color: #0f172a;
+  color: #172b3a;
 }
 
 .emp-dash__action-content p {
   margin: 0;
-  font-size: 13px;
   color: #64748b;
-}
-
-.emp-dash__action-link {
-  margin-top: 8px;
   font-size: 13px;
-  font-weight: 600;
-  color: #059669;
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+  line-height: 1.5;
 }
 
-/* Section header */
 .emp-dash__section-header {
   display: flex;
   justify-content: space-between;
@@ -4232,7 +4243,7 @@ body {
   margin: 0;
   font-size: 18px;
   font-weight: 700;
-  color: #0f172a;
+  color: #172b3a;
 }
 
 .emp-dash__section-link {
@@ -4240,6 +4251,10 @@ body {
   font-weight: 600;
   color: #059669;
   text-decoration: none;
+}
+
+.emp-dash__section-link:hover {
+  text-decoration: underline;
 }
 
 /* Empty state */
@@ -4253,7 +4268,7 @@ body {
   margin: 0 0 12px;
   font-size: 20px;
   font-weight: 700;
-  color: #0f172a;
+  color: #172b3a;
 }
 
 .emp-dash__empty p {
@@ -4261,19 +4276,15 @@ body {
   font-size: 14px;
 }
 
-/* Recent jobs */
+/* Recent jobs table */
 .emp-dash__recent-jobs {
-  margin-bottom: 32px;
-}
-
-.emp-dash__jobs-table {
   background: #fff;
   border: 1px solid #e2e8f0;
   border-radius: 12px;
   overflow: hidden;
 }
 
-.emp-dash__table {
+.emp-dash__jobs-table {
   width: 100%;
   border-collapse: collapse;
 }
@@ -4295,6 +4306,10 @@ body {
   font-size: 13px;
   color: #334155;
   border-bottom: 1px solid #f1f5f9;
+}
+
+.emp-dash__table tr:last-child td {
+  border-bottom: none;
 }
 
 .emp-dash__job-cell strong {
@@ -4339,38 +4354,48 @@ body {
   text-decoration: none;
 }
 
+.emp-dash__btn-link:hover {
+  text-decoration: underline;
+}
+
 /* Companies */
 .emp-dash__companies {
-  margin-bottom: 32px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  overflow: hidden;
 }
 
 .emp-dash__companies-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 16px;
+  padding: 20px;
 }
 
 .emp-dash__company-card {
-  background: #fff;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  padding: 16px;
-  text-decoration: none;
   display: flex;
   justify-content: space-between;
   align-items: center;
+  padding: 14px 16px;
+  border: 1px solid #f1f5f9;
+  border-radius: 10px;
+  background: #fff;
+  text-decoration: none;
+  color: inherit;
   transition: transform 0.2s, box-shadow 0.2s;
 }
 
 .emp-dash__company-card:hover {
-  transform: translateY(-2px);
+  transform: translateY(-1px);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+  border-color: #cbd5e1;
 }
 
 .emp-dash__company-name {
   font-size: 15px;
   font-weight: 700;
-  color: #0f172a;
+  color: #172b3a;
 }
 
 .emp-dash__company-cui {
@@ -4383,7 +4408,14 @@ body {
   padding: 6px 12px;
 }
 
-/* Loading */
+.emp-dash__empty {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 40px 24px;
+  text-align: center;
+}
+
 .emp-dash__loading {
   display: flex;
   justify-content: center;
@@ -4393,37 +4425,37 @@ body {
   color: #64748b;
 }
 
-/* Responsive */
 @media (max-width: 900px) {
-  .emp-dash {
-    flex-direction: column;
-    height: auto;
-  }
-  .emp-dash__sidebar {
-    width: 100%;
-    height: auto;
-    flex-direction: row;
-    overflow-x: auto;
-    padding-bottom: 16px;
-    border-bottom: 1px solid #1e293b;
-  }
-  .emp-dash__nav {
-    flex-direction: row;
-    gap: 8px;
-    padding: 0 8px;
-  }
-  .emp-dash__nav-item {
-    white-space: nowrap;
-    padding: 8px 12px;
-  }
-  .emp-dash__main {
-    padding: 20px;
-  }
   .emp-dash__stats {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .emp-dash__actions {
     grid-template-columns: 1fr;
+  }
+  .emp-dash__header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .emp-dash__header-right {
+    width: 100%;
+  }
+  .emp-dash__header-right .emp-dash__btn-primary {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 640px) {
+  .emp-dash__stats {
+    grid-template-columns: 1fr;
+  }
+  .emp-dash__table {
+    font-size: 12px;
+  }
+  .emp-dash__table th,
+  .emp-dash__table td {
+    padding: 10px 14px;
   }
 }
 
