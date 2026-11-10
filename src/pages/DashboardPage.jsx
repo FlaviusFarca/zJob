@@ -129,76 +129,298 @@ export default function DashboardPage() {
 }
 
 /* ============================================================
-   Angajator View
+   Employer View — Professional Dashboard
    ============================================================ */
 function AngajatorView({ companies, loading }) {
   const { t } = useTranslation()
+  const { profile } = useAuth()
+  const [jobs, setJobs] = useState([])
+  const [applications, setApplications] = useState([])
+  const [jobsLoading, setJobsLoading] = useState(false)
+  const [activeTab, setActiveTab] = useState('overview')
+
+  useEffect(() => {
+    fetchEmployerStats()
+  }, [profile])
+
+  async function fetchEmployerStats() {
+    setJobsLoading(true)
+    try {
+      const [jobsRes, appsRes] = await Promise.all([
+        supabase
+          .from('jobs')
+          .select(`
+            *,
+            companies ( name ),
+            applications ( id, status, candidate_id )
+          `)
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('applications')
+          .select(`
+            id, status, created_at,
+            jobs ( id, title ),
+            profiles ( first_name, last_name )
+          `)
+          .order('created_at', { ascending: false })
+          .limit(10),
+      ])
+
+      if (jobsRes.data) setJobs(jobsRes.data)
+      if (appsRes.data) setApplications(appsRes.data)
+    } catch (err) {
+      console.error('Eroare la încărcarea statisticilor angajator:', err.message)
+    } finally {
+      setJobsLoading(false)
+    }
+  }
+
+  const activeJobsCount = jobs.filter(j => j.status === 'activ').length
+  const totalApplications = jobs.reduce((acc, j) => acc + (j.applications?.length || 0), 0)
+  const pendingApplications = applications.filter(a => a.status === 'noua').length
+
+  const statusLabels = {
+    activ: t('employerJobs.active', 'Activ'),
+    inchis: t('employerJobs.closed', 'Închis'),
+    suspendat: t('employerJobs.suspended', 'Suspendat'),
+  }
+
   if (loading) {
     return (
-      <div className="dash-loading">{t('dashboard.loading_companies')}</div>
+      <div className="emp-dash__loading">{t('dashboard.loading_companies')}</div>
     )
   }
 
-  /* No companies yet */
-  if (companies.length === 0) {
-    return (
-      <section className="dash-cta">
-        <div className="dash-cta__icon"></div>
-        <h2 className="dash-cta__title">{t('dashboard.add_company')}</h2>
-        <p className="dash-cta__text">
-          {t('dashboard.employer_welcome')}
-        </p>
-        <Link to="/dashboard/company/new" className="dash-cta__btn">
-          {t('dashboard.add_company')}
-        </Link>
-      </section>
-    )
-  }
-
-  /* Has companies */
   return (
-    <div className="admin-dash workspace-employer">
-      <div className="admin-dash__greeting">
-        <h1 className="admin-dash__greeting-title">{t('dashboard.employer.company_space')}</h1>
-        <p className="admin-dash__greeting-sub">{t('dashboard.employer.manage_desc')}</p>
-      </div>
-      <div className="workspace-shortcuts">
-        <Link to="/dashboard/jobs" className="workspace-shortcut">
-          <span className="workspace-shortcut__eyebrow">{t('dashboard.employer.manage_eyebrow')}</span>
-          <h3>{t('dashboard.employer.your_jobs')}</h3>
-          <p>{t('dashboard.employer.manage_desc_short')}</p>
-          <span className="workspace-shortcut__arrow">{t('dashboard.employer.open_jobs')} <span aria-hidden="true">→</span></span>
-        </Link>
-        <Link to="/dashboard/jobs/new" className="workspace-shortcut workspace-shortcut--primary">
-          <span className="workspace-shortcut__eyebrow">{t('dashboard.employer.hiring_eyebrow')}</span>
-          <h3>{t('dashboard.employer.post_job')}</h3>
-          <p>{t('dashboard.employer.post_desc')}</p>
-          <span className="workspace-shortcut__arrow">{t('dashboard.employer.create_job')} <span aria-hidden="true">→</span></span>
-        </Link>
-      </div>
-
-      <section className="dash-section-header">
-        <h2 className="dash-section-header__title">{t('dashboard.my_companies')}</h2>
-        <Link to="/dashboard/company/new" className="dash-section-header__btn">
-          + {t('dashboard.add_company')}
-        </Link>
-      </section>
-
-      <div className="dash-company-grid">
-        {companies.map((company) => (
-          <Link
-            key={company.id}
-            to={`/dashboard/company/${company.id}`}
-            className="dash-company-card"
+    <div className="emp-dash">
+      {/* Sidebar */}
+      <aside className="emp-dash__sidebar">
+        <div className="emp-dash__brand">
+          <div className="emp-dash__brand-icon">ZJ</div>
+          <div className="emp-dash__brand-text">zJob</div>
+        </div>
+        <nav className="emp-dash__nav">
+          <a
+            href="/dashboard"
+            className={`emp-dash__nav-item ${activeTab === 'overview' ? 'emp-dash__nav-item--active' : ''}`}
+            onClick={(e) => { e.preventDefault(); setActiveTab('overview') }}
           >
-            <h3 className="dash-company-card__name">{company.name}</h3>
-            <p className="dash-company-card__cui">CUI: {company.cui}</p>
-            <div className="dash-company-card__status">
-              <StatusBadge status={company.status} />
+            <span className="emp-dash__nav-icon">📊</span>
+            {t('dashboard.welcome', 'Panou')}
+          </a>
+          <a
+            href="/dashboard/company/new"
+            className={`emp-dash__nav-item ${activeTab === 'companies' ? 'emp-dash__nav-item--active' : ''}`}
+            onClick={(e) => { e.preventDefault(); setActiveTab('companies') }}
+          >
+            <span className="emp-dash__nav-icon">🏢</span>
+            {t('dashboard.my_companies')}
+          </a>
+          <a
+            href="/dashboard/jobs"
+            className={`emp-dash__nav-item ${activeTab === 'jobs' ? 'emp-dash__nav-item--active' : ''}`}
+            onClick={(e) => { e.preventDefault(); setActiveTab('jobs') }}
+          >
+            <span className="emp-dash__nav-icon">💼</span>
+            {t('dashboard.employer.your_jobs')}
+          </a>
+          <a
+            href="/dashboard/jobs/new"
+            className={`emp-dash__nav-item ${activeTab === 'post' ? 'emp-dash__nav-item--active' : ''}`}
+            onClick={(e) => { e.preventDefault(); setActiveTab('post') }}
+          >
+            <span className="emp-dash__nav-icon">➕</span>
+            {t('dashboard.employer.post_job')}
+          </a>
+        </nav>
+        <div className="emp-dash__sidebar-footer">
+          <div className="emp-dash__user">
+            <div className="emp-dash__user-avatar">
+              {profile?.first_name?.[0] || 'U'}{profile?.last_name?.[0] || ''}
             </div>
-          </Link>
-        ))}
-      </div>
+            <div className="emp-dash__user-info">
+              <div className="emp-dash__user-name">{profile?.first_name} {profile?.last_name}</div>
+              <div className="emp-dash__user-role">{t('dashboard.employer.company_space')}</div>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main content */}
+      <main className="emp-dash__main">
+        <header className="emp-dash__header">
+          <div className="emp-dash__header-left">
+            <h1 className="emp-dash__title">
+              {activeTab === 'overview' ? t('dashboard.employer.company_space') : activeTab === 'jobs' ? t('dashboard.employer.your_jobs') : activeTab === 'companies' ? t('dashboard.my_companies') : t('dashboard.employer.post_job')}
+            </h1>
+            <p className="emp-dash__subtitle">
+              {activeTab === 'overview' ? t('dashboard.employer.manage_desc') : ''}
+            </p>
+          </div>
+          <div className="emp-dash__header-right">
+            <button className="emp-dash__btn-primary">
+              {activeTab === 'overview' ? t('dashboard.employer.post_job') : t('dashboard.add_company')}
+            </button>
+          </div>
+        </header>
+
+        {activeTab === 'overview' && (
+          <>
+            {/* Stat cards */}
+            <div className="emp-dash__stats">
+              <div className="emp-dash__stat emp-dash__stat--jobs">
+                <div className="emp-dash__stat-icon">💼</div>
+                <div className="emp-dash__stat-value">{activeJobsCount}</div>
+                <div className="emp-dash__stat-label">{t('dashboard.active_jobs')}</div>
+              </div>
+              <div className="emp-dash__stat emp-dash__stat--apps">
+                <div className="emp-dash__stat-icon">📄</div>
+                <div className="emp-dash__stat-value">{totalApplications}</div>
+                <div className="emp-dash__stat-label">{t('dashboard.employer.manage_desc_short')}</div>
+              </div>
+              <div className="emp-dash__stat emp-dash__stat--pending">
+                <div className="emp-dash__stat-icon">⏳</div>
+                <div className="emp-dash__stat-value">{pendingApplications}</div>
+                <div className="emp-dash__stat-label">Candidaturi noi</div>
+              </div>
+              <div className="emp-dash__stat emp-dash__stat--companies">
+                <div className="emp-dash__stat-icon">🏢</div>
+                <div className="emp-dash__stat-value">{companies.length}</div>
+                <div className="emp-dash__stat-label">{t('dashboard.my_companies')}</div>
+              </div>
+            </div>
+
+            {/* Quick actions */}
+            <div className="emp-dash__actions">
+              <div className="emp-dash__action emp-dash__action--post">
+                <div className="emp-dash__action-icon">➕</div>
+                <div className="emp-dash__action-content">
+                  <h3>{t('dashboard.employer.post_job')}</h3>
+                  <p>{t('dashboard.employer.post_desc')}</p>
+                </div>
+                <Link to="/dashboard/jobs/new" className="emp-dash__action-link">{t('dashboard.employer.create_job')} →</Link>
+              </div>
+              <div className="emp-dash__action emp-dash__action--company">
+                <div className="emp-dash__action-icon">🏢</div>
+                <div className="emp-dash__action-content">
+                  <h3>{t('dashboard.add_company')}</h3>
+                  <p>Adaugă o nouă firmă pe platformă.</p>
+                </div>
+                <Link to="/dashboard/company/new" className="emp-dash__action-link">Configură firmă →</Link>
+              </div>
+              <div className="emp-dash__action emp-dash__action--applications">
+                <div className="emp-dash__action-icon">📄</div>
+                <div className="emp-dash__action-content">
+                  <h3>Candidaturi</h3>
+                  <p>Vezi și gestionă candidaturile primite.</p>
+                </div>
+                <Link to="/dashboard/jobs" className="emp-dash__action-link">Vezi anunțurile →</Link>
+              </div>
+            </div>
+
+            {/* Recent jobs */}
+            <section className="emp-dash__recent-jobs">
+              <div className="emp-dash__section-header">
+                <h2>Anunțuri recente</h2>
+                <Link to="/dashboard/jobs" className="emp-dash__section-link">{t('dashboard.employer.open_jobs')} →</Link>
+              </div>
+              {jobsLoading || jobs.length === 0 ? (
+                <div className="emp-dash__empty">
+                  <p>Nu ai încă anunțuri de joburi publicate.</p>
+                  <Link to="/dashboard/jobs/new" className="emp-dash__btn-primary">Postează primul job</Link>
+                </div>
+              ) : (
+                <div className="emp-dash__jobs-table">
+                  <table className="emp-dash__table">
+                    <thead>
+                      <tr>
+                        <th>{t('employerJobs.job_title')}</th>
+                        <th>{t('employerJobs.company')}</th>
+                        <th>{t('employerJobs.type')}</th>
+                        <th>{t('employerJobs.status')}</th>
+                        <th>{t('employerJobs.actions')}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {jobs.slice(0, 5).map(job => (
+                        <tr key={job.id} className="emp-dash__row">
+                          <td>
+                            <div className="emp-dash__job-cell">
+                              <strong>{job.title}</strong>
+                              <div className="emp-dash__job-meta">
+                                {job.city || job.country ? [job.city, job.country].filter(Boolean).join(', ') : 'Remote'}
+                              </div>
+                            </div>
+                          </td>
+                          <td>{job.companies?.name || '—'}</td>
+                          <td>
+                            <span className="emp-dash__badge">{job.job_type}</span>
+                          </td>
+                          <td>
+                            <span className={`emp-dash__status emp-dash__status--${job.status}`}>
+                              {statusLabels[job.status] || job.status}
+                            </span>
+                          </td>
+                          <td>
+                            <Link to={`/dashboard/jobs/${job.id}/applications`} className="emp-dash__btn-link">
+                              {t('employerJobs.view_applications')}
+                            </Link>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+
+            {/* Companies */}
+            {companies.length > 0 && (
+              <section className="emp-dash__companies">
+                <div className="emp-dash__section-header">
+                  <h2>{t('dashboard.my_companies')}</h2>
+                  <Link to="/dashboard/company/new" className="emp-dash__btn-outline">+ {t('dashboard.add_company')}</Link>
+                </div>
+                <div className="emp-dash__companies-grid">
+                  {companies.map(company => (
+                    <Link key={company.id} to={`/dashboard/company/${company.id}`} className="emp-dash__company-card">
+                      <div className="emp-dash__company-info">
+                        <div className="emp-dash__company-name">{company.name}</div>
+                        <div className="emp-dash__company-cui">CUI: {company.cui}</div>
+                      </div>
+                      <StatusBadge status={company.status} className="emp-dash__status-badge" />
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            )}
+          </>
+        )}
+
+        {activeTab === 'companies' && (
+          <div className="emp-dash__empty">
+            <h2>{t('dashboard.my_companies')}</h2>
+            <p>Gestionează firmele tale și verificați statusul lor.</p>
+            <Link to="/dashboard/company/new" className="emp-dash__btn-primary">+ Adaugă firmă</Link>
+          </div>
+        )}
+
+        {activeTab === 'jobs' && (
+          <div className="emp-dash__empty">
+            <h2>{t('dashboard.employer.your_jobs')}</h2>
+            <p>Vezi toate anunțurile tale și gestionă candidaturile.</p>
+            <Link to="/dashboard/jobs" className="emp-dash__btn-primary">Vezi toate anunțurile</Link>
+          </div>
+        )}
+
+        {activeTab === 'post' && (
+          <div className="emp-dash__empty">
+            <h2>{t('dashboard.employer.post_job')}</h2>
+            <p>Publică un rol nou și ajungi la candidați.</p>
+            <Link to="/dashboard/jobs/new" className="emp-dash__btn-primary">Creează anunț</Link>
+          </div>
+        )}
+      </main>
     </div>
   )
 }
