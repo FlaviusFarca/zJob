@@ -142,7 +142,7 @@ function AngajatorView({ companies, loading }) {
 
   useEffect(() => {
     fetchEmployerStats()
-  }, [profile])
+  }, [])
 
   async function fetchEmployerStats() {
     setJobsLoading(true)
