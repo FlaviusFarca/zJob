@@ -545,13 +545,6 @@
     "footer_anpc": "ANSPDCP — National Supervisory Authority for Personal Data Processing",
     "footer_legal_links": "Legal links",
     "footer_company_info": "Company information",
-    "footer_newsletter": "Newsletter",
-    "footer_newsletter_desc": "Subscribe to receive news and job offers.",
-    "footer_email_placeholder": "address@email.com",
-    "footer_newsletter_consent": "I agree to receive the newsletter.",
-    "footer_subscribe": "Subscribe",
-    "footer_newsletter_consent_required": "You must consent to subscribe.",
-    "footer_newsletter_success": "Successfully subscribed!",
     "footer_cookie_settings": "Cookie settings",
     "footer_phone": "Phone: [phone]",
     "footer_disclaimer": "This is a generic document for demonstration. Before launch, replace placeholders with real company data."
