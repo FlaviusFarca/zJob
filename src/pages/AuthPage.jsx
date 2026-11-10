@@ -46,7 +46,6 @@ export default function AuthPage() {
   const [rememberMe, setRememberMe] = useState(false)
   const [loading, setLoading] = useState(false)
   const [feedback, setFeedback] = useState(null)
-  const [skipCompany, setSkipCompany] = useState(false)
 
   useEffect(() => {
     if (user && profile && !authLoading) {
@@ -112,7 +111,7 @@ export default function AuthPage() {
     }
   }
 
-  const handleRegister = async (e) => {
+  const handleRegister = async (e, skipCompanyParam = false) => {
     e.preventDefault()
     setFeedback(null)
     if (!authReady) {
@@ -125,7 +124,8 @@ export default function AuthPage() {
       return
     }
 
-    if (role === 'angajator' && !skipCompany && !form.companyName) {
+    const shouldSkip = skipCompanyParam || skipCompany
+    if (role === 'angajator' && !shouldSkip && !form.companyName) {
       setFeedback({ type: 'error', msg: 'Numele companiei este obligatoriu.' })
       return
     }
@@ -138,13 +138,13 @@ export default function AuthPage() {
         data: {
           first_name: role === 'angajator' ? '' : form.firstName,
           last_name: role === 'angajator' ? '' : form.lastName,
-          company_name: role === 'angajator' && !skipCompany ? form.companyName : undefined,
-          company_website: role === 'angajator' && !skipCompany ? form.companyWebsite : undefined,
-          company_size: role === 'angajator' && !skipCompany ? form.companySize : undefined,
-          company_industry: role === 'angajator' && !skipCompany ? form.companyIndustry : undefined,
-          company_location: role === 'angajator' && !skipCompany ? form.companyLocation : undefined,
+          company_name: role === 'angajator' && !shouldSkip ? form.companyName : undefined,
+          company_website: role === 'angajator' && !shouldSkip ? form.companyWebsite : undefined,
+          company_size: role === 'angajator' && !shouldSkip ? form.companySize : undefined,
+          company_industry: role === 'angajator' && !shouldSkip ? form.companyIndustry : undefined,
+          company_location: role === 'angajator' && !shouldSkip ? form.companyLocation : undefined,
           role,
-          company_profile_complete: role === 'angajator' && !skipCompany ? false : true,
+          company_profile_complete: role === 'angajator' && !shouldSkip ? false : true,
         },
       },
     })
@@ -439,10 +439,7 @@ export default function AuthPage() {
                       {t('auth.company_setup_later', 'Poți completa aceste detalii mai târziu din panou.')}{' '}
                       <button
                         type="button"
-                        onClick={() => {
-                          setSkipCompany(true)
-                          handleRegister(e)
-                        }}
+                        onClick={(e) => handleRegister(e, true)}
                         className="auth-switch__link"
                         style={{ textDecoration: 'underline', color: 'var(--c-text-secondary)' }}
                       >
