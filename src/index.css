@@ -2552,7 +2552,7 @@ body {
 .lang-switcher__menu {
   position: absolute;
   top: calc(100% + 10px);
-  left: 0;
+  right: 0;
   width: 236px;
   background: rgba(255, 255, 255, .98);
   border: 1px solid #e0e9e4;
@@ -2561,7 +2561,7 @@ body {
   padding: 8px;
   z-index: 100;
   animation: fadeInUp .16s ease-out both;
-  transform-origin: top left;
+  transform-origin: top right;
 }
 .lang-switcher__menu-heading {
   padding: 9px 10px 8px;
