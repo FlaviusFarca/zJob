@@ -1637,11 +1637,15 @@ body {
 .dash-layout.jb-layout {
   display: grid;
   grid-template-columns: 280px minmax(0, 1fr);
+  grid-template-areas: "sidebar main";
   gap: 24px;
   align-items: start;
   flex-direction: unset !important;
   padding: 24px !important;
 }
+.jb-sidebar { grid-area: sidebar; }
+.jb-main { grid-area: main; }
+.jb-mobile-toolbar { grid-area: toolbar; }
 .dash-layout.jb-layout::after,
 .jb-layout::after { display: none; }
 .jb-sidebar--loading { min-height: 730px; visibility: hidden; }
@@ -1662,9 +1666,9 @@ body {
   border: 1px solid var(--c-border);
   position: sticky;
   top: 84px;
-  height: auto;
+  height: fit-content;
   max-height: calc(100vh - 100px);
-  overflow-y: auto;
+  overflow: visible;
   align-self: start;
 }
 .jb-main {
