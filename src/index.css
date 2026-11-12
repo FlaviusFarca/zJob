@@ -1667,7 +1667,7 @@ body {
   position: sticky;
   top: 84px;
   height: fit-content;
-  max-height: calc(100vh - 100px);
+  max-height: none;
   overflow: visible;
   align-self: start;
 }
@@ -1698,7 +1698,8 @@ body {
 .jb-grid {
   display: grid;
   gap: 16px;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  align-items: start;
 }
 .jb-card-skeleton {
   min-height: 170px;
