@@ -1659,7 +1659,7 @@ body {
 .jb-loading-toolbar__button { width: 96px; }
 .jb-sidebar {
   width: auto;
-  flex-shrink: 0;
+  min-width: 0;
   background: var(--c-card);
   padding: 24px;
   border-radius: var(--radius-lg);
@@ -1667,9 +1667,8 @@ body {
   position: sticky;
   top: 84px;
   height: fit-content;
-  max-height: none;
-  overflow: visible;
   align-self: start;
+  overflow: visible;
 }
 .jb-main {
   flex: 1;
@@ -3064,8 +3063,8 @@ body {
   .home-audience { grid-template-columns: 1fr; gap: 16px; padding: 40px 0; }
   .home-legal__grid { grid-template-columns: 1fr; gap: 16px; }
   .home-footer__content { flex-direction: column; align-items: flex-start; }
-  .jb-layout { gap: 14px; padding: 16px !important; }
-  .jb-mobile-toolbar { display: flex; width: 100%; align-items: center; gap: 8px; }
+  .dash-layout.jb-layout { grid-template-columns: 1fr; grid-template-areas: "toolbar" "sidebar" "main"; gap: 14px; padding: 16px !important; }
+  .jb-mobile-toolbar { grid-area: toolbar; display: flex; width: 100%; align-items: center; gap: 8px; }
   .jb-mobile-toolbar input { flex: 1; min-width: 0; height: 44px; padding: 0 12px; border: 1px solid var(--c-border); border-radius: 8px; background: #fff; color: var(--c-text); font: inherit; }
   .jb-mobile-toolbar input:focus { border-color: var(--c-accent); outline: 3px solid var(--c-accent-ring); }
   .jb-mobile-toolbar button { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; gap: 7px; padding: 0 12px; border: 1px solid #b9d8c6; border-radius: 8px; background: #fff; color: #146b4a; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
