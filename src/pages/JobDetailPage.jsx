@@ -199,7 +199,7 @@ export default function JobDetailPage() {
               </div>
             </div>
 
-            ) : (!user || !profile) ? (
+            {(!user || !profile) ? (
               <Link to="/auth" className="auth-btn auth-btn--primary" style={{ width: 'auto', padding: '10px 24px' }}>{t('jobDetail.sign_in_apply')}</Link>
             ) : profile.role === 'candidat' ? (
               <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
