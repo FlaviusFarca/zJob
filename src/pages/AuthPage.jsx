@@ -52,7 +52,7 @@ export default function AuthPage() {
 
     if (user && profile) {
       if (profile.role === 'candidat') {
-        navigate('/jobs', { replace: true })
+        navigate('/job-board', { replace: true })
       } else {
         navigate('/dashboard', { replace: true })
       }
@@ -187,22 +187,22 @@ export default function AuthPage() {
   }
 
   const companySizes = [
-    { label: '1-10 angajați', value: '1-10' },
-    { label: '11-50 angajați', value: '11-50' },
-    { label: '51-200 angajați', value: '51-200' },
-    { label: '201-500 angajați', value: '201-500' },
-    { label: '500+ angajați', value: '500+' },
+    { label: t('auth.company_size_1_10', '1-10 angajați'), value: '1-10' },
+    { label: t('auth.company_size_11_50', '11-50 angajați'), value: '11-50' },
+    { label: t('auth.company_size_51_200', '51-200 angajați'), value: '51-200' },
+    { label: t('auth.company_size_201_500', '201-500 angajați'), value: '201-500' },
+    { label: t('auth.company_size_500_plus', '500+ angajați'), value: '500+' },
   ]
 
   const industries = [
-    { label: 'Tehnologia informației', value: 'it' },
-    { label: 'Finanțe și bancaritate', value: 'finance' },
-    { label: 'Marketing și publicitate', value: 'marketing' },
-    { label: 'Sănătate și farmacie', value: 'healthcare' },
-    { label: 'Educație', value: 'education' },
-    { label: 'Comerțul cu amănuntul', value: 'retail' },
-    { label: 'Inginerie și producție', value: 'engineering' },
-    { label: 'Altele', value: 'other' },
+    { label: t('auth.industry_it', 'Tehnologia informației'), value: 'it' },
+    { label: t('auth.industry_finance', 'Finanțe și bancaritate'), value: 'finance' },
+    { label: t('auth.industry_marketing', 'Marketing și publicitate'), value: 'marketing' },
+    { label: t('auth.industry_healthcare', 'Sănătate și farmacie'), value: 'healthcare' },
+    { label: t('auth.industry_education', 'Educație'), value: 'education' },
+    { label: t('auth.industry_retail', 'Comerțul cu amănuntul'), value: 'retail' },
+    { label: t('auth.industry_engineering', 'Inginerie și producție'), value: 'engineering' },
+    { label: t('auth.industry_other', 'Altele'), value: 'other' },
   ]
 
   return (
