@@ -594,11 +594,15 @@ export default function JobBoardPage() {
                     {job.description && job.description.length > 120 && (
                       <button
                         type="button"
-                        onClick={() => {
-                          const next = new Set(expandedJobs)
-                          if (next.has(job.id)) next.delete(job.id)
-                          else next.add(job.id)
-                          setExpandedJobs(next)
+                        onClick={(e) => {
+                          e.preventDefault()
+                          e.stopPropagation()
+                          setExpandedJobs(prev => {
+                            const next = new Set(prev)
+                            if (next.has(job.id)) next.delete(job.id)
+                            else next.add(job.id)
+                            return next
+                          })
                         }}
                         className="jb-card__desc-toggle"
                         style={{ marginTop: '6px', fontSize: '13px', fontWeight: 600, color: 'var(--c-accent)', border: 'none', background: 'transparent', cursor: 'pointer', padding: 0, alignSelf: 'flex-start' }}
