@@ -267,30 +267,28 @@ export default function AuthPage() {
   return (
     <main className="auth-page">
       <div className="auth-shell">
-        <header className="auth-topbar">
-          <Link to="/" className="auth-topbar__logo" aria-label="zJob">
-            <span className="auth-topbar__logo-text">zJob</span>
-          </Link>
-          <div className="auth-topbar__actions">
-            <LanguageSwitcher />
-          </div>
-        </header>
-
         <div className="auth-content">
-          {/* alerts */}
-          {!authReady && (
-            <div className="auth-alert auth-alert--warn">
-              {t('auth.env_missing_generic')}
-            </div>
-          )}
-          {feedback && (
-            <div className={`auth-alert ${feedback.type === 'error' ? 'auth-alert--error' : 'auth-alert--success'}`}>
-              {feedback.msg}
-            </div>
-          )}
-
-          {/* card wrapper */}
           <div className="auth-card">
+            <header className="auth-topbar auth-card__topbar">
+              <Link to="/" className="auth-topbar__logo" aria-label="zJob">
+                <span className="auth-topbar__logo-text">zJob</span>
+              </Link>
+              <div className="auth-topbar__actions">
+                <LanguageSwitcher />
+              </div>
+            </header>
+
+            {/* alerts */}
+            {!authReady && (
+              <div className="auth-alert auth-alert--warn">
+                {t('auth.env_missing_generic')}
+              </div>
+            )}
+            {feedback && (
+              <div className={`auth-alert ${feedback.type === 'error' ? 'auth-alert--error' : 'auth-alert--success'}`}>
+                {feedback.msg}
+              </div>
+            )}
 
             {/* form area */}
             <div className="auth-form-area">
