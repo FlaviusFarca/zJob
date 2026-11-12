@@ -1642,6 +1642,7 @@ body {
   align-items: start;
   flex-direction: unset !important;
   padding: 24px !important;
+  overflow: visible;
 }
 .jb-sidebar { grid-area: sidebar; }
 .jb-main { grid-area: main; }
@@ -1697,7 +1698,7 @@ body {
 .jb-grid {
   display: grid;
   gap: 16px;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
 }
 .jb-card-skeleton {
   min-height: 170px;
