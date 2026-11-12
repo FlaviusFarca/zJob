@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabaseClient'
 import LanguageSwitcher from '../components/LanguageSwitcher'
 import { useTranslation } from 'react-i18next'
@@ -19,6 +19,63 @@ function Field({ label, children }) {
 
 function Input(props) {
   return <input {...props} id={props.id || `auth-${props.name}`} className="auth-input" />
+}
+
+function PasswordField({ label, name, value, onChange, placeholder, autoComplete, show, onToggle, showLabel, hideLabel }) {
+  const inputId = `auth-${name}`
+  return (
+    <div className="auth-field">
+      <label className="auth-field__label" htmlFor={inputId}>{label}</label>
+      <div className="auth-password-wrap">
+        <input
+          id={inputId}
+          type={show ? 'text' : 'password'}
+          name={name}
+          required
+          minLength={8}
+          placeholder={placeholder}
+          value={value}
+          onChange={onChange}
+          autoComplete={autoComplete}
+          className="auth-input auth-input--password"
+        />
+        <button
+          type="button"
+          className="auth-password-toggle"
+          onClick={onToggle}
+          aria-label={show ? hideLabel : showLabel}
+          title={show ? hideLabel : showLabel}
+        >
+          {show ? (
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M17.94 17.94A10.94 10.94 0 0 1 12 20c-7 0-11-8-11-8a21.77 21.77 0 0 1 5.06-6.94" />
+              <path d="M9.9 4.24A10.94 10.94 0 0 1 12 4c7 0 11 8 11 8a21.8 21.8 0 0 1-2.16 3.19" />
+              <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" />
+              <line x1="1" y1="1" x2="23" y2="23" />
+            </svg>
+          ) : (
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+          )}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function StepIndicator({ step, total, label }) {
+  return (
+    <div className="auth-step-indicator" aria-label={label}>
+      <span className="auth-step-indicator__label">{label}</span>
+      <div className="auth-step-indicator__bars" aria-hidden="true">
+        {Array.from({ length: total }, (_, i) => (
+          <span key={i} className={`auth-step-indicator__bar${i < step ? ' auth-step-indicator__bar--active' : ''}`} />
+        ))}
+      </div>
+    </div>
+  )
 }
 
 /* ─── main component ─── */
@@ -44,6 +101,7 @@ export default function AuthPage() {
     companyLocation: ''
   })
   const [rememberMe, setRememberMe] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [feedback, setFeedback] = useState(null)
 
@@ -69,6 +127,7 @@ export default function AuthPage() {
     setPanel(newPanel)
     setRegisterStep(1)
     setFeedback(null)
+    setShowPassword(false)
     setForm((prev) => ({ ...prev, password: '' }))
   }
 
@@ -207,304 +266,315 @@ export default function AuthPage() {
 
   return (
     <main className="auth-page">
-      <div className="auth-layout">
-        <section className="auth-right">
-          {/* background decoration */}
-          <div className="auth-right__bg" aria-hidden="true" />
+      <div className="auth-shell">
+        <header className="auth-topbar">
+          <Link to="/" className="auth-topbar__logo" aria-label="zJob">
+            <span className="auth-topbar__logo-text">zJob</span>
+          </Link>
+          <div className="auth-topbar__actions">
+            <LanguageSwitcher />
+          </div>
+        </header>
 
-          <div className="auth-right__content" style={{ position: 'relative' }}>
-            <div className="auth-desktop-lang" style={{ position: 'absolute', top: '24px', right: '24px', zIndex: 10 }}>
-              <LanguageSwitcher />
+        <div className="auth-content">
+          {/* alerts */}
+          {!authReady && (
+            <div className="auth-alert auth-alert--warn">
+              {t('auth.env_missing_generic')}
             </div>
+          )}
+          {feedback && (
+            <div className={`auth-alert ${feedback.type === 'error' ? 'auth-alert--error' : 'auth-alert--success'}`}>
+              {feedback.msg}
+            </div>
+          )}
 
-            {/* alerts */}
-            {!authReady && (
-              <div className="auth-alert auth-alert--warn">
-                Pagina se vede, dar autentificarea are nevoie de fișierul <code>.env</code> completat cu cheile Supabase.
-              </div>
-            )}
-            {feedback && (
-              <div className={`auth-alert ${feedback.type === 'error' ? 'auth-alert--error' : 'auth-alert--success'}`}>
-                {feedback.msg}
-              </div>
-            )}
+          {/* card wrapper */}
+          <div className="auth-card">
 
-            {/* card wrapper */}
-            <div className="auth-card">
+            {/* form area */}
+            <div className="auth-form-area">
+              {panel === 'login' && (
+                <form onSubmit={handleLogin} className="auth-form">
+                  <div className="auth-form__header">
+                    <h1 className="auth-form__title">{t('auth.welcome_back')}</h1>
+                    <p className="auth-form__desc">{t('auth.login_desc')}</p>
+                  </div>
 
-              {/* form area */}
-              <div className="auth-form-area">
-                {panel === 'login' && (
-                  <form onSubmit={handleLogin} className="auth-form">
-                    <div className="auth-form__header">
-                      <h1 className="auth-form__title">{t('auth.welcome_back')}</h1>
-                      <p className="auth-form__desc">{t('auth.login_desc')}</p>
-                    </div>
+                  <Field label={t('auth.email_label')}>
+                    <Input type="email" name="email" required placeholder={t('auth.email_placeholder')} value={form.email} onChange={change} autoComplete="username" />
+                  </Field>
 
-                    <Field label={t('auth.email_label')}>
-                      <Input type="email" name="email" required placeholder={t('auth.email_placeholder')} value={form.email} onChange={change} autoComplete="username" />
-                    </Field>
+                  <PasswordField
+                    label={t('auth.password_label')}
+                    name="password"
+                    value={form.password}
+                    onChange={change}
+                    placeholder={t('auth.password_placeholder')}
+                    autoComplete="current-password"
+                    show={showPassword}
+                    onToggle={() => setShowPassword((v) => !v)}
+                    showLabel={t('auth.show_password')}
+                    hideLabel={t('auth.hide_password')}
+                  />
 
-                    <Field label={t('auth.password_label')}>
-                      <Input type="password" name="password" required placeholder={t('auth.password_placeholder')} value={form.password} onChange={change} autoComplete="current-password" />
-                    </Field>
-
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-                      <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '14px', color: 'var(--c-text)' }}>
-                        <input 
-                          type="checkbox" 
-                          checked={rememberMe} 
-                          onChange={(e) => setRememberMe(e.target.checked)} 
-                          style={{ width: '16px', height: '16px', cursor: 'pointer', accentColor: 'var(--c-accent)' }} 
-                        />
-                        {t('auth.remember_me', 'Ține-mă minte')}
-                      </label>
-                      <button type="button" className="auth-forgot" onClick={() => handlePanelSwitch('forgot_password')} style={{ margin: 0 }}>
-                        {t('auth.forgot_password')}
-                      </button>
-                    </div>
-
-                    <button type="submit" disabled={loading} className="auth-btn auth-btn--primary">
-                      {loading ? t('auth.loading') : t('auth.login_btn')}
+                  <div className="auth-form__row">
+                    <label className="auth-checkbox">
+                      <input
+                        type="checkbox"
+                        checked={rememberMe}
+                        onChange={(e) => setRememberMe(e.target.checked)}
+                      />
+                      <span>{t('auth.remember_me')}</span>
+                    </label>
+                    <button type="button" className="auth-forgot" onClick={() => handlePanelSwitch('forgot_password')}>
+                      {t('auth.forgot_password')}
                     </button>
+                  </div>
 
-                    <div className="auth-divider">
-                      <div className="auth-divider__line" />
-                      <span className="auth-divider__text">{t('auth.or')}</span>
-                      <div className="auth-divider__line" />
-                    </div>
+                  <button type="submit" disabled={loading} className="auth-btn auth-btn--primary">
+                    {loading ? t('auth.loading') : t('auth.login_btn')}
+                  </button>
+
+                  <div className="auth-divider">
+                    <div className="auth-divider__line" />
+                    <span className="auth-divider__text">{t('auth.or')}</span>
+                    <div className="auth-divider__line" />
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handlePanelSwitch('register')}
+                    className="auth-btn auth-btn--secondary"
+                  >
+                    {t('auth.register_free_btn')}
+                  </button>
+                </form>
+              )}
+
+              {panel === 'forgot_password' && (
+                <form onSubmit={handleResetPassword} className="auth-form">
+                  <div className="auth-form__header">
+                    <h1 className="auth-form__title">{t('auth.forgot_title')}</h1>
+                    <p className="auth-form__desc">{t('auth.forgot_desc')}</p>
+                  </div>
+
+                  <Field label={t('auth.email_label')}>
+                    <Input type="email" name="email" required placeholder={t('auth.email_placeholder')} value={form.email} onChange={change} />
+                  </Field>
+
+                  <button type="submit" disabled={loading} className="auth-btn auth-btn--primary auth-btn--spaced">
+                    {loading ? t('auth.sending') : t('auth.send_link_btn')}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handlePanelSwitch('login')}
+                    className="auth-btn auth-btn--secondary"
+                  >
+                    {t('auth.back_to_login')}
+                  </button>
+                </form>
+              )}
+
+              {panel === 'register' && registerStep === 1 && (
+                <form onSubmit={handleRegisterStep1Submit} className="auth-form">
+                  <div className="auth-form__header">
+                    <h1 className="auth-form__title">{t('auth.create_account')}</h1>
+                    <p className="auth-form__desc">{t('auth.role_desc')}</p>
+                  </div>
+
+                  <StepIndicator step={1} total={2} label={t('auth.step_indicator', { step: 1, total: 2 })} />
+
+                  {/* modern role tabs */}
+                  <div className="auth-tabs" role="tablist" aria-label="Tip cont">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={role === 'candidat'}
+                      onClick={() => setRole('candidat')}
+                      className={`auth-tab ${role === 'candidat' ? 'auth-tab--active' : ''}`}
+                    >
+                      <div className="auth-tab__content">
+                        <strong className="auth-tab__title">{t('auth.role_candidate')}</strong>
+                        <span className="auth-tab__subtitle">{t('auth.role_candidate_sub')}</span>
+                      </div>
+                    </button>
 
                     <button
                       type="button"
-                      onClick={() => handlePanelSwitch('register')}
-                      className="auth-btn auth-btn--secondary"
+                      role="tab"
+                      aria-selected={role === 'angajator'}
+                      onClick={() => setRole('angajator')}
+                      className={`auth-tab ${role === 'angajator' ? 'auth-tab--active' : ''}`}
                     >
-                      {t('auth.register_free_btn')}
+                      <div className="auth-tab__content">
+                        <strong className="auth-tab__title">{t('auth.role_employer')}</strong>
+                        <span className="auth-tab__subtitle">{t('auth.role_employer_sub')}</span>
+                      </div>
                     </button>
-                  </form>
-                )}
+                  </div>
 
-                {panel === 'forgot_password' && (
-                  <form onSubmit={handleResetPassword} className="auth-form">
-                    <div className="auth-form__header">
-                      <h1 className="auth-form__title">{t('auth.forgot_title')}</h1>
-                      <p className="auth-form__desc">{t('auth.forgot_desc')}</p>
-                    </div>
+                  <Field label={t('auth.email_label')}>
+                    <Input type="email" name="email" required placeholder={t('auth.email_placeholder')} value={form.email} onChange={change} autoComplete="username" />
+                  </Field>
 
-                    <Field label={t('auth.email_label')}>
-                      <Input type="email" name="email" required placeholder={t('auth.email_placeholder')} value={form.email} onChange={change} />
-                    </Field>
+                  <PasswordField
+                    label={t('auth.password_label')}
+                    name="password"
+                    value={form.password}
+                    onChange={change}
+                    placeholder={t('auth.password_rules')}
+                    autoComplete="new-password"
+                    show={showPassword}
+                    onToggle={() => setShowPassword((v) => !v)}
+                    showLabel={t('auth.show_password')}
+                    hideLabel={t('auth.hide_password')}
+                  />
 
-                    <button type="submit" disabled={loading} className="auth-btn auth-btn--primary" style={{ marginBottom: '16px' }}>
-                      {loading ? t('auth.sending') : t('auth.send_link_btn')}
+                  <div className="auth-form__actions">
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      className="auth-btn auth-btn--primary"
+                    >
+                      {t('auth.next_step')} →
                     </button>
+                  </div>
 
+                  <p className="auth-switch">
+                    {t('auth.already_have_account')}{' '}
                     <button
                       type="button"
                       onClick={() => handlePanelSwitch('login')}
-                      className="auth-btn auth-btn--secondary"
+                      className="auth-switch__link"
                     >
-                      {t('auth.back_to_login')}
+                      {t('auth.login_link')}
                     </button>
-                  </form>
-                )}
+                  </p>
+                </form>
+              )}
 
-                {panel === 'register' && registerStep === 1 && (
-                  <form onSubmit={handleRegisterStep1Submit} className="auth-form">
-                    <div className="auth-form__header">
-                      <h1 className="auth-form__title">{t('auth.create_account')}</h1>
-                      <p className="auth-form__desc">{t('auth.role_desc')}</p>
-                    </div>
+              {panel === 'register' && registerStep === 2 && role === 'angajator' && (
+                <form onSubmit={(e) => handleRegister(e, false)} className="auth-form">
+                  <button type="button" onClick={prevStep} className="auth-back-link">
+                    ← {t('auth.back_to_account')}
+                  </button>
 
-                    {/* modern role tabs */}
-                    <div className="auth-tabs" role="tablist" aria-label="Tip cont">
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={role === 'candidat'}
-                        onClick={() => setRole('candidat')}
-                        className={`auth-tab ${role === 'candidat' ? 'auth-tab--active' : ''}`}
-                      >
-                        <div className="auth-tab__content">
-                          <strong className="auth-tab__title">{t('auth.role_candidate')}</strong>
-                          <span className="auth-tab__subtitle">{t('auth.role_candidate_sub')}</span>
-                        </div>
-                      </button>
+                  <div className="auth-form__header">
+                    <h1 className="auth-form__title">{t('auth.company_setup_title')}</h1>
+                    <p className="auth-form__desc">{t('auth.company_setup_desc')}</p>
+                  </div>
 
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={role === 'angajator'}
-                        onClick={() => setRole('angajator')}
-                        className={`auth-tab ${role === 'angajator' ? 'auth-tab--active' : ''}`}
-                      >
-                        <div className="auth-tab__content">
-                          <strong className="auth-tab__title">{t('auth.role_employer')}</strong>
-                          <span className="auth-tab__subtitle">{t('auth.role_employer_sub')}</span>
-                        </div>
-                      </button>
-                    </div>
+                  <StepIndicator step={2} total={2} label={t('auth.step_indicator', { step: 2, total: 2 })} />
 
-                    <Field label={t('auth.email_label')}>
-                      <Input type="email" name="email" required placeholder={t('auth.email_placeholder')} value={form.email} onChange={change} autoComplete="username" />
-                    </Field>
+                  <Field label={t('auth.company_name_label')}>
+                    <Input
+                      type="text"
+                      name="companyName"
+                      required
+                      placeholder={t('auth.company_name_placeholder')}
+                      value={form.companyName}
+                      onChange={change}
+                    />
+                  </Field>
 
-                    <Field label={t('auth.password_label')}>
-                      <Input type="password" name="password" minLength={8} required placeholder={t('auth.password_rules')} value={form.password} onChange={change} autoComplete="new-password" />
-                    </Field>
+                  <Field label={t('auth.company_website')}>
+                    <Input
+                      type="url"
+                      name="companyWebsite"
+                      placeholder="https://www.companie.ro"
+                      value={form.companyWebsite}
+                      onChange={change}
+                    />
+                  </Field>
 
-                    <div style={{ display: 'flex', gap: '12px', marginTop: '16px' }}>
-                      <button
-                        type="button"
-                        onClick={nextStep}
-                        disabled={!form.email || !form.password || form.password.length < 8}
-                        className="auth-btn auth-btn--primary"
-                      >
-                        {t('auth.next_step', 'Următorul pas')} →
-                      </button>
-                    </div>
+                  <Field label={t('auth.company_size')}>
+                    <select name="companySize" className="auth-input" value={form.companySize} onChange={change}>
+                      <option value="">{t('auth.company_size_placeholder')}</option>
+                      {companySizes.map((size) => (
+                        <option key={size.value} value={size.value}>{size.label}</option>
+                      ))}
+                    </select>
+                  </Field>
 
-                    <p className="auth-switch">
-                      {t('auth.already_have_account')}{' '}
-                      <button
-                        type="button"
-                        onClick={() => handlePanelSwitch('login')}
-                        className="auth-switch__link"
-                      >
-                        {t('auth.login_link')}
-                      </button>
-                    </p>
-                  </form>
-                )}
+                  <Field label={t('auth.company_industry')}>
+                    <select name="companyIndustry" className="auth-input" value={form.companyIndustry} onChange={change}>
+                      <option value="">{t('auth.company_industry_placeholder')}</option>
+                      {industries.map((ind) => (
+                        <option key={ind.value} value={ind.value}>{ind.label}</option>
+                      ))}
+                    </select>
+                  </Field>
 
-                {panel === 'register' && registerStep === 2 && role === 'angajator' && (
-                  <form onSubmit={(e) => handleRegister(e, false)} className="auth-form">
-                    <div className="auth-form__header">
-                      <h1 className="auth-form__title">{t('auth.company_setup_title', 'Configurează compania')}</h1>
-                      <p className="auth-form__desc">{t('auth.company_setup_desc', 'Aceste detalii vor apărea pe pagina ta de companie și pe anunțurile de joburi.')}</p>
-                    </div>
+                  <Field label={t('auth.company_location')}>
+                    <Input
+                      type="text"
+                      name="companyLocation"
+                      placeholder="Cluj-Napoca, România"
+                      value={form.companyLocation}
+                      onChange={change}
+                    />
+                  </Field>
 
+                  <button type="submit" disabled={loading} className="auth-btn auth-btn--primary auth-btn--spaced">
+                    {loading ? t('auth.loading') : t('auth.finish_setup')}
+                  </button>
+
+                  <p className="auth-switch">
+                    {t('auth.company_setup_later')}{' '}
                     <button
                       type="button"
-                      onClick={prevStep}
-                      className="auth-btn auth-btn--secondary"
-                      style={{ marginBottom: '20px', alignSelf: 'flex-start' }}
+                      onClick={(e) => handleRegister(e, true)}
+                      className="auth-switch__link"
                     >
-                      ← {t('auth.prev_step', 'Înapoi')}
+                      {t('auth.skip_for_now')}
                     </button>
+                  </p>
+                </form>
+              )}
 
-                    <Field label={t('auth.company_name_label')}>
-                      <Input
-                        type="text"
-                        name="companyName"
-                        required
-                        placeholder={t('auth.company_name_placeholder')}
-                        value={form.companyName}
-                        onChange={change}
-                      />
+              {panel === 'register' && registerStep === 2 && role === 'candidat' && (
+                <form onSubmit={(e) => handleRegister(e, false)} className="auth-form">
+                  <button type="button" onClick={prevStep} className="auth-back-link">
+                    ← {t('auth.back_to_account')}
+                  </button>
+
+                  <div className="auth-form__header">
+                    <h1 className="auth-form__title">{t('auth.create_account')}</h1>
+                    <p className="auth-form__desc">{t('auth.role_desc')}</p>
+                  </div>
+
+                  <StepIndicator step={2} total={2} label={t('auth.step_indicator', { step: 2, total: 2 })} />
+
+                  <div className="auth-name-row">
+                    <Field label={t('auth.first_name_label')}>
+                      <Input type="text" name="firstName" required placeholder={t('auth.first_name_placeholder')} value={form.firstName} onChange={change} />
                     </Field>
-
-                    <Field label={t('auth.company_website')}>
-                      <Input
-                        type="url"
-                        name="companyWebsite"
-                        placeholder="https://www.companie.ro"
-                        value={form.companyWebsite}
-                        onChange={change}
-                      />
+                    <Field label={t('auth.last_name_label')}>
+                      <Input type="text" name="lastName" required placeholder={t('auth.last_name_placeholder')} value={form.lastName} onChange={change} />
                     </Field>
+                  </div>
 
-                    <Field label={t('auth.company_size')}>
-                      <select name="companySize" className="auth-input" value={form.companySize} onChange={change}>
-                        <option value="">{t('auth.company_size_placeholder', 'Selectează mărimea')}</option>
-                        {companySizes.map((size) => (
-                          <option key={size.value} value={size.value}>{size.label}</option>
-                        ))}
-                      </select>
-                    </Field>
+                  <button type="submit" disabled={loading} className="auth-btn auth-btn--primary auth-btn--spaced">
+                    {loading ? t('auth.loading') : t('auth.create_account_btn')}
+                  </button>
 
-                    <Field label={t('auth.company_industry')}>
-                      <select name="companyIndustry" className="auth-input" value={form.companyIndustry} onChange={change}>
-                        <option value="">{t('auth.company_industry_placeholder', 'Selectează domeniul')}</option>
-                        {industries.map((ind) => (
-                          <option key={ind.value} value={ind.value}>{ind.label}</option>
-                        ))}
-                      </select>
-                    </Field>
-
-                    <Field label={t('auth.company_location')}>
-                      <Input
-                        type="text"
-                        name="companyLocation"
-                        placeholder="Cluj-Napoca, România"
-                        value={form.companyLocation}
-                        onChange={change}
-                      />
-                    </Field>
-
-                    <button type="submit" disabled={loading} className="auth-btn auth-btn--primary" style={{ marginTop: '8px' }}>
-                      {loading ? t('auth.loading') : t('auth.finish_setup', 'Finalizează configurarea')}
-                    </button>
-
-                    <p className="auth-switch">
-                      {t('auth.company_setup_later', 'Poți completa aceste detalii mai târziu din panou.')}{' '}
-                      <button
-                        type="button"
-                        onClick={(e) => handleRegister(e, true)}
-                        className="auth-switch__link"
-                        style={{ textDecoration: 'underline', color: 'var(--c-text-secondary)' }}
-                      >
-                        {t('auth.skip_for_now', 'Sare peste pentru moment')}
-                      </button>
-                    </p>
-                  </form>
-                )}
-
-                {panel === 'register' && registerStep === 2 && role === 'candidat' && (
-                  <form onSubmit={(e) => handleRegister(e, false)} className="auth-form">
-                    <div className="auth-form__header">
-                      <h1 className="auth-form__title">{t('auth.create_account')}</h1>
-                      <p className="auth-form__desc">{t('auth.role_desc')}</p>
-                    </div>
-
+                  <p className="auth-switch">
+                    {t('auth.already_have_account')}{' '}
                     <button
                       type="button"
-                      onClick={prevStep}
-                      className="auth-btn auth-btn--secondary"
-                      style={{ marginBottom: '20px', alignSelf: 'flex-start' }}
+                      onClick={() => handlePanelSwitch('login')}
+                      className="auth-switch__link"
                     >
-                      ← {t('auth.prev_step', 'Înapoi')}
+                      {t('auth.login_link')}
                     </button>
-
-                    <div className="auth-name-row">
-                      <Field label={t('auth.first_name_label')}>
-                        <Input type="text" name="firstName" required placeholder={t('auth.first_name_placeholder')} value={form.firstName} onChange={change} />
-                      </Field>
-                      <Field label={t('auth.last_name_label')}>
-                        <Input type="text" name="lastName" required placeholder={t('auth.last_name_placeholder')} value={form.lastName} onChange={change} />
-                      </Field>
-                    </div>
-
-                    <button type="submit" disabled={loading} className="auth-btn auth-btn--primary" style={{ marginTop: '8px' }}>
-                      {loading ? t('auth.loading') : t('auth.create_account_btn', 'Creează cont gratuit')}
-                    </button>
-
-                    <p className="auth-switch">
-                      {t('auth.already_have_account')}{' '}
-                      <button
-                        type="button"
-                        onClick={() => handlePanelSwitch('login')}
-                        className="auth-switch__link"
-                      >
-                        {t('auth.login_link')}
-                      </button>
-                    </p>
-                  </form>
-                )}
-              </div>
+                  </p>
+                </form>
+              )}
             </div>
           </div>
-        </section>
+        </div>
       </div>
     </main>
   )
