@@ -1665,6 +1665,7 @@ body {
   height: auto;
   max-height: calc(100vh - 100px);
   overflow-y: auto;
+  align-self: start;
 }
 .jb-main {
   flex: 1;
@@ -1693,7 +1694,7 @@ body {
 .jb-grid {
   display: grid;
   gap: 16px;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
 }
 .jb-card-skeleton {
   min-height: 170px;
