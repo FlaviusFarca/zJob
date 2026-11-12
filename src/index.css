@@ -1645,7 +1645,6 @@ body {
 }
 .jb-sidebar { grid-area: sidebar; }
 .jb-main { grid-area: main; }
-.jb-mobile-toolbar { grid-area: toolbar; }
 .dash-layout.jb-layout::after,
 .jb-layout::after { display: none; }
 .jb-sidebar--loading { min-height: 730px; visibility: hidden; }
