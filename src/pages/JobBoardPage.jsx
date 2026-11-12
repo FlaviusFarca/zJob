@@ -496,13 +496,13 @@ export default function JobBoardPage() {
           ]}
         />
         
-        <button onClick={resetFilters} className="jb-reset-btn">
+        <button type="button" onClick={resetFilters} className="jb-reset-btn">
           {t('jobBoard.reset_filters')}
         </button>
 
         <div className="jb-field">
-          <label className="jb-field__label">{t('jobBoard.sort_by')}</label>
-          <select value={sort} onChange={e => setSort(e.target.value)} className="jb-select" style={{ width: '100%', padding: '8px 12px' }}>
+          <label className="jb-field__label" htmlFor="filter-sort">{t('jobBoard.sort_by')}</label>
+          <select id="filter-sort" value={sort} onChange={e => setSort(e.target.value)} className="jb-select">
             <option value="newest">{t('jobBoard.sort_newest')}</option>
             <option value="salary_desc">{t('jobBoard.sort_salary_desc')}</option>
             <option value="salary_asc">{t('jobBoard.sort_salary_asc')}</option>
