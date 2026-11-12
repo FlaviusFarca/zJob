@@ -188,7 +188,7 @@ export default function JobDetailPage() {
   return (
     <div className="dash-layout job-detail-layout">
       <main className="dash-main job-detail-page">
-        <Link to="/jobs" className="job-detail__back">← {t('jobDetail.back')}</Link>
+        <Link to="/job-board" className="job-detail__back">← {t('jobDetail.back')}</Link>
         
         <article className="job-detail__surface">
           <div className="job-detail__header">
@@ -199,7 +199,7 @@ export default function JobDetailPage() {
               </div>
             </div>
 
-            {(!user || !profile) ? (
+            ) : (!user || !profile) ? (
               <Link to="/auth" className="auth-btn auth-btn--primary" style={{ width: 'auto', padding: '10px 24px' }}>{t('jobDetail.sign_in_apply')}</Link>
             ) : profile.role === 'candidat' ? (
               <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>

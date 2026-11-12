@@ -230,11 +230,10 @@ body {
 .dash-layout {
   min-height: 100vh;
   background: linear-gradient(135deg, #f0fdf4 0%, #f1f5f9 50%, #fefce8 100%);
-  display: flex;
-  flex-direction: column;
+  font-family: var(--font-sans);
+  color: #1e293b;
   position: relative;
   overflow: hidden;
-  padding-top: 64px;
 }
 
 .dash-layout::before {
@@ -402,7 +401,7 @@ body {
 .workspace-employer .dash-company-card { box-shadow: none; }
 .dash-layout--workspace .dash-cta { margin: 8px auto; background: #fff; border: 1px solid #e0e7e9; box-shadow: none; }
 .dash-layout--workspace .admin-dash__action { box-shadow: none; border-radius: 12px; }
-.job-alerts-page { padding-top: 64px; }
+.job-alerts-page { padding-top: 0; }
 .job-alerts-page .job-board__container { padding-top: 48px !important; padding-bottom: 48px !important; }
 
 .dash-topbar {
@@ -414,7 +413,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  position: fixed;
+  position: sticky;
   top: 0;
   left: 0;
   right: 0;
