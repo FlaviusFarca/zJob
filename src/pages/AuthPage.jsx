@@ -48,14 +48,22 @@ export default function AuthPage() {
   const [feedback, setFeedback] = useState(null)
 
   useEffect(() => {
-    if (user && profile && !authLoading) {
+    if (!authReady || authLoading) return
+
+    if (user && profile) {
       if (profile.role === 'candidat') {
         navigate('/jobs', { replace: true })
       } else {
         navigate('/dashboard', { replace: true })
       }
+      return
     }
-  }, [user, profile, authLoading, navigate])
+
+    if (user && !profile) {
+      setLoading(false)
+      setFeedback({ type: 'error', msg: t('auth.profile_load_error') })
+    }
+  }, [user, profile, authLoading, navigate, authReady, t])
 
   const handlePanelSwitch = (newPanel) => {
     setPanel(newPanel)
@@ -69,11 +77,11 @@ export default function AuthPage() {
   const nextStep = () => {
     if (registerStep === 1) {
       if (!form.email || !form.password) {
-        setFeedback({ type: 'error', msg: 'Completează emailul și parola.' })
+        setFeedback({ type: 'error', msg: t('auth.fill_required') })
         return
       }
       if (form.password.length < 8) {
-        setFeedback({ type: 'error', msg: 'Parola trebuie să aibă minim 8 caractere.' })
+        setFeedback({ type: 'error', msg: t('auth.password_min') })
         return
       }
     }
@@ -89,7 +97,7 @@ export default function AuthPage() {
   const handleLogin = async (e) => {
     e.preventDefault()
     if (!authReady) {
-      setFeedback({ type: 'error', msg: 'Lipsesc variabilele Supabase din .env. Completeaza-le ca sa folosesti login-ul.' })
+      setFeedback({ type: 'error', msg: t('auth.env_missing_login') })
       return
     }
 
@@ -101,37 +109,40 @@ export default function AuthPage() {
 
     setLoading(true)
     setFeedback(null)
-    const { data, error } = await supabase.auth.signInWithPassword({ email: form.email, password: form.password })
+    const { error } = await supabase.auth.signInWithPassword({ email: form.email, password: form.password })
     if (error) {
       setFeedback({ type: 'error', msg: error.message })
       setLoading(false)
-    } else {
-      // Nu facem navigate aici direct către /dashboard. 
-      // Efectul de mai sus se va declanșa când `profile` se actualizează și va face redirect-ul corect pe baza rolului.
     }
+    // Pe succes, AuthProvider încarcă profilul; efectul de mai sus face redirect sau oprește loading-ul dacă profilul lipsește.
+  }
+
+  const handleRegisterStep1Submit = (e) => {
+    e.preventDefault()
+    nextStep()
   }
 
   const handleRegister = async (e, skipCompanyParam = false) => {
     e.preventDefault()
     setFeedback(null)
     if (!authReady) {
-      setFeedback({ type: 'error', msg: 'Lipsesc variabilele Supabase din .env. Completeaza-le ca sa folosesti inregistrarea.' })
+      setFeedback({ type: 'error', msg: t('auth.env_missing_register') })
       return
     }
 
     if (form.password.length < 8) {
-      setFeedback({ type: 'error', msg: 'Parola trebuie să aibă minim 8 caractere.' })
+      setFeedback({ type: 'error', msg: t('auth.password_min') })
       return
     }
 
-    const shouldSkip = skipCompanyParam || skipCompany
-    if (role === 'angajator' && !shouldSkip && !form.companyName) {
-      setFeedback({ type: 'error', msg: 'Numele companiei este obligatoriu.' })
+    const shouldSkip = Boolean(skipCompanyParam)
+    if (role === 'angajator' && !shouldSkip && !form.companyName.trim()) {
+      setFeedback({ type: 'error', msg: t('auth.company_name_required') })
       return
     }
 
     setLoading(true)
-    const { data: signUpData, error } = await supabase.auth.signUp({
+    const { error } = await supabase.auth.signUp({
       email: form.email,
       password: form.password,
       options: {
@@ -144,14 +155,14 @@ export default function AuthPage() {
           company_industry: role === 'angajator' && !shouldSkip ? form.companyIndustry : undefined,
           company_location: role === 'angajator' && !shouldSkip ? form.companyLocation : undefined,
           role,
-          company_profile_complete: role === 'angajator' && !shouldSkip ? false : true,
+          company_profile_complete: role === 'angajator' ? !shouldSkip : true,
         },
       },
     })
     if (error) {
       setFeedback({ type: 'error', msg: error.message })
     } else {
-      setFeedback({ type: 'success', msg: 'Cont creat! Verifică emailul pentru a confirma adresa.' })
+      setFeedback({ type: 'success', msg: t('auth.register_success') })
     }
     setLoading(false)
   }
@@ -159,7 +170,7 @@ export default function AuthPage() {
   const handleResetPassword = async (e) => {
     e.preventDefault()
     if (!authReady) {
-      setFeedback({ type: 'error', msg: 'Lipsesc variabilele Supabase din .env.' })
+      setFeedback({ type: 'error', msg: t('auth.env_missing_generic') })
       return
     }
     setLoading(true)
@@ -170,7 +181,7 @@ export default function AuthPage() {
     if (error) {
       setFeedback({ type: 'error', msg: error.message })
     } else {
-      setFeedback({ type: 'success', msg: 'Dacă emailul există, vei primi un link pentru a-ți reseta parola.' })
+      setFeedback({ type: 'success', msg: t('auth.reset_sent') })
     }
     setLoading(false)
   }
@@ -189,7 +200,7 @@ export default function AuthPage() {
     { label: 'Marketing și publicitate', value: 'marketing' },
     { label: 'Sănătate și farmacie', value: 'healthcare' },
     { label: 'Educație', value: 'education' },
-    { label: 'Comertul cu amănuntul', value: 'retail' },
+    { label: 'Comerțul cu amănuntul', value: 'retail' },
     { label: 'Inginerie și producție', value: 'engineering' },
     { label: 'Altele', value: 'other' },
   ]
@@ -299,7 +310,7 @@ export default function AuthPage() {
                 )}
 
                 {panel === 'register' && registerStep === 1 && (
-                  <form onSubmit={handleRegister} className="auth-form">
+                  <form onSubmit={handleRegisterStep1Submit} className="auth-form">
                     <div className="auth-form__header">
                       <h1 className="auth-form__title">{t('auth.create_account')}</h1>
                       <p className="auth-form__desc">{t('auth.role_desc')}</p>
@@ -367,7 +378,7 @@ export default function AuthPage() {
                 )}
 
                 {panel === 'register' && registerStep === 2 && role === 'angajator' && (
-                  <form onSubmit={handleRegister} className="auth-form">
+                  <form onSubmit={(e) => handleRegister(e, false)} className="auth-form">
                     <div className="auth-form__header">
                       <h1 className="auth-form__title">{t('auth.company_setup_title', 'Configurează compania')}</h1>
                       <p className="auth-form__desc">{t('auth.company_setup_desc', 'Aceste detalii vor apărea pe pagina ta de companie și pe anunțurile de joburi.')}</p>
@@ -450,7 +461,7 @@ export default function AuthPage() {
                 )}
 
                 {panel === 'register' && registerStep === 2 && role === 'candidat' && (
-                  <form onSubmit={handleRegister} className="auth-form">
+                  <form onSubmit={(e) => handleRegister(e, false)} className="auth-form">
                     <div className="auth-form__header">
                       <h1 className="auth-form__title">{t('auth.create_account')}</h1>
                       <p className="auth-form__desc">{t('auth.role_desc')}</p>
