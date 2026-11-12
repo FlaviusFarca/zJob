@@ -175,7 +175,8 @@ function Navbar() {
         {profile?.role === 'candidat' && (
           <nav className="dash-topbar__menu">
             <NavLink 
-              to="/dashboard" 
+              to="/dashboard"
+              end
               style={({ isActive }) => ({ 
                 textDecoration: 'none', 
                 color: isActive ? 'var(--c-dark)' : 'var(--c-text-secondary)', 
@@ -188,7 +189,8 @@ function Navbar() {
               {t('nav.dashboard')}
             </NavLink>
             <NavLink 
-              to="/jobs" 
+              to="/jobs"
+              end
               style={({ isActive }) => ({ 
                 textDecoration: 'none', 
                 color: isActive ? 'var(--c-dark)' : 'var(--c-text-secondary)', 
@@ -201,7 +203,8 @@ function Navbar() {
               {t('nav.jobs')}
             </NavLink>
             <NavLink 
-              to="/applications" 
+              to="/applications"
+              end
               style={({ isActive }) => ({ 
                 textDecoration: 'none', 
                 color: isActive ? 'var(--c-dark)' : 'var(--c-text-secondary)', 
@@ -214,7 +217,8 @@ function Navbar() {
               {t('nav.applications')}
             </NavLink>
             <NavLink 
-              to="/alerts" 
+              to="/alerts"
+              end
               style={({ isActive }) => ({ 
                 textDecoration: 'none', 
                 color: isActive ? 'var(--c-dark)' : 'var(--c-text-secondary)', 
@@ -227,7 +231,8 @@ function Navbar() {
               {t('nav.alerts')}
             </NavLink>
             <NavLink 
-              to="/saved-jobs" 
+              to="/saved-jobs"
+              end
               style={({ isActive }) => ({ 
                 textDecoration: 'none', 
                 color: isActive ? 'var(--c-dark)' : 'var(--c-text-secondary)', 
@@ -238,6 +243,67 @@ function Navbar() {
               })}
             >
               {t('nav.saved_jobs')}
+            </NavLink>
+          </nav>
+        )}
+
+        {profile?.role === 'angajator' && (
+          <nav className="dash-topbar__menu">
+            <NavLink 
+              to="/dashboard"
+              end
+              style={({ isActive }) => ({ 
+                textDecoration: 'none', 
+                color: isActive ? 'var(--c-dark)' : 'var(--c-text-secondary)', 
+                fontWeight: isActive ? 700 : 500,
+                borderBottom: isActive ? '2px solid var(--c-accent)' : '2px solid transparent',
+                paddingBottom: '2px',
+                transition: 'all 0.2s'
+              })}
+            >
+              {t('nav.dashboard')}
+            </NavLink>
+            <NavLink 
+              to="/jobs"
+              end
+              style={({ isActive }) => ({ 
+                textDecoration: 'none', 
+                color: isActive ? 'var(--c-dark)' : 'var(--c-text-secondary)', 
+                fontWeight: isActive ? 700 : 500,
+                borderBottom: isActive ? '2px solid var(--c-accent)' : '2px solid transparent',
+                paddingBottom: '2px',
+                transition: 'all 0.2s'
+              })}
+            >
+              {t('employerJobs.title', 'Joburi')}
+            </NavLink>
+            <NavLink 
+              to="/new"
+              end
+              style={({ isActive }) => ({ 
+                textDecoration: 'none', 
+                color: isActive ? 'var(--c-dark)' : 'var(--c-text-secondary)', 
+                fontWeight: isActive ? 700 : 500,
+                borderBottom: isActive ? '2px solid var(--c-accent)' : '2px solid transparent',
+                paddingBottom: '2px',
+                transition: 'all 0.2s'
+              })}
+            >
+              {t('dashboard.employer.post_job', 'Postează job')}
+            </NavLink>
+            <NavLink 
+              to="/dashboard/companies"
+              end
+              style={({ isActive }) => ({ 
+                textDecoration: 'none', 
+                color: isActive ? 'var(--c-dark)' : 'var(--c-text-secondary)', 
+                fontWeight: isActive ? 700 : 500,
+                borderBottom: isActive ? '2px solid var(--c-accent)' : '2px solid transparent',
+                paddingBottom: '2px',
+                transition: 'all 0.2s'
+              })}
+            >
+              {t('dashboard.my_companies', 'Firme')}
             </NavLink>
           </nav>
         )}

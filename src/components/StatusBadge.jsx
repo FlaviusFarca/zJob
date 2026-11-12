@@ -5,13 +5,13 @@ const STATUS_LABELS = {
   suspended: 'Suspendată',
 }
 
-export default function StatusBadge({ status }) {
-  const label = STATUS_LABELS[status] || status
+export default function StatusBadge({ status, label }) {
+  const displayLabel = label !== undefined ? label : (STATUS_LABELS[status] || status)
 
   return (
     <span className={`status-badge status-badge--${status}`}>
       <span className="status-badge__dot" />
-      {label}
+      {displayLabel}
     </span>
   )
 }

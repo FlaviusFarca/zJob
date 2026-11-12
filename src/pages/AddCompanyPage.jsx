@@ -3,6 +3,12 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/AuthProvider'
 import { supabase } from '../lib/supabaseClient'
 import { verificaCUI } from '../utils/anafApi'
+import EmpLayout from '../components/emp/EmpLayout'
+import EmpCard from '../components/emp/EmpCard'
+import EmpButton from '../components/emp/EmpButton'
+import EmpEmptyState from '../components/emp/EmpEmptyState'
+import EmpLoading from '../components/emp/EmpLoading'
+import EmpStatusBadge from '../components/emp/EmpStatusBadge'
 
 const DOC_TYPES = [
   'Certificat de Înregistrare',
@@ -17,24 +23,19 @@ export default function AddCompanyPage() {
   const { user, profile } = useAuth()
   const navigate = useNavigate()
 
-  /* ---- shared ---- */
   const [step, setStep] = useState(1)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState(false)
+  const [newCompanyId, setNewCompanyId] = useState('')
 
-  /* ---- step 1 ---- */
   const [cui, setCui] = useState('')
   const [cuiLoading, setCuiLoading] = useState(false)
   const [companyPreview, setCompanyPreview] = useState(null)
 
-  /* ---- step 2 ---- */
   const [docType, setDocType] = useState(DOC_TYPES[0])
   const [file, setFile] = useState(null)
 
-  /* ==========================================================
-     Step 1 — CUI lookup
-     ========================================================== */
   async function handleCuiLookup(e) {
     e.preventDefault()
     setError('')
@@ -48,7 +49,6 @@ export default function AddCompanyPage() {
 
     setCuiLoading(true)
     try {
-      /* check if CUI is already taken */
       const { data: taken, error: rpcError } = await supabase.rpc(
         'is_cui_taken',
         { p_cui: cuiCurat }
@@ -59,7 +59,6 @@ export default function AddCompanyPage() {
         return
       }
 
-      /* ANAF lookup */
       const result = await verificaCUI(cuiCurat)
       if (!result) {
         setError('CUI-ul nu a fost găsit în baza de date ANAF.')
@@ -78,9 +77,12 @@ export default function AddCompanyPage() {
     }
   }
 
-  /* ==========================================================
-     Step 2 — Submit
-     ========================================================== */
+  function formatFileSize(bytes) {
+    if (bytes < 1024) return `${bytes} B`
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  }
+
   async function handleSubmit(e) {
     e.preventDefault()
     setError('')
@@ -92,7 +94,6 @@ export default function AddCompanyPage() {
 
     setSubmitting(true)
     try {
-      /* 1. Upload file to Supabase Storage */
       const timestamp = Date.now()
       const storagePath = `${user.id}/${timestamp}_${file.name}`
 
@@ -102,14 +103,12 @@ export default function AddCompanyPage() {
 
       if (uploadError) throw uploadError
 
-      /* 2. Get public URL */
       const { data: urlData } = supabase.storage
         .from('company-docs')
         .getPublicUrl(storagePath)
 
       const publicUrl = urlData?.publicUrl || ''
 
-      /* 3. Insert company */
       const { data: newCompany, error: companyError } = await supabase
         .from('companies')
         .insert({
@@ -124,7 +123,6 @@ export default function AddCompanyPage() {
 
       if (companyError) throw companyError
 
-      /* 4. Insert document */
       const { error: docError } = await supabase
         .from('company_documents')
         .insert({
@@ -137,11 +135,8 @@ export default function AddCompanyPage() {
 
       if (docError) throw docError
 
-      /* 5. Success — redirect */
       setSuccess(true)
-      setTimeout(() => {
-        navigate(`/dashboard/company/${newCompany.id}`)
-      }, 1500)
+      setNewCompanyId(newCompany.id)
     } catch (err) {
       setError(err.message || 'Eroare la trimiterea cererii.')
     } finally {
@@ -155,179 +150,144 @@ export default function AddCompanyPage() {
     setError('')
   }
 
-  function formatFileSize(bytes) {
-    if (bytes < 1024) return `${bytes} B`
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-  }
-
-  /* ==========================================================
-     Render
-     ========================================================== */
   if (success) {
     return (
-      <div className="add-company">
-        <div className="add-company__success">
-          <span className="add-company__success-icon"></span>
-          <h2 className="add-company__success-title">Cerere trimisă!</h2>
-          <p className="add-company__success-text">
-            Firma a fost înregistrată cu succes. Vei fi redirecționat
-            către pagina de status.
-          </p>
+      <EmpLayout title="Cerere trimisă!" subtitle="Firma a fost înregistrată cu succes.">
+        <EmpEmptyState
+          title="Cerere trimisă!"
+          description="Firma a fost înregistrată cu succes. Vei fi redirecționat către pagina de status."
+          icon="check"
+          tone="success"
+        />
+        <div style={{ marginTop: 20, textAlign: 'center' }}>
+          <EmpButton variant="primary" onClick={() => newCompanyId && navigate(`/dashboard/company/${newCompanyId}`)}>Vezi statusul firmei</EmpButton>
         </div>
-      </div>
+      </EmpLayout>
     )
   }
 
   return (
-    <div className="add-company">
-      <Link to="/dashboard" className="add-company__back">
-        Înapoi la Dashboard
-      </Link>
-
-      <h1 className="add-company__title">Adaugă o firmă nouă</h1>
+    <EmpLayout title="Adaugă o firmă nouă" subtitle="Verifică CUI-ul și îngrace documentele necesare pentru aprobare.">
+      {error && <div className="emp-alert emp-alert--error" role="alert">{error}</div>}
 
       {/* Step indicators */}
-      <div className="add-company__steps">
-        <div
-          className={`add-company__step-indicator ${
-            step >= 1 ? 'add-company__step-indicator--active' : ''
-          }`}
-        >
-          <span className="add-company__step-number">1</span>
-          <span className="add-company__step-label">Verificare CUI</span>
+      <div className="emp-steps">
+        <div className={`emp-step${step >= 1 ? ' emp-step--done' : ''}`}>
+          <span className="emp-step__badge">1</span>
+          <span className="emp-step__label">Verificare CUI</span>
         </div>
-        <div className="add-company__step-divider" />
-        <div
-          className={`add-company__step-indicator ${
-            step >= 2 ? 'add-company__step-indicator--active' : ''
-          }`}
-        >
-          <span className="add-company__step-number">2</span>
-          <span className="add-company__step-label">Încarcă document</span>
+        <div className="emp-step__divider" />
+        <div className={`emp-step${step >= 2 ? ' emp-step--done' : ''}${step === 2 ? ' emp-step--active' : ''}`}>
+          <span className="emp-step__badge">2</span>
+          <span className="emp-step__label">Încarcă document</span>
         </div>
       </div>
 
-      {error && <div className="add-company__error">{error}</div>}
-
-      {/* ---- Step 1 ---- */}
+      {/* Step 1 — CUI lookup */}
       {step === 1 && (
-        <form className="add-company__form" onSubmit={handleCuiLookup}>
-          <label className="add-company__label" htmlFor="cui-input">
-            Codul Unic de Înregistrare (CUI)
-          </label>
-          <input
-            id="cui-input"
-            className="add-company__input"
-            type="text"
-            placeholder="ex: 12345678"
-            value={cui}
-            onChange={(e) => {
-              setCui(e.target.value)
-              setCompanyPreview(null)
-              setError('')
-            }}
-            disabled={cuiLoading}
-          />
-
-          {!companyPreview && (
-            <button
-              type="submit"
-              className="add-company__btn"
-              disabled={cuiLoading || cui.replace(/\D/g, '').length < 4}
-            >
-              {cuiLoading ? 'Se verifică...' : 'Verifică CUI'}
-            </button>
-          )}
-
-          {/* Company preview */}
-          {companyPreview && (
-            <div className="add-company__preview">
-              <h3 className="add-company__preview-name">
-                {companyPreview.denumire}
-              </h3>
-              <p className="add-company__preview-address">
-                {companyPreview.adresa}
-              </p>
-              <span className="add-company__preview-badge">Firmă activă</span>
-
-              <button
-                type="button"
-                className="add-company__btn"
-                onClick={() => setStep(2)}
-              >
-                Continuă
-              </button>
+        <EmpCard className="emp-add-company-card" style={{ marginTop: 20 }}>
+          <form className="emp-add-company__form" onSubmit={handleCuiLookup}>
+            <div className="emp-field">
+              <label className="emp-field__label" htmlFor="cui-input">
+                Codul Unic de Înregistrare (CUI)
+              </label>
+              <input
+                id="cui-input"
+                className="emp-field__input"
+                type="text"
+                placeholder="ex: 12345678"
+                value={cui}
+                onChange={(e) => {
+                  setCui(e.target.value)
+                  setCompanyPreview(null)
+                  setError('')
+                }}
+                disabled={cuiLoading}
+              />
             </div>
-          )}
-        </form>
-      )}
 
-      {/* ---- Step 2 ---- */}
-      {step === 2 && (
-        <form className="add-company__form" onSubmit={handleSubmit}>
-          {/* Company summary */}
-          <div className="add-company__summary">
-            <strong>{companyPreview.denumire}</strong>
-            <span>CUI: {companyPreview.cui}</span>
-          </div>
+            {!companyPreview && (
+              <EmpButton
+                variant="primary"
+                type="submit"
+                disabled={cuiLoading || cui.replace(/\D/g, '').length < 4}
+              >
+                {cuiLoading ? 'Se verifică...' : 'Verifică CUI'}
+              </EmpButton>
+            )}
 
-          <label className="add-company__label" htmlFor="doc-type">
-            Tipul documentului
-          </label>
-          <select
-            id="doc-type"
-            className="add-company__select"
-            value={docType}
-            onChange={(e) => setDocType(e.target.value)}
-          >
-            {DOC_TYPES.map((type) => (
-              <option key={type} value={type}>
-                {type}
-              </option>
-            ))}
-          </select>
-
-          <label className="add-company__label" htmlFor="doc-file">
-            Încarcă documentul
-          </label>
-          <div className="add-company__upload">
-            <input
-              id="doc-file"
-              type="file"
-              accept={ACCEPTED_EXTENSIONS}
-              onChange={handleFileChange}
-              className="add-company__file-input"
-            />
-            {file && (
-              <div className="add-company__file-info">
-                <span className="add-company__file-name">{file.name}</span>
-                <span className="add-company__file-size">
-                  {formatFileSize(file.size)}
-                </span>
+            {companyPreview && (
+              <div className="emp-add-company__preview">
+                <div className="emp-add-company__preview-info">
+                  <div className="emp-add-company__preview-name">{companyPreview.denumire}</div>
+                  <div className="emp-add-company__preview-address">{companyPreview.adresa}</div>
+                </div>
+                <EmpStatusBadge status="verified" size="sm" label="Firmă activă" />
+                <EmpButton variant="primary" onClick={() => setStep(2)}>Continuă</EmpButton>
               </div>
             )}
-          </div>
-
-          <div className="add-company__actions">
-            <button
-              type="button"
-              className="add-company__btn add-company__btn--secondary"
-              onClick={() => setStep(1)}
-              disabled={submitting}
-            >
-              Înapoi
-            </button>
-            <button
-              type="submit"
-              className="add-company__btn"
-              disabled={submitting || !file}
-            >
-              {submitting ? 'Se trimite...' : 'Trimite cererea'}
-            </button>
-          </div>
-        </form>
+          </form>
+        </EmpCard>
       )}
-    </div>
+
+      {/* Step 2 — Upload document */}
+      {step === 2 && (
+        <EmpCard className="emp-add-company-card" style={{ marginTop: 20 }}>
+          <form className="emp-add-company__form" onSubmit={handleSubmit}>
+            <div className="emp-add-company__summary">
+              <strong>{companyPreview?.denumire}</strong>
+              <span>CUI: {companyPreview?.cui}</span>
+            </div>
+
+            <div className="emp-field">
+              <label className="emp-field__label" htmlFor="doc-type">
+                Tipul documentului
+              </label>
+              <select
+                id="doc-type"
+                className="emp-field__select"
+                value={docType}
+                onChange={(e) => setDocType(e.target.value)}
+              >
+                {DOC_TYPES.map((type) => (
+                  <option key={type} value={type}>{type}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="emp-field">
+              <label className="emp-field__label" htmlFor="doc-file">
+                Încarcă documentul
+              </label>
+              <div className="emp-upload">
+                <input
+                  id="doc-file"
+                  type="file"
+                  accept={ACCEPTED_EXTENSIONS}
+                  onChange={handleFileChange}
+                  className="emp-upload__input"
+                />
+                {file && (
+                  <div className="emp-upload__file">
+                    <span className="emp-upload__file-name">{file.name}</span>
+                    <span className="emp-upload__file-size">{formatFileSize(file.size)}</span>
+                  </div>
+                )}
+                <p className="emp-field__hint">Formate acceptate: {ACCEPTED_EXTENSIONS}</p>
+              </div>
+            </div>
+
+            <div className="emp-add-company__actions">
+              <EmpButton variant="ghost" onClick={() => setStep(1)} disabled={submitting}>
+                Înapoi
+              </EmpButton>
+              <EmpButton variant="primary" type="submit" disabled={submitting || !file}>
+                {submitting ? 'Se trimite...' : 'Trimite cererea'}
+              </EmpButton>
+            </div>
+          </form>
+        </EmpCard>
+      )}
+    </EmpLayout>
   )
 }

@@ -90,7 +90,7 @@
     "search_button": "Search jobs",
     "browse_jobs": "Browse all jobs",
     "no_account_needed": "Explore without an account",
-    "visual_badge": "New opportunity",
+    "visual_badge": "Active job",
     "jobs_section_title": "Jobs available now",
     "apply_to_job": "Apply to this job",
     "value_one_title": "One profile, many applications",
@@ -254,6 +254,12 @@
       "skills": "Add skills",
       "cv": "Upload CV",
       "photo": "Add a photo"
+    },
+    "onboarding": {
+      "profile": "Complete your profile",
+      "company": "Register your company",
+      "verify": "Verify your company",
+      "first_job": "Post your first job"
     },
     "stats": {
       "applications_submitted": "Applications Submitted",
@@ -436,7 +442,9 @@
     "active": "Active",
     "suspended": "Suspended",
     "pending": "Pending",
-    "view_applications": "View applications"
+    "view_applications": "View applications",
+    "subtitle": "Manage your job listings.",
+    "closed": "Closed"
   },
   "publicProfile": {
     "not_found": "Profile not found",
@@ -539,6 +547,15 @@
     "reject": "Reject",
     "save_settings": "Save settings",
     "cookie_settings": "Cookie settings",
+    "footer_tagline": "A job platform for candidates and employers.",
+    "footer_cui": "Company ID (CUI): [to be completed]",
+    "footer_address": "Registered office: [to be completed]",
+    "footer_email": "Email: contact@zjob.ro",
+    "footer_privacy": "Privacy",
+    "footer_cookies": "Cookies",
+    "footer_terms": "Terms",
+    "footer_rights": "All rights reserved.",
+    "footer_anpc": "ANPC",
     "terms_title": "Terms and Conditions of Use",
     "terms_accept": "By accessing and using the zJob site, you agree to the following terms.",
     "terms_eligibility": "Who can use the site",

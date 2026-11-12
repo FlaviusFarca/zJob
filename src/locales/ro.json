@@ -90,7 +90,7 @@
     "search_button": "Caută joburi",
     "browse_jobs": "Vezi toate joburile",
     "no_account_needed": "Poți explora fără cont",
-    "visual_badge": "Oportunitate nouă",
+    "visual_badge": "Job activ",
     "jobs_section_title": "Joburi disponibile acum",
     "apply_to_job": "Aplică la acest job",
     "value_one_title": "Un profil, multe aplicații",
@@ -255,6 +255,12 @@
       "skills": "Adaugă competențe",
       "cv": "Încarcă CV-ul",
       "photo": "Adaugă o fotografie"
+    },
+    "onboarding": {
+      "profile": "Completează profilul",
+      "company": "Înregistrează firma",
+      "verify": "Verifică firma",
+      "first_job": "Postează primul job"
     },
     "stats": {
       "applications_submitted": "Aplicații trimise",
@@ -439,7 +445,9 @@
     "active": "Activ",
     "suspended": "Suspendat",
     "pending": "În așteptare",
-    "view_applications": "Vezi aplicații"
+    "view_applications": "Vezi aplicații",
+    "subtitle": "Gestionează anunțurile tale de angajare.",
+    "closed": "Închis"
   },
   "publicProfile": {
     "not_found": "Profil inexistent",
@@ -542,6 +550,15 @@
     "reject": "Refuz",
     "save_settings": "Salvează setările",
     "cookie_settings": "Setări cookie-uri",
+    "footer_tagline": "Platformă de joburi pentru candidați și angajatori.",
+    "footer_cui": "CUI: [de completat]",
+    "footer_address": "Sediu social: [de completat]",
+    "footer_email": "Email: contact@zjob.ro",
+    "footer_privacy": "Confidențialitate",
+    "footer_cookies": "Cookie-uri",
+    "footer_terms": "Termeni",
+    "footer_rights": "Toate drepturile rezervate.",
+    "footer_anpc": "ANPC",
     "terms_title": "Termeni și condiții de utilizare",
     "terms_accept": "Accesând și folosind site-ul zJob, ești de acord cu termenii de mai jos.",
     "terms_eligibility": "Cine poate folosi site-ul",

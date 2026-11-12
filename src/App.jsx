@@ -91,8 +91,8 @@ export default function App() {
           <Route path="/termeni" element={<TermsPage />} />
 
           {/* Job Board Routes */}
-          <Route path="/jobs" element={<JobBoardPage />} />
-          <Route path="/jobs/:id" element={<JobDetailPage />} />
+          <Route path="/job-board" element={<JobBoardPage />} />
+          <Route path="/job-board/:id" element={<JobDetailPage />} />
 
           {/* Dashboard Routes (Angajator / Candidat) */}
           <Route 
@@ -160,10 +160,18 @@ export default function App() {
             } 
           />
           <Route 
-            path="/dashboard/jobs" 
+            path="/jobs" 
             element={
               <ProtectedRoute requiredRole="angajator">
                 <EmployerJobsPage />
+              </ProtectedRoute>
+            } 
+          />
+          <Route 
+            path="/new" 
+            element={
+              <ProtectedRoute requiredRole="angajator">
+                <CreateJobPage />
               </ProtectedRoute>
             } 
           />

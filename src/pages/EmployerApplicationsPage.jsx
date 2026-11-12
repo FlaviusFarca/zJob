@@ -3,6 +3,14 @@ import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../lib/AuthProvider'
 import { supabase } from '../lib/supabaseClient'
 import ChatWindow from '../components/ChatWindow'
+import EmpLayout from '../components/emp/EmpLayout'
+import EmpCard from '../components/emp/EmpCard'
+import EmpEmptyState from '../components/emp/EmpEmptyState'
+import EmpLoading from '../components/emp/EmpLoading'
+import EmpButton from '../components/emp/EmpButton'
+import EmpSectionHeader from '../components/emp/EmpSectionHeader'
+import EmpStatusBadge from '../components/emp/EmpStatusBadge'
+import EmpSkeleton from '../components/emp/EmpSkeleton'
 
 const APPLICATION_PAGE_SIZE = 10
 const APPLICATION_SELECT = `
@@ -10,6 +18,14 @@ const APPLICATION_SELECT = `
   profiles:candidate_id ( id, first_name, last_name, cv_url, about_me, skills, work_experience, education, languages, certifications, projects ),
   interviews ( id, scheduled_at, meeting_link, message, status, created_at )
 `
+
+const STATUS_FILTERS = [
+  { key: 'all', label: 'Toate' },
+  { key: 'noua', label: 'Nouă' },
+  { key: 'vizualizata', label: 'Vizualizată' },
+  { key: 'acceptata', label: 'Acceptată' },
+  { key: 'respinsa', label: 'Respinsă' },
+]
 
 function formatProfileMonth(value) {
   if (!value) return '?'
@@ -26,40 +42,52 @@ export default function EmployerApplicationsPage() {
   const [hasMore, setHasMore] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
   const [loading, setLoading] = useState(true)
-  const [rejectingId, setRejectingId] = useState(null) // id aplicatie in curs de respingere
+  const [error, setError] = useState('')
+  const [rejectingId, setRejectingId] = useState(null)
   const [rejectReason, setRejectReason] = useState('')
-  
-  // Interview scheduling state
+
+  // Interview scheduling state (modal)
   const [schedulingAppId, setSchedulingAppId] = useState(null)
   const [interviewDate, setInterviewDate] = useState('')
   const [interviewLink, setInterviewLink] = useState('')
   const [interviewMsg, setInterviewMsg] = useState('')
 
+  // Bulk selection
+  const [selectedIds, setSelectedIds] = useState(new Set())
+  const [statusFilter, setStatusFilter] = useState('all')
+
   useEffect(() => {
     let cancelled = false
     async function fetchData() {
-      // 1. Fetch Job info
-      const { data: jobData, error: jobError } = await supabase
-        .from('jobs')
-        .select('id, title')
-        .eq('id', jobId)
-        .single()
+      setLoading(true)
+      setError('')
+      try {
+        const { data: jobData, error: jobError } = await supabase
+          .from('jobs')
+          .select('id, title')
+          .eq('id', jobId)
+          .single()
 
-      if (!cancelled && !jobError) setJob(jobData)
+        if (!cancelled && !jobError) setJob(jobData)
 
-      // 2. Fetch Applications with candidate profile info
-      const { data: appData, error: appError } = await supabase
-        .from('applications')
-        .select(APPLICATION_SELECT)
-        .eq('job_id', jobId)
-        .order('created_at', { ascending: false })
-        .range(0, APPLICATION_PAGE_SIZE - 1)
+        let query = supabase
+          .from('applications')
+          .select(APPLICATION_SELECT)
+          .eq('job_id', jobId)
+          .order('created_at', { ascending: false })
+          .range(0, APPLICATION_PAGE_SIZE - 1)
 
-      if (!cancelled && !appError && appData) {
-        setApplications(appData)
-        setHasMore(appData.length === APPLICATION_PAGE_SIZE)
+        const { data: appData, error: appError } = await query
+
+        if (!cancelled && !appError && appData) {
+          setApplications(appData)
+          setHasMore(appData.length === APPLICATION_PAGE_SIZE)
+        }
+      } catch (err) {
+        setError(err.message || 'Eroare la încărcarea aplicațiilor.')
+      } finally {
+        if (!cancelled) setLoading(false)
       }
-      if (!cancelled) setLoading(false)
     }
 
     if (profile && jobId) fetchData()
@@ -69,347 +97,549 @@ export default function EmployerApplicationsPage() {
   const loadMoreApplications = async () => {
     if (loadingMore || !hasMore) return
     setLoadingMore(true)
-    const { data, error } = await supabase
-      .from('applications')
-      .select(APPLICATION_SELECT)
-      .eq('job_id', jobId)
-      .order('created_at', { ascending: false })
-      .range(applications.length, applications.length + APPLICATION_PAGE_SIZE - 1)
+    try {
+      const { data, error } = await supabase
+        .from('applications')
+        .select(APPLICATION_SELECT)
+        .eq('job_id', jobId)
+        .order('created_at', { ascending: false })
+        .range(applications.length, applications.length + APPLICATION_PAGE_SIZE - 1)
 
-    if (!error && data) {
-      setApplications(current => [...current, ...data])
-      setHasMore(data.length === APPLICATION_PAGE_SIZE)
+      if (!error && data) {
+        setApplications((current) => [...current, ...data])
+        setHasMore(data.length === APPLICATION_PAGE_SIZE)
+      }
+    } catch {
+      setError('Eroare la încărcarea mai multor aplicații.')
+    } finally {
+      setLoadingMore(false)
     }
-    setLoadingMore(false)
   }
 
   const handleUpdateStatus = async (appId, newStatus, reason = null) => {
     const updateData = { status: newStatus }
     if (reason) updateData.rejection_reason = reason
 
-    const { error } = await supabase
+    const { error: updError } = await supabase
       .from('applications')
       .update(updateData)
       .eq('id', appId)
 
-    if (!error) {
-      setApplications(apps => apps.map(app =>
-        app.id === appId ? { ...app, status: newStatus, rejection_reason: reason || app.rejection_reason } : app
-      ))
-      setRejectingId(null)
-      setRejectReason('')
-    } else {
-      alert('Eroare la actualizarea statusului: ' + error.message)
+    if (updError) {
+      setError(updError.message || 'Eroare la actualizarea statusului.')
+      return
+    }
+
+    setApplications((apps) =>
+      apps.map((app) =>
+        app.id === appId
+          ? { ...app, status: newStatus, rejection_reason: reason || app.rejection_reason }
+          : app
+      )
+    )
+    setRejectingId(null)
+    setRejectReason('')
+    setError('')
+  }
+
+  const handleBulkUpdate = async (newStatus, reason = null) => {
+    if (selectedIds.size === 0) return
+    setError('')
+    try {
+      await supabase
+        .from('applications')
+        .update({ status: newStatus, ...(reason ? { rejection_reason: reason } : {}) })
+        .in('id', Array.from(selectedIds))
+
+      setApplications((apps) =>
+        apps.map((app) =>
+          selectedIds.has(app.id)
+            ? { ...app, status: newStatus, rejection_reason: reason || app.rejection_reason }
+            : app
+        )
+      )
+      setSelectedIds(new Set())
+    } catch (err) {
+      setError(err.message || 'Eroare la actualizarea în masă.')
     }
   }
 
   const handleScheduleInterview = async (appId, candidateId) => {
     if (!interviewDate) {
-      alert('Te rugăm să selectezi o dată și o oră.')
+      setError('Te rugăm să selectezi o dată și o oră.')
       return
     }
+    setError('')
+    try {
+      const { data, error } = await supabase
+        .from('interviews')
+        .insert({
+          application_id: appId,
+          employer_id: profile.id,
+          candidate_id: candidateId,
+          scheduled_at: new Date(interviewDate).toISOString(),
+          meeting_link: interviewLink,
+          message: interviewMsg,
+        })
+        .select()
+        .single()
 
-    const { data, error } = await supabase
-      .from('interviews')
-      .insert({
-        application_id: appId,
-        employer_id: profile.id,
-        candidate_id: candidateId,
-        scheduled_at: new Date(interviewDate).toISOString(),
-        meeting_link: interviewLink,
-        message: interviewMsg
-      })
-      .select()
-      .single()
+      if (error) throw error
 
-    if (!error && data) {
-      setApplications(apps => apps.map(app => {
-        if (app.id === appId) {
-          const updatedInterviews = app.interviews ? [data, ...app.interviews] : [data]
-          return { ...app, interviews: updatedInterviews }
-        }
-        return app
-      }))
+      setApplications((apps) =>
+        apps.map((app) => {
+          if (app.id === appId) {
+            const updatedInterviews = app.interviews ? [data, ...app.interviews] : [data]
+            return { ...app, interviews: updatedInterviews }
+          }
+          return app
+        })
+      )
       setSchedulingAppId(null)
       setInterviewDate('')
       setInterviewLink('')
       setInterviewMsg('')
-    } else {
-      alert('Eroare la programarea interviului: ' + error?.message)
+    } catch (err) {
+      setError(err.message || 'Eroare la programarea interviului.')
     }
   }
 
   const formatDate = (dateStr) => {
+    if (!dateStr) return '—'
     return new Date(dateStr).toLocaleDateString('ro-RO', {
-      day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit'
+      day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit',
     })
   }
 
-  if (loading) return <div className="dash-loading">Se încarcă aplicațiile...</div>
+  const filtered = applications.filter((app) => {
+    if (statusFilter === 'all') return true
+    return app.status === statusFilter
+  })
+
+  const isAllSelected = filtered.length > 0 && filtered.every((app) => selectedIds.has(app.id))
+
+  const skillPill = (skill) => (
+    <span
+      className="emp-app__pill"
+      key={skill}
+    >
+      {skill}
+    </span>
+  )
+
+  if (loading) {
+    return (
+      <EmpLayout title="Aplicații" subtitle="Se încarcă...">
+        <div className="emp-apps-skeleton-wrap">
+          {[0, 1, 2].map((i) => (
+            <EmpSkeleton key={i} height={220} />
+          ))}
+        </div>
+      </EmpLayout>
+    )
+  }
+
+  if (error) {
+    return (
+      <EmpLayout title="Eroare" subtitle="Nu s-au putut încărca aplicațiile.">
+        <EmpCard className="emp-apps-error-card">
+          <EmpEmptyState
+            title="Eroare"
+            description={error}
+            actionLabel="Înapoi la Joburi"
+            actionTo="/dashboard/jobs"
+            icon="alert"
+            tone="warn"
+          />
+        </EmpCard>
+      </EmpLayout>
+    )
+  }
+
+  if (!job) return null
 
   return (
-    <div className="dash-layout">
-      <div className="dash-main">
-        <Link to="/dashboard/jobs" className="dash-header-btn">Înapoi la Joburile tale</Link>
-        
-        <h1 className="dash-title">Aplicații pentru: {job?.title}</h1>
+    <EmpLayout title={`Aplicații pentru: ${job.title}`} subtitle="Gestionează candidații pentru acest anunț de angajare.">
+      {error && <div className="emp-alert emp-alert--error" role="alert">{error}</div>}
 
-        {applications.length === 0 ? (
-          <div className="dash-cta">
-            <p>Nu există nicio aplicație pentru acest job momentan.</p>
+      <EmpSectionHeader
+        title={`Aplicații pentru: ${job.title}`}
+        action={
+          <Link to="/dashboard/jobs" className="emp-btn emp-btn--outline">
+            Înapoi la Joburile tale
+          </Link>
+        }
+      />
+
+      {/* Filters + bulk actions bar */}
+      <div className="emp-apps-toolbar">
+        <div className="emp-apps-toolbar__left">
+          <span className="emp-apps-toolbar__label">Filtrează după status:</span>
+          <div className="emp-apps-filter-group">
+            {STATUS_FILTERS.map((f) => (
+              <button
+                key={f.key}
+                className={`emp-chip${statusFilter === f.key ? ' emp-chip--active' : ''}`}
+                onClick={() => setStatusFilter(f.key)}
+              >
+                {f.label}
+              </button>
+            ))}
           </div>
-        ) : (
-          <div style={{ display: 'grid', gap: '16px' }}>
-            {applications.map(app => (
-              <div key={app.id} style={{ background: '#fff', borderRadius: '12px', padding: '24px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)', border: '1px solid #e2e8f0' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
-                  <div>
-                    <h3 style={{ margin: '0 0 4px', fontSize: '18px' }}>
-                      {app.profiles?.first_name} {app.profiles?.last_name}
-                    </h3>
-                    <div style={{ color: '#64748b', fontSize: '13px' }}>
-                      Aplicat la: {formatDate(app.created_at)}
-                    </div>
+        </div>
+
+        {filtered.length > 0 && (
+          <div className="emp-apps-toolbar__right">
+            {selectedIds.size > 0 ? (
+              <div className="emp-apps-bulk">
+                <span className="emp-apps-bulk__count">{selectedIds.size} selectate</span>
+                <EmpButton variant="outline" onClick={() => setSelectedIds(new Set())}>
+                  Deselectează toate
+                </EmpButton>
+                <EmpButton variant="danger" onClick={() => handleBulkUpdate('respinsa')}>
+                  Respinse în masă
+                </EmpButton>
+                <EmpButton variant="primary" onClick={() => handleBulkUpdate('acceptata')}>
+                  Acceptate în masă
+                </EmpButton>
+              </div>
+            ) : (
+              <span className="emp-apps-toolbar__count">
+                {filtered.length} aplicație{filtered.length !== 1 ? 'e' : ''}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+
+      {filtered.length === 0 ? (
+        <EmpCard className="emp-apps-empty-card">
+          <EmpEmptyState
+            title="Nu există aplicații"
+            description={
+              statusFilter === 'all'
+                ? 'Nu există nicio aplicare pentru acest job momentan.'
+                : `Nu există aplicații cu statusul "${STATUS_FILTERS.find((f) => f.key === statusFilter)?.label}".`
+            }
+            actionLabel="Înapoi la Joburi"
+            actionTo="/dashboard/jobs"
+            icon="applications"
+            tone="muted"
+          />
+        </EmpCard>
+      ) : (
+        <div className="emp-apps-list">
+          {filtered.map((app) => (
+            <EmpCard key={app.id} className="emp-app-card">
+              <div className="emp-app__header">
+                <div className="emp-app__select">
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.has(app.id)}
+                    onChange={() => {
+                      const next = new Set(selectedIds)
+                      if (next.has(app.id)) next.delete(app.id)
+                      else next.add(app.id)
+                      setSelectedIds(next)
+                    }}
+                  />
+                </div>
+                <div className="emp-app__info">
+                  <div className="emp-app__name">
+                    {app.profiles?.first_name} {app.profiles?.last_name}
                   </div>
-                  <div>
-                    <span className={`status-badge status-badge--${app.status === 'noua' ? 'pending' : app.status === 'acceptata' ? 'verified' : app.status === 'respinsa' ? 'rejected' : 'suspended'}`}>
-                      {app.status}
-                    </span>
+                  <div className="emp-app__applied">
+                    Aplicat la: {formatDate(app.created_at)}
                   </div>
                 </div>
+                <EmpStatusBadge
+                  status={app.status === 'noua' ? 'pending' : app.status === 'acceptata' ? 'verified' : app.status === 'respinsa' ? 'rejected' : 'suspended'}
+                  label={app.status}
+                  size="sm"
+                />
+              </div>
 
-                {app.cover_letter && (
-                  <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '8px', fontSize: '14px', lineHeight: '1.6', color: '#334155', marginBottom: '16px' }}>
-                    <strong>Mesajul candidatului:</strong><br />
-                    {app.cover_letter}
-                  </div>
-                )}
-                
-                {app.cv_type !== 'pdf' && app.profiles?.about_me && (
-                  <div style={{ fontSize: '13px', color: '#64748b', marginBottom: '12px' }}>
-                    <strong>Despre candidat:</strong> {app.profiles.about_me}
-                  </div>
-                )}
+              {app.cover_letter && (
+                <div className="emp-app__cover">
+                  <strong>Mesajul candidatului:</strong>
+                  <p className="emp-app__cover-text">{app.cover_letter}</p>
+                </div>
+              )}
 
-                {app.cv_type !== 'pdf' && app.profiles?.skills && app.profiles.skills.length > 0 && (
-                  <div style={{ marginBottom: '16px' }}>
-                    <strong style={{ display: 'block', fontSize: '13px', color: '#64748b', marginBottom: '8px' }}>Abilități:</strong>
-                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                      {app.profiles.skills.map(skill => (
-                        <span key={skill} style={{ padding: '4px 10px', background: '#e2e8f0', color: '#334155', borderRadius: '12px', fontSize: '12px', fontWeight: 500 }}>
-                          {skill}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
+              {app.cv_type !== 'pdf' && app.profiles?.about_me && (
+                <div className="emp-app__about">
+                  <strong>Despre candidat:</strong> {app.profiles.about_me}
+                </div>
+              )}
 
-                {app.cv_type !== 'pdf' && app.profiles?.languages && app.profiles.languages.length > 0 && (
-                  <div style={{ marginBottom: '16px' }}>
-                    <strong style={{ display: 'block', fontSize: '13px', color: '#64748b', marginBottom: '8px' }}>Limbi străine:</strong>
-                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                      {app.profiles.languages.map((lang, idx) => (
-                        <span key={idx} style={{ padding: '4px 10px', background: '#f1f5f9', border: '1px solid #cbd5e1', color: '#334155', borderRadius: '12px', fontSize: '12px', fontWeight: 500 }}>
-                          {lang.language} - <span style={{ color: '#64748b' }}>{lang.level}</span>
-                          {lang.certificate_url && <a href={lang.certificate_url} target="_blank" rel="noopener noreferrer" style={{ marginLeft: '8px', color: '#087c59' }}>Certificat</a>}
-                        </span>
-                      ))}
-                    </div>
+              {app.cv_type !== 'pdf' && app.profiles?.skills && app.profiles.skills.length > 0 && (
+                <div className="emp-app__section">
+                  <div className="emp-app__section-title">Abilități</div>
+                  <div className="emp-app__pills">
+                    {app.profiles.skills.map(skillPill)}
                   </div>
-                )}
+                </div>
+              )}
 
-                {app.cv_type !== 'pdf' && app.profiles?.work_experience && app.profiles.work_experience.length > 0 && (
-                  <div style={{ marginBottom: '24px' }}>
-                    <strong style={{ display: 'block', fontSize: '14px', color: '#334155', marginBottom: '12px', borderBottom: '1px solid #e2e8f0', paddingBottom: '4px' }}>Experiență Profesională</strong>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                      {app.profiles.work_experience.map((work, idx) => (
-                        <div key={idx} style={{ paddingLeft: '12px', borderLeft: '2px solid #cbd5e1' }}>
-                          <div style={{ fontWeight: 600, fontSize: '14px', color: '#0f172a' }}>{work.role}</div>
-                          <div style={{ fontSize: '13px', color: '#475569', marginBottom: '4px' }}>{work.company} | {formatProfileMonth(work.start_date)} - {(work.is_current === true || (work.is_current === undefined && !work.end_date)) ? 'Prezent' : formatProfileMonth(work.end_date)}</div>
-                          {work.description && <div style={{ fontSize: '13px', color: '#64748b', whiteSpace: 'pre-wrap' }}>{work.description}</div>}
+              {app.cv_type !== 'pdf' && app.profiles?.languages && app.profiles.languages.length > 0 && (
+                <div className="emp-app__section">
+                  <div className="emp-app__section-title">Limbi străine</div>
+                  <div className="emp-app__pills">
+                    {app.profiles.languages.map((lang, idx) => (
+                      <span className="emp-app__pill" key={idx}>
+                        {lang.language} - {lang.level}
+                        {lang.certificate_url && (
+                          <a href={lang.certificate_url} target="_blank" rel="noopener noreferrer" className="emp-app__cert-link">
+                            Certificat
+                          </a>
+                        )}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {app.cv_type !== 'pdf' && app.profiles?.work_experience && app.profiles.work_experience.length > 0 && (
+                <div className="emp-app__section">
+                  <div className="emp-app__section-title">Experiență Profesională</div>
+                  <div className="emp-app__experience-list">
+                    {app.profiles.work_experience.map((work, idx) => (
+                      <div key={idx} className="emp-app__experience-item">
+                        <div className="emp-app__exp-role">{work.role}</div>
+                        <div className="emp-app__exp-company">
+                          {work.company} | {formatProfileMonth(work.start_date)} -{' '}
+                          {work.is_current === true ||
+                          (work.is_current === undefined && !work.end_date)
+                            ? 'Prezent'
+                            : formatProfileMonth(work.end_date)}
                         </div>
-                      ))}
-                    </div>
+                        {work.description && (
+                          <div className="emp-app__exp-desc">{work.description}</div>
+                        )}
+                      </div>
+                    ))}
                   </div>
-                )}
+                </div>
+              )}
 
-                {app.cv_type !== 'pdf' && app.profiles?.education && app.profiles.education.length > 0 && (
-                  <div style={{ marginBottom: '24px' }}>
-                    <strong style={{ display: 'block', fontSize: '14px', color: '#334155', marginBottom: '12px', borderBottom: '1px solid #e2e8f0', paddingBottom: '4px' }}>Educație</strong>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                      {app.profiles.education.map((edu, idx) => (
-                        <div key={idx} style={{ paddingLeft: '12px', borderLeft: '2px solid #cbd5e1' }}>
-                          <div style={{ fontWeight: 600, fontSize: '14px', color: '#0f172a' }}>{edu.degree}</div>
-                          <div style={{ fontSize: '13px', color: '#475569' }}>{edu.school} | {edu.start_year || '?'} - {edu.end_year || '?'}</div>
+              {app.cv_type !== 'pdf' && app.profiles?.education && app.profiles.education.length > 0 && (
+                <div className="emp-app__section">
+                  <div className="emp-app__section-title">Educație</div>
+                  <div className="emp-app__education-list">
+                    {app.profiles.education.map((edu, idx) => (
+                      <div key={idx} className="emp-app__education-item">
+                        <div className="emp-app__edu-degree">{edu.degree}</div>
+                        <div className="emp-app__edu-school">
+                          {edu.school} | {edu.start_year || '?'} - {edu.end_year || '?'}
                         </div>
-                      ))}
-                    </div>
+                      </div>
+                    ))}
                   </div>
-                )}
+                </div>
+              )}
 
-                {app.cv_type !== 'pdf' && app.profiles?.certifications && app.profiles.certifications.length > 0 && (
-                  <div style={{ marginBottom: '24px' }}>
-                    <strong style={{ display: 'block', fontSize: '14px', color: '#334155', marginBottom: '12px', borderBottom: '1px solid #e2e8f0', paddingBottom: '4px' }}>Certificări</strong>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                      {app.profiles.certifications.map((cert, idx) => (
-                        <div key={idx} style={{ paddingLeft: '12px', borderLeft: '2px solid #cbd5e1' }}>
-                          <div style={{ fontWeight: 600, fontSize: '14px', color: '#0f172a' }}>{cert.name}</div>
-                          <div style={{ fontSize: '13px', color: '#475569' }}>{cert.issuer} | {cert.year || '?'}</div>
-                          {cert.certificate_url && <a href={cert.certificate_url} target="_blank" rel="noopener noreferrer" style={{ fontSize: '12px', color: '#087c59' }}>Vezi certificatul</a>}
+              {app.cv_type !== 'pdf' && app.profiles?.certifications && app.profiles.certifications.length > 0 && (
+                <div className="emp-app__section">
+                  <div className="emp-app__section-title">Certificări</div>
+                  <div className="emp-app__cert-list">
+                    {app.profiles.certifications.map((cert, idx) => (
+                      <div key={idx} className="emp-app__cert-item">
+                        <div className="emp-app__cert-name">{cert.name}</div>
+                        <div className="emp-app__cert-issuer">
+                          {cert.issuer} | {cert.year || '?'}
+                          {cert.certificate_url && (
+                            <a href={cert.certificate_url} target="_blank" rel="noopener noreferrer" className="emp-app__cert-link">
+                              Vezi certificatul
+                            </a>
+                          )}
                         </div>
-                      ))}
-                    </div>
+                      </div>
+                    ))}
                   </div>
-                )}
+                </div>
+              )}
 
-                {app.cv_type !== 'pdf' && app.profiles?.projects && app.profiles.projects.length > 0 && (
-                  <div style={{ marginBottom: '24px' }}>
-                    <strong style={{ display: 'block', fontSize: '14px', color: '#334155', marginBottom: '12px', borderBottom: '1px solid #e2e8f0', paddingBottom: '4px' }}>Proiecte Personale</strong>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                      {app.profiles.projects.map((proj, idx) => (
-                        <div key={idx} style={{ paddingLeft: '12px', borderLeft: '2px solid #cbd5e1' }}>
-                          <div style={{ fontWeight: 600, fontSize: '14px', color: '#0f172a' }}>{proj.title}</div>
-                          {(proj.start_date || proj.end_date || proj.is_ongoing) && <div style={{ fontSize: '12px', color: '#64748b' }}>{formatProfileMonth(proj.start_date)} - {proj.is_ongoing ? 'În desfășurare' : formatProfileMonth(proj.end_date)}</div>}
-                          {proj.technologies && <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '2px' }}>{proj.technologies}</div>}
-                          {proj.link && <a href={proj.link} target="_blank" rel="noopener noreferrer" style={{ fontSize: '12px', color: '#3b82f6' }}>{proj.link}</a>}
-                          {proj.description && <div style={{ fontSize: '13px', color: '#475569', marginTop: '4px' }}>{proj.description}</div>}
-                        </div>
-                      ))}
-                    </div>
+              {app.cv_type !== 'pdf' && app.profiles?.projects && app.profiles.projects.length > 0 && (
+                <div className="emp-app__section">
+                  <div className="emp-app__section-title">Proiecte Personale</div>
+                  <div className="emp-app__project-list">
+                    {app.profiles.projects.map((proj, idx) => (
+                      <div key={idx} className="emp-app__project-item">
+                        <div className="emp-app__proj-title">{proj.title}</div>
+                        {(proj.start_date || proj.end_date || proj.is_ongoing) && (
+                          <div className="emp-app__proj-date">
+                            {formatProfileMonth(proj.start_date)} -{' '}
+                            {proj.is_ongoing ? 'În desfășurare' : formatProfileMonth(proj.end_date)}
+                          </div>
+                        )}
+                        {proj.technologies && (
+                          <div className="emp-app__proj-tech">{proj.technologies}</div>
+                        )}
+                        {proj.link && (
+                          <a href={proj.link} target="_blank" rel="noopener noreferrer" className="emp-app__proj-link">
+                            {proj.link}
+                          </a>
+                        )}
+                        {proj.description && (
+                          <div className="emp-app__proj-desc">{proj.description}</div>
+                        )}
+                      </div>
+                    ))}
                   </div>
-                )}
-                
-                {app.cv_type !== 'digital' && app.profiles?.cv_url && (
-                  <button 
-                    className="auth-btn auth-btn--secondary" 
-                    style={{ width: 'fit-content', padding: '6px 16px', fontSize: '13px', marginBottom: '16px' }}
-                    onClick={async () => {
-                      const { data } = await supabase.storage.from('cvs').createSignedUrl(app.profiles.cv_url, 60);
-                      if (data?.signedUrl) window.open(data.signedUrl, '_blank');
-                    }}
-                  >
-                    Descarcă CV-ul (PDF)
-                  </button>
-                )}
+                </div>
+              )}
 
-                <div style={{ marginTop: '16px', borderTop: '1px solid #f1f5f9', paddingTop: '16px' }}>
-                  {/* Inline rejection reason form */}
+              {app.cv_type !== 'digital' && app.profiles?.cv_url && (
+                <EmpButton
+                  variant="outline"
+                  onClick={async () => {
+                    const { data } = await supabase.storage
+                      .from('cvs')
+                      .createSignedUrl(app.profiles.cv_url, 60)
+                    if (data?.signedUrl) window.open(data.signedUrl, '_blank')
+                  }}
+                >
+                  Descarcă CV-ul (PDF)
+                </EmpButton>
+              )}
+
+              <div className="emp-app__actions">
+                {/* Status actions */}
+                <div className="emp-app__status-actions">
                   {rejectingId === app.id ? (
-                    <div style={{ background: '#fef2f2', borderRadius: '8px', padding: '16px', border: '1px solid #fecaca' }}>
-                      <label style={{ display: 'block', fontWeight: 600, fontSize: '14px', color: '#dc2626', marginBottom: '8px' }}>
+                    <div className="emp-app__reject-form">
+                      <label className="emp-app__reject-label">
                         Motiv de respingere (opțional — candidatul îl va vedea):
                       </label>
                       <textarea
+                        className="emp-app__reject-textarea"
                         value={rejectReason}
-                        onChange={e => setRejectReason(e.target.value)}
+                        onChange={(e) => setRejectReason(e.target.value)}
                         rows={3}
                         placeholder="Ex: Poziția a fost ocupată intern, Nu corespunde nivelului de experiență cerut..."
-                        style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #fca5a5', fontSize: '14px', resize: 'vertical', boxSizing: 'border-box', marginBottom: '12px' }}
                       />
-                      <div style={{ display: 'flex', gap: '8px' }}>
-                        <button
-                          onClick={() => handleUpdateStatus(app.id, 'respinsa', rejectReason || null)}
-                          style={{ background: '#dc2626', color: '#fff', border: 'none', padding: '8px 20px', borderRadius: '6px', cursor: 'pointer', fontWeight: 600 }}
-                        >
+                      <div className="emp-app__reject-actions">
+                        <EmpButton variant="danger" onClick={() => handleUpdateStatus(app.id, 'respinsa', rejectReason || null)}>
                           Confirmă Respingerea
-                        </button>
-                        <button
-                          onClick={() => { setRejectingId(null); setRejectReason('') }}
-                          style={{ background: '#f1f5f9', color: '#475569', border: 'none', padding: '8px 16px', borderRadius: '6px', cursor: 'pointer' }}
-                        >
+                        </EmpButton>
+                        <EmpButton variant="ghost" onClick={() => { setRejectingId(null); setRejectReason('') }}>
                           Anulează
-                        </button>
+                        </EmpButton>
                       </div>
                     </div>
                   ) : (
-                    <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-                      <button
-                        onClick={() => handleUpdateStatus(app.id, 'vizualizata')}
-                        style={{ background: '#f1f5f9', color: '#475569', border: 'none', padding: '8px 16px', borderRadius: '6px', cursor: 'pointer', fontWeight: '500' }}
-                      >
+                    <div className="emp-app__status-buttons">
+                      <EmpButton variant="ghost" onClick={() => handleUpdateStatus(app.id, 'vizualizata')}>
                         Marchează Vizualizată
-                      </button>
-                      <button
-                        onClick={() => handleUpdateStatus(app.id, 'acceptata')}
-                        style={{ background: '#ecfdf5', color: '#059669', border: 'none', padding: '8px 16px', borderRadius: '6px', cursor: 'pointer', fontWeight: '500' }}
-                      >
+                      </EmpButton>
+                      <EmpButton variant="primary" onClick={() => handleUpdateStatus(app.id, 'acceptata')}>
                         Acceptă Candidat
-                      </button>
-                      <button
-                        onClick={() => setRejectingId(app.id)}
-                        style={{ background: '#fef2f2', color: '#dc2626', border: 'none', padding: '8px 16px', borderRadius: '6px', cursor: 'pointer', fontWeight: '500' }}
-                      >
+                      </EmpButton>
+                      <EmpButton variant="danger" onClick={() => setRejectingId(app.id)}>
                         Respinge
-                      </button>
+                      </EmpButton>
                       {app.status === 'acceptata' && (
-                        <button
-                          onClick={() => setSchedulingAppId(app.id)}
-                          style={{ background: '#e0e7ff', color: '#4f46e5', border: 'none', padding: '8px 16px', borderRadius: '6px', cursor: 'pointer', fontWeight: '600' }}
-                        >
+                        <EmpButton variant="outline" onClick={() => setSchedulingAppId(app.id)}>
                           🗓️ Programează Interviu
-                        </button>
+                        </EmpButton>
                       )}
-                    </div>
-                  )}
-
-                  {/* Interview Scheduling Form */}
-                  {schedulingAppId === app.id && (
-                    <div style={{ marginTop: '16px', background: '#eef2ff', borderRadius: '8px', padding: '16px', border: '1px solid #c7d2fe' }}>
-                      <h4 style={{ margin: '0 0 12px', fontSize: '15px', color: '#4338ca' }}>Programează un interviu</h4>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '12px' }}>
-                        <div>
-                          <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#3730a3', marginBottom: '4px' }}>Dată și Oră *</label>
-                          <input type="datetime-local" value={interviewDate} onChange={e => setInterviewDate(e.target.value)} style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #a5b4fc', boxSizing: 'border-box' }} />
-                        </div>
-                        <div>
-                          <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#3730a3', marginBottom: '4px' }}>Locație / Link (Meet/Zoom)</label>
-                          <input type="text" placeholder="https://meet.google.com/..." value={interviewLink} onChange={e => setInterviewLink(e.target.value)} style={{ width: '100%', padding: '8px', borderRadius: '6px', border: '1px solid #a5b4fc', boxSizing: 'border-box' }} />
-                        </div>
-                        <div>
-                          <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#3730a3', marginBottom: '4px' }}>Mesaj Opțional</label>
-                          <textarea rows={5} value={interviewMsg} onChange={e => setInterviewMsg(e.target.value)} placeholder="Te invit la un scurt interviu video..." style={{ width: '100%', padding: '12px', borderRadius: '6px', border: '1px solid #a5b4fc', boxSizing: 'border-box', resize: 'vertical', minHeight: '120px' }} />
-                        </div>
-                        <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
-                          <button onClick={() => handleScheduleInterview(app.id, app.candidate_id)} style={{ background: '#4f46e5', color: '#fff', border: 'none', padding: '8px 20px', borderRadius: '6px', cursor: 'pointer', fontWeight: 600 }}>Trimite Invitația</button>
-                          <button onClick={() => { setSchedulingAppId(null); setInterviewDate(''); setInterviewLink(''); setInterviewMsg('') }} style={{ background: '#fff', color: '#4f46e5', border: '1px solid #c7d2fe', padding: '8px 16px', borderRadius: '6px', cursor: 'pointer' }}>Anulează</button>
-                        </div>
-                      </div>
                     </div>
                   )}
                 </div>
 
-                {/* Display active interview if exists */}
-                {app.interviews && app.interviews.length > 0 && (
-                  <div style={{ marginTop: '16px', borderTop: '1px solid #f1f5f9', paddingTop: '16px' }}>
-                    {app.interviews.map(int => (
-                      <div key={int.id} style={{ padding: '12px', borderRadius: '8px', background: int.status === 'propus' ? '#fffbeb' : int.status === 'acceptat' ? '#ecfdf5' : '#fef2f2', border: `1px solid ${int.status === 'propus' ? '#fde68a' : int.status === 'acceptat' ? '#a7f3d0' : '#fecaca'}`, marginBottom: '8px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                          <strong style={{ fontSize: '14px', color: '#1e293b' }}>Interviu: {formatDate(int.scheduled_at)}</strong>
-                          <span style={{ fontSize: '12px', fontWeight: 600, padding: '2px 8px', borderRadius: '12px', background: '#fff', border: '1px solid #cbd5e1' }}>{int.status.toUpperCase()}</span>
+                {/* Interview scheduling modal (inline card) */}
+                {schedulingAppId === app.id && (
+                  <EmpCard className="emp-app__schedule-card">
+                    <div className="emp-app__schedule">
+                      <h3 className="emp-app__schedule-title">Programează un interviu</h3>
+                      <div className="emp-app__schedule-fields">
+                        <div className="emp-app__field">
+                          <label className="emp-app__field-label">Dată și Oră *</label>
+                          <input
+                            type="datetime-local"
+                            value={interviewDate}
+                            onChange={(e) => setInterviewDate(e.target.value)}
+                            className="emp-app__field-input"
+                          />
                         </div>
-                        {int.meeting_link && <div style={{ fontSize: '13px', margin: '4px 0' }}><strong>Link:</strong> <a href={int.meeting_link} target="_blank" rel="noopener noreferrer">{int.meeting_link}</a></div>}
-                        {int.message && <div style={{ fontSize: '13px', color: '#475569' }}><strong>Mesaj:</strong> {int.message}</div>}
+                        <div className="emp-app__field">
+                          <label className="emp-app__field-label">Locație / Link (Meet/Zoom)</label>
+                          <input
+                            type="text"
+                            placeholder="https://meet.google.com/..."
+                            value={interviewLink}
+                            onChange={(e) => setInterviewLink(e.target.value)}
+                            className="emp-app__field-input"
+                          />
+                        </div>
+                        <div className="emp-app__field">
+                          <label className="emp-app__field-label">Mesaj Opțional</label>
+                          <textarea
+                            rows={3}
+                            value={interviewMsg}
+                            onChange={(e) => setInterviewMsg(e.target.value)}
+                            placeholder="Te invit la un scurt interviu video..."
+                            className="emp-app__field-textarea"
+                          />
+                        </div>
+                      </div>
+                      <div className="emp-app__schedule-actions">
+                        <EmpButton variant="primary" onClick={() => handleScheduleInterview(app.id, app.candidate_id)}>
+                          Trimite Invitația
+                        </EmpButton>
+                        <EmpButton variant="ghost" onClick={() => { setSchedulingAppId(null); setInterviewDate(''); setInterviewLink(''); setInterviewMsg('') }}>
+                          Anulează
+                        </EmpButton>
+                      </div>
+                    </div>
+                  </EmpCard>
+                )}
+
+                {/* Active interviews */}
+                {app.interviews && app.interviews.length > 0 && (
+                  <div className="emp-app__interviews">
+                    <div className="emp-app__section-title">Interviuri</div>
+                    {app.interviews.map((int) => (
+                      <div key={int.id} className="emp-app__interview-item">
+                        <div className="emp-app__interview-header">
+                          <strong>Interviu: {formatDate(int.scheduled_at)}</strong>
+                          <span className={`emp-app__interview-status ${int.status}`}>{int.status}</span>
+                        </div>
+                        {int.meeting_link && (
+                          <div className="emp-app__interview-link">
+                            <strong>Link:</strong> <a href={int.meeting_link} target="_blank" rel="noopener noreferrer">{int.meeting_link}</a>
+                          </div>
+                        )}
+                        {int.message && (
+                          <div className="emp-app__interview-message"><strong>Mesaj:</strong> {int.message}</div>
+                        )}
                       </div>
                     ))}
                   </div>
                 )}
 
                 {app.status === 'acceptata' && app.profiles && (
-                  <div style={{ marginTop: '24px', borderTop: '1px solid #f1f5f9', paddingTop: '16px' }}>
-                    <h4 style={{ margin: '0 0 12px', fontSize: '15px', color: '#059669' }}>Chat cu candidatul</h4>
+                  <div className="emp-app__chat">
+                    <h3 className="emp-app__chat-title">Chat cu candidatul</h3>
                     <ChatWindow applicationId={app.id} otherUser={app.profiles} />
                   </div>
                 )}
               </div>
-            ))}
-            {hasMore && (
-              <button type="button" className="jb-load-more" onClick={loadMoreApplications} disabled={loadingMore}>
+            </EmpCard>
+          ))}
+          {hasMore && (
+            <div className="emp-apps-load-more">
+              <EmpButton
+                variant="outline"
+                onClick={loadMoreApplications}
+                disabled={loadingMore}
+              >
                 {loadingMore ? 'Se încarcă...' : 'Încarcă mai multe aplicații'}
-              </button>
-            )}
-          </div>
-        )}
-      </div>
-    </div>
+              </EmpButton>
+            </div>
+          )}
+        </div>
+      )}
+    </EmpLayout>
   )
 }

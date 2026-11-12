@@ -1,108 +1,214 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/AuthProvider'
 import { supabase } from '../lib/supabaseClient'
 import { useTranslation } from 'react-i18next'
+import EmpLayout from '../components/emp/EmpLayout'
+import EmpCard from '../components/emp/EmpCard'
+import EmpEmptyState from '../components/emp/EmpEmptyState'
+import EmpLoading from '../components/emp/EmpLoading'
+import EmpButton from '../components/emp/EmpButton'
+import EmpSectionHeader from '../components/emp/EmpSectionHeader'
+import EmpStatCard from '../components/emp/EmpStatCard'
+import EmpTable from '../components/emp/EmpTable'
+import EmpStatusBadge from '../components/emp/EmpStatusBadge'
+
+const JOB_STATUS_LABELS = {
+  activ: 'activ',
+  suspendat: 'suspendat',
+  inchis: 'inchis',
+}
 
 export default function EmployerJobsPage() {
   const { profile } = useAuth()
   const { t, i18n } = useTranslation()
+  const navigate = useNavigate()
+
   const [jobs, setJobs] = useState([])
   const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    async function fetchJobs() {
-      // Deoarece RLS ne protejează, selectăm direct toate joburile noastre
-      const { data, error } = await supabase
-        .from('jobs')
-        .select(`
-          *,
-          companies ( name )
-        `)
-        .order('created_at', { ascending: false })
-
-      // Excludem manual joburile care nu ne aparțin (dacă RLS nu e perfect) sau le luăm doar pe ale noastre
-      // Dar RLS ne filtrează deja doar joburile companiilor pe care le deținem.
-
-      if (!error && data) {
-        setJobs(data)
-      }
-      setLoading(false)
-    }
-
-    if (profile) fetchJobs()
-  }, [profile])
+  const [error, setError] = useState('')
+  const [submittingJob, setSubmittingJob] = useState(null)
 
   const formatDate = (dateStr) => {
+    if (!dateStr) return '—'
     return new Date(dateStr).toLocaleDateString(i18n.resolvedLanguage?.startsWith('en') ? 'en-GB' : 'ro-RO', {
       day: 'numeric', month: 'long', year: 'numeric'
     })
   }
 
-  if (loading) return <div className="dash-loading">{t('employerJobs.loading')}</div>
+  const workModeLabel = (job) => {
+    const lang = i18n.resolvedLanguage?.startsWith('en') ? 'en' : 'ro'
+    const labels = {
+      ro: { hybrid: 'Hibrid', remote: 'Remote', on_site: 'On-site' },
+      en: { hybrid: 'Hybrid', remote: 'Remote', on_site: 'On-site' },
+    }
+    if (job.work_mode === 'hybrid') return labels[lang].hybrid
+    if (job.work_mode === 'remote' || job.is_remote) return labels[lang].remote
+    return labels[lang].on_site
+  }
+
+  const locationLabel = (job) => {
+    const lang = i18n.resolvedLanguage?.startsWith('en') ? 'en' : 'ro'
+    const labels = {
+      ro: { anywhere: 'Oriunde', location_unspecified: 'Locație nespécificată' },
+      en: { anywhere: 'Anywhere', location_unspecified: 'Location unspecified' },
+    }
+    const parts = [job.city, job.country].filter(Boolean)
+    if (parts.length > 0) return parts.join(', ')
+    if (job.work_mode === 'remote' || job.is_remote) return labels[lang].anywhere
+    return labels[lang].location_unspecified
+  }
+
+  useEffect(() => {
+    if (!profile) return
+    async function fetchJobs() {
+      setLoading(true)
+      setError('')
+      try {
+        const { data, error: fetchError } = await supabase
+          .from('jobs')
+          .select(`
+            *,
+            companies ( name )
+          `)
+          .order('created_at', { ascending: false })
+
+        if (fetchError) throw fetchError
+        setJobs(data || [])
+      } catch (err) {
+        setError(err.message || 'Eroare la încărcarea joburilor.')
+      } finally {
+        setLoading(false)
+      }
+    }
+    fetchJobs()
+  }, [profile])
+
+  const activeCount = jobs.filter((j) => j.status === 'activ').length
+  const suspendedCount = jobs.filter((j) => j.status === 'suspendat').length
+  const closedCount = jobs.filter((j) => j.status === 'inchis').length
+
+  async function handleToggleStatus(job, newStatus) {
+    setSubmittingJob(job.id)
+    try {
+      const { error: updateError } = await supabase
+        .from('jobs')
+        .update({ status: newStatus })
+        .eq('id', job.id)
+
+      if (updateError) throw updateError
+
+      setJobs((prev) =>
+        prev.map((j) => (j.id === job.id ? { ...j, status: newStatus } : j))
+      )
+    } catch (err) {
+      setError(err.message || 'Eroare la actualizarea statutului jobului.')
+    } finally {
+      setSubmittingJob(null)
+    }
+  }
+
+  async function handleCloseJob(job) {
+    const confirmMsg = job.status === 'inchis'
+      ? 'Dorești să redeschidi acest anunț?'
+      : 'Sigur dorești să închizi acest anunț? Nu va mai fi vizibil pentru candidați.'
+    if (!window.confirm(confirmMsg)) return
+    await handleToggleStatus(job, job.status === 'inchis' ? 'activ' : 'inchis')
+  }
+
+  if (loading) {
+    return (
+      <EmpLayout title="Joburi" subtitle="Se încarcă...">
+        <EmpLoading message="Se încarcă joburile..." full />
+      </EmpLayout>
+    )
+  }
+
+  const columns = [
+    { key: 'title', label: t('employerJobs.job_title', 'Titlu job') },
+    { key: 'company', label: t('employerJobs.company', 'Companie') },
+    { key: 'type', label: t('employerJobs.type', 'Tip') },
+    { key: 'posted', label: t('employerJobs.posted_date', 'Postat') },
+    { key: 'status', label: t('employerJobs.status', 'Status') },
+    { key: 'actions', label: t('employerJobs.actions', 'Acțiuni') },
+  ]
+
+  const rows = jobs.map((job) => ({
+    id: job.id,
+    title: (
+      <div className="emp-jobs-row__title">
+        <strong>{job.title}</strong>
+        <div className="emp-jobs-row__meta">
+          {workModeLabel(job)} · {locationLabel(job)}
+        </div>
+      </div>
+    ),
+    company: job.companies?.name || '—',
+    type: (
+      <span className="emp-jobs-row__badge">{job.job_type}</span>
+    ),
+    posted: formatDate(job.created_at),
+    status: (
+      <EmpStatusBadge
+        status={job.status}
+        label={JOB_STATUS_LABELS[job.status] || job.status}
+        size="sm"
+      />
+    ),
+    actions: (
+      <div className="emp-jobs-row__actions">
+        <Link
+          to={`/dashboard/jobs/${job.id}/applications`}
+          className="emp-jobs-row__link"
+        >
+          {t('employerJobs.view_applications', 'Vezi aplicațiile')}
+        </Link>
+        <EmpButton
+          variant="danger"
+          disabled={submittingJob === job.id}
+          onClick={() => handleCloseJob(job)}
+        >
+          {job.status === 'inchis' ? 'Redeschide' : 'Închide'}
+        </EmpButton>
+      </div>
+    ),
+  }))
 
   return (
-    <div className="dash-layout">
-      <div className="dash-main">
-        <Link to="/dashboard" className="dash-header-btn">{t('employerJobs.back_dashboard')}</Link>
-        
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-          <h1 className="dash-title" style={{ margin: 0 }}>{t('employerJobs.title')}</h1>
-          <Link to="/dashboard/jobs/new" className="auth-btn auth-btn--primary" style={{ width: 'auto', padding: '8px 16px' }}>
-            + {t('employerJobs.post_new')}
-          </Link>
-        </div>
+    <EmpLayout title={t('employerJobs.title', 'Joburi')} subtitle={t('employerJobs.subtitle', 'Gestionează anunțurile tale de angajare.')}>
+      {error && <div className="emp-alert emp-alert--error" role="alert">{error}</div>}
 
-        {jobs.length === 0 ? (
-          <div className="dash-cta">
-            <h2>{t('employerJobs.empty_title')}</h2>
-            <p>{t('employerJobs.empty_copy')}</p>
-          </div>
-        ) : (
-          <div className="admin-table">
-            <div className="admin-table__header">
-              <div className="admin-table__col" style={{ flex: 2 }}>{t('employerJobs.job_title')}</div>
-              <div className="admin-table__col" style={{ flex: 1.5 }}>{t('employerJobs.company')}</div>
-              <div className="admin-table__col" style={{ flex: 1 }}>{t('employerJobs.type')}</div>
-              <div className="admin-table__col" style={{ flex: 1 }}>{t('employerJobs.posted_date')}</div>
-              <div className="admin-table__col" style={{ flex: 1 }}>{t('employerJobs.status')}</div>
-              <div className="admin-table__col" style={{ flex: 1 }}>{t('employerJobs.actions')}</div>
-            </div>
-            
-            {jobs.map(job => (
-              <div key={job.id} className="admin-row">
-                <div className="admin-table__col" style={{ flex: 2 }}>
-                  <strong>{job.title}</strong>
-                  <div style={{ fontSize: '12px', color: '#64748b', marginTop: '4px' }}>
-                    {job.work_mode === 'hybrid' ? t('jobBoard.hybrid') : job.work_mode === 'remote' || job.is_remote ? t('jobBoard.remote') : t('jobBoard.on_site')} · {[job.city, job.country].filter(Boolean).join(', ') || (job.work_mode === 'remote' || job.is_remote ? t('jobBoard.anywhere') : t('jobBoard.location_unspecified'))}
-                  </div>
-                </div>
-                <div className="admin-table__col" style={{ flex: 1.5 }}>
-                  {job.companies?.name}
-                </div>
-                <div className="admin-table__col" style={{ flex: 1 }}>
-                  <span style={{ fontSize: '13px', padding: '2px 8px', background: '#f1f5f9', borderRadius: '12px' }}>
-                    {job.job_type}
-                  </span>
-                </div>
-                <div className="admin-table__col" style={{ flex: 1, fontSize: '13px' }}>
-                  {formatDate(job.created_at)}
-                </div>
-                <div className="admin-table__col" style={{ flex: 1 }}>
-                  <span className={`status-badge status-badge--${job.status === 'activ' ? 'verified' : job.status === 'suspendat' ? 'rejected' : 'suspended'}`}>
-                    {job.status === 'activ' ? t('employerJobs.active') : job.status === 'suspendat' ? t('employerJobs.suspended') : t('employerJobs.pending')}
-                  </span>
-                </div>
-                <div className="admin-table__col" style={{ flex: 1 }}>
-                  <Link to={`/dashboard/jobs/${job.id}/applications`} style={{ fontSize: '13px', color: 'var(--c-accent)', fontWeight: '600', textDecoration: 'none' }}>
-                    {t('employerJobs.view_applications')}
-                  </Link>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+      <EmpSectionHeader
+        title={t('employerJobs.title', 'Joburi')}
+        action={
+          <Link to="/dashboard/jobs/new" className="emp-btn emp-btn--primary">
+            + {t('employerJobs.post_new', 'Publice un job nou')}
+          </Link>
+        }
+      />
+
+      <div className="emp-stats-grid">
+        <EmpStatCard label={t('employerJobs.active', 'Active')} value={activeCount} icon="briefcase" tone="green" />
+        <EmpStatCard label={t('employerJobs.suspended', 'Suspendate')} value={suspendedCount} icon="clock" tone="amber" />
+        <EmpStatCard label={t('employerJobs.closed', 'Închise')} value={closedCount} icon="x-circle" tone="red" />
       </div>
-    </div>
+
+      {jobs.length === 0 ? (
+        <EmpCard className="emp-jobs-empty-card">
+          <EmpEmptyState
+            title={t('employerJobs.empty_title', 'Nu ai încă joburi')}
+            description={t('employerJobs.empty_copy', 'Publice primul tău anunț de angajare pentru a primi aplicații.')}
+            actionLabel={t('employerJobs.post_new', 'Publice un job nou')}
+            actionTo="/dashboard/jobs/new"
+            icon="briefcase"
+            tone="muted"
+          />
+        </EmpCard>
+      ) : (
+        <EmpCard className="emp-jobs-table-card">
+          <EmpTable columns={columns} rows={rows} rowKey="id" emptyMessage={t('employerJobs.empty_title', 'Nu există înregistrări')} />
+        </EmpCard>
+      )}
+    </EmpLayout>
   )
 }

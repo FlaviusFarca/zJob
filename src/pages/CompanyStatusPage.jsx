@@ -2,7 +2,12 @@ import { useEffect, useState } from 'react'
 import { Link, useParams, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/AuthProvider'
 import { supabase } from '../lib/supabaseClient'
-import StatusBadge from '../components/StatusBadge'
+import EmpLayout from '../components/emp/EmpLayout'
+import EmpCard from '../components/emp/EmpCard'
+import EmpEmptyState from '../components/emp/EmpEmptyState'
+import EmpLoading from '../components/emp/EmpLoading'
+import EmpStatusBadge from '../components/emp/EmpStatusBadge'
+import EmpButton from '../components/emp/EmpButton'
 
 export default function CompanyStatusPage() {
   const { id } = useParams()
@@ -57,20 +62,26 @@ export default function CompanyStatusPage() {
 
   if (authLoading || loading) {
     return (
-      <div className="company-status">
-        <div className="company-status__loading">Se încarcă...</div>
-      </div>
+      <EmpLayout title="Verificare firmă" subtitle="Se încarcă datele firmei...">
+        <EmpLoading message="Se încarcă..." full />
+      </EmpLayout>
     )
   }
 
   if (error) {
     return (
-      <div className="company-status">
-        <Link to="/dashboard" className="company-status__back">
-          Înapoi la Dashboard
-        </Link>
-        <div className="company-status__error">{error}</div>
-      </div>
+      <EmpLayout title="Eroare" subtitle="Nu s-au putut încărca datele.">
+        <EmpCard className="emp-status-error-card">
+          <EmpEmptyState
+            title="Eroare"
+            description={error}
+            actionLabel="Înapoi la Dashboard"
+            actionTo="/dashboard"
+            icon="alert"
+            tone="warn"
+          />
+        </EmpCard>
+      </EmpLayout>
     )
   }
 
@@ -80,140 +91,118 @@ export default function CompanyStatusPage() {
   const firstDoc = documents[0] || null
 
   return (
-    <div className="company-status">
-      <Link to="/dashboard" className="company-status__back">
-        Înapoi la Dashboard
-      </Link>
+    <EmpLayout title={company.name} subtitle="Starea verificării și detaliile firmei">
+      <EmpCard className="emp-company-status-card" style={{ maxWidth: 720, margin: '0 auto' }}>
 
-      {/* ---- Header ---- */}
-      <div className="company-status__header">
-        <h1 className="company-status__title">{company.name}</h1>
-        <StatusBadge status={company.status} />
-      </div>
+        {/* Header */}
+        <div className="emp-status__header">
+          <h2 className="emp-status__title">{company.name}</h2>
+          <EmpStatusBadge status={company.status} size="md" />
+        </div>
 
-      {/* ---- Company info ---- */}
-      <div className="company-status__info">
-        <div className="company-status__info-row">
-          <span className="company-status__info-label">CUI</span>
-          <span className="company-status__info-value">{company.cui}</span>
-        </div>
-        <div className="company-status__info-row">
-          <span className="company-status__info-label">Adresă</span>
-          <span className="company-status__info-value">
-            {company.address || '—'}
-          </span>
-        </div>
-        <div className="company-status__info-row">
-          <span className="company-status__info-label">Data înregistrării</span>
-          <span className="company-status__info-value">
-            {formatDate(company.created_at)}
-          </span>
-        </div>
-      </div>
-
-      {/* ---- Document ---- */}
-      {firstDoc && (
-        <div className="company-status__doc">
-          <h3 className="company-status__doc-title">Document atașat</h3>
-          <div className="company-status__doc-info">
-            <span className="company-status__doc-name">
-              {firstDoc.file_name}
-            </span>
-            <span className="company-status__doc-type">
-              {firstDoc.doc_type}
-            </span>
+        {/* Company info */}
+        <EmpCard className="emp-status__info-card" style={{ marginTop: 16 }}>
+          <div className="emp-info__rows">
+            <div className="emp-info__row">
+              <span className="emp-info__label">CUI</span>
+              <span className="emp-info__value">{company.cui}</span>
+            </div>
+            <div className="emp-info__row">
+              <span className="emp-info__label">Adresă</span>
+              <span className="emp-info__value">{company.address || '—'}</span>
+            </div>
+            <div className="emp-info__row">
+              <span className="emp-info__label">Data înregistrării</span>
+              <span className="emp-info__value">{formatDate(company.created_at)}</span>
+            </div>
           </div>
-        </div>
-      )}
+        </EmpCard>
 
-      {/* ---- Status-specific sections ---- */}
-
-      {/* PENDING */}
-      {company.status === 'pending' && (
-        <div className="company-status__timeline">
-          <h3 className="company-status__timeline-title">
-            Progresul verificării
-          </h3>
-          <div className="company-status__timeline-steps">
-            <div className="company-status__timeline-step company-status__timeline-step--done">
-              <span className="company-status__timeline-dot" />
-              <div className="company-status__timeline-content">
-                <span className="company-status__timeline-label">
-                  Cerere trimisă
-                </span>
-                <span className="company-status__timeline-date">
-                  {formatDate(company.created_at)}
-                </span>
+        {/* Document */}
+        {firstDoc && (
+          <EmpCard className="emp-status__doc-card" style={{ marginTop: 16 }}>
+            <div className="emp-doc">
+              <h3 className="emp-doc__title">Document atașat</h3>
+              <div className="emp-doc__info">
+                <span className="emp-doc__name">{firstDoc.file_name}</span>
+                <span className="emp-doc__type">{firstDoc.doc_type}</span>
               </div>
             </div>
+          </EmpCard>
+        )}
 
-            <div className="company-status__timeline-connector" />
-
-            <div className="company-status__timeline-step company-status__timeline-step--active">
-              <span className="company-status__timeline-dot" />
-              <div className="company-status__timeline-content">
-                <span className="company-status__timeline-label">
-                  În curs de verificare
-                </span>
-                <span className="company-status__timeline-date">
-                  Echipa noastră analizează documentele.
-                </span>
+        {/* PENDING — timeline */}
+        {company.status === 'pending' && (
+          <div className="emp-timeline">
+            <h3 className="emp-timeline__title">Progresul verificării</h3>
+            <div className="emp-timeline__steps">
+              <div className="emp-timeline__step emp-timeline__step--done">
+                <span className="emp-timeline__dot" />
+                <div className="emp-timeline__content">
+                  <span className="emp-timeline__label">Cerere trimisă</span>
+                  <span className="emp-timeline__date">{formatDate(company.created_at)}</span>
+                </div>
               </div>
-            </div>
-
-            <div className="company-status__timeline-connector" />
-
-            <div className="company-status__timeline-step">
-              <span className="company-status__timeline-dot" />
-              <div className="company-status__timeline-content">
-                <span className="company-status__timeline-label">
-                  Aprobare automată
-                </span>
-                {company.auto_approve_at && (
-                  <span className="company-status__timeline-date">
-                    {formatDate(company.auto_approve_at)}
-                  </span>
-                )}
+              <div className="emp-timeline__connector" />
+              <div className="emp-timeline__step emp-timeline__step--active">
+                <span className="emp-timeline__dot" />
+                <div className="emp-timeline__content">
+                  <span className="emp-timeline__label">În curs de verificare</span>
+                  <span className="emp-timeline__date">Echipa noastră analizează documentele.</span>
+                </div>
+              </div>
+              <div className="emp-timeline__connector" />
+              <div className="emp-timeline__step">
+                <span className="emp-timeline__dot" />
+                <div className="emp-timeline__content">
+                  <span className="emp-timeline__label">Aprobare automată</span>
+                  {company.auto_approve_at && (
+                    <span className="emp-timeline__date">{formatDate(company.auto_approve_at)}</span>
+                  )}
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* VERIFIED */}
-      {company.status === 'verified' && (
-        <div className="company-status__success">
-          <span className="company-status__success-icon"></span>
-          <h3 className="company-status__success-title">
-            Firma a fost verificată!
-          </h3>
-          <p className="company-status__success-text">
-            Poți acum să publici anunțuri de angajare folosind această firmă.
-          </p>
-        </div>
-      )}
-
-      {/* REJECTED */}
-      {company.status === 'rejected' && (
-        <div className="company-status__rejected">
-          <div className="company-status__rejected-box">
-            <h3 className="company-status__rejected-title">
-              Cererea a fost respinsă
-            </h3>
-            {company.rejection_reason && (
-              <p className="company-status__rejected-reason">
-                <strong>Motiv:</strong> {company.rejection_reason}
+        {/* VERIFIED — success */}
+        {company.status === 'verified' && (
+          <EmpCard className="emp-status__success-card" style={{ marginTop: 16 }}>
+            <div className="emp-success">
+              <span className="emp-success__icon">✓</span>
+              <h3 className="emp-success__title">Firma a fost verificată!</h3>
+              <p className="emp-success__text">
+                Poți acum să publici anunțuri de angajare folosind această firmă.
               </p>
-            )}
-          </div>
-          <Link
-            to="/dashboard/company/new"
-            className="company-status__resubmit-btn"
-          >
-            Retrimite cererea
-          </Link>
-        </div>
-      )}
-    </div>
+              <div className="emp-success__actions" style={{ marginTop: 14 }}>
+                <EmpButton variant="primary" onClick={() => navigate('/dashboard/jobs/new')}>
+                  Creează un anunț de angajare
+                </EmpButton>
+              </div>
+            </div>
+          </EmpCard>
+        )}
+
+        {/* REJECTED — resubmit */}
+        {company.status === 'rejected' && (
+          <EmpCard className="emp-status__rejected-card" style={{ marginTop: 16 }}>
+            <div className="emp-rejected">
+              <h3 className="emp-rejected__title">Cererea a fost respinsă</h3>
+              {company.rejection_reason && (
+                <p className="emp-rejected__reason">
+                  <strong>Motiv:</strong> {company.rejection_reason}
+                </p>
+              )}
+              <div className="emp-rejected__actions" style={{ marginTop: 14 }}>
+                <EmpButton variant="primary" onClick={() => navigate('/dashboard/company/new')}>
+                  Retrimite cererea
+                </EmpButton>
+              </div>
+            </div>
+          </EmpCard>
+        )}
+
+      </EmpCard>
+    </EmpLayout>
   )
 }
