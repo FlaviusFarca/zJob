@@ -1638,13 +1638,13 @@ body {
 .dash-layout.jb-layout {
   display: grid;
   grid-template-columns: 280px minmax(0, 1fr);
-  grid-template-areas: "sidebar main";
   gap: 24px;
   align-items: start;
-  max-width: 1440px;
-  margin: 0 auto;
-  padding: 32px 24px 48px !important;
-  overflow: visible;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 88px 24px 48px;
+  box-sizing: border-box;
 }
 .jb-sidebar { grid-area: sidebar; }
 .jb-main { grid-area: main; }
