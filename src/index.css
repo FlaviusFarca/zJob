@@ -1677,8 +1677,9 @@ body {
   position: sticky;
   top: 84px;
   height: fit-content;
+  max-height: calc(100vh - 104px);
+  overflow-y: auto;
   align-self: start;
-  overflow: visible;
 }
 .jb-sidebar__title {
   font-size: 16px;

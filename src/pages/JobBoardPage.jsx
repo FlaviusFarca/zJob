@@ -126,14 +126,21 @@ export default function JobBoardPage() {
   useEffect(() => {
     if (profile?.role !== 'candidat') {
       setAppliedJobs(new Set())
+      setSavedJobs(new Set())
       setViewedJobs(new Set())
       return
     }
 
     setViewedJobs(readViewedJobIds(profile.id))
+
     supabase.from('applications').select('job_id').eq('candidate_id', profile.id)
       .then(({ data, error }) => {
         if (!error && data) setAppliedJobs(new Set(data.map(application => application.job_id)))
+      })
+
+    supabase.from('saved_jobs').select('job_id').eq('candidate_id', profile.id)
+      .then(({ data, error }) => {
+        if (!error && data) setSavedJobs(new Set(data.map(s => s.job_id)))
       })
   }, [profile?.id, profile?.role])
 
@@ -267,17 +274,6 @@ export default function JobBoardPage() {
       if (!append && typeof count === 'number') saveCachedJobCount(filters, count)
       setHasMore(typeof count === 'number' ? (pageIndex + 1) * JOB_PAGE_SIZE < count : data.length === JOB_PAGE_SIZE)
       setPage(pageIndex)
-      // Fetch saved jobs if candidate
-      if (!append && profile?.role === 'candidat') {
-        const { data: savedData } = await supabase
-          .from('saved_jobs')
-          .select('job_id')
-          .eq('candidate_id', profile.id)
-        if (savedData) {
-          if (requestId !== jobsRequestRef.current) return
-          setSavedJobs(new Set(savedData.map(s => s.job_id)))
-        }
-      }
     } else {
       console.error(error)
       if (append) {
@@ -506,7 +502,7 @@ export default function JobBoardPage() {
             <option value="newest">{t('jobBoard.sort_newest')}</option>
             <option value="salary_desc">{t('jobBoard.sort_salary_desc')}</option>
             <option value="salary_asc">{t('jobBoard.sort_salary_asc')}</option>
-            <option value="relevance">{t('jobBoard.sort_relevance')}</option>
+            {filters.search.trim() && <option value="relevance">{t('jobBoard.sort_relevance')}</option>}
           </select>
         </div>
       </aside>
