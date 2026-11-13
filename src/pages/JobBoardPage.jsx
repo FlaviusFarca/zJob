@@ -617,20 +617,9 @@ export default function JobBoardPage() {
                       return (
                         <button
                           type="button"
+                          className="jb-apply-btn"
                           disabled={isDisabled}
                           onClick={(e) => handleQuickApply(e, job.id)}
-                          style={{
-                            flex: 1,
-                            background: isDisabled ? '#cbd5e1' : 'var(--c-accent)',
-                            color: isDisabled ? '#475569' : '#fff',
-                            border: 'none',
-                            padding: '10px 16px',
-                            borderRadius: '8px',
-                            fontSize: '14px',
-                            fontWeight: 600,
-                            cursor: isDisabled ? 'not-allowed' : 'pointer',
-                            whiteSpace: 'nowrap'
-                          }}
                         >
                           {applyingJobId === job.id
                             ? t('jobBoard.applying')
