@@ -542,7 +542,7 @@ export default function JobBoardPage() {
           <div className="jb-grid">
             {jobs.map(job => (
               <article key={job.id} className="jb-card">
-                <Link to={`/jobs/${job.id}`} className="jb-card__link" onClick={rememberListPosition}>
+                <Link to={`/job-board/${job.id}`} className="jb-card__link" onClick={rememberListPosition}>
                   <div className="jb-card__header">
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                       <div className="jb-card__company-avatar">

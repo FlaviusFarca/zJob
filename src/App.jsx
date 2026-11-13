@@ -74,7 +74,7 @@ function JobBoardLoader() {
 
 export default function App() {
   const location = useLocation()
-  const pageFallback = location.pathname === '/jobs' ? <JobBoardLoader /> : <PageLoader />
+  const pageFallback = location.pathname === '/job-board' ? <JobBoardLoader /> : <PageLoader />
 
   return (
     <AuthProvider>
@@ -93,6 +93,7 @@ export default function App() {
           {/* Job Board Routes */}
           <Route path="/job-board" element={<JobBoardPage />} />
           <Route path="/job-board/:id" element={<JobDetailPage />} />
+          <Route path="/jobs/:id" element={<JobDetailPage />} />
 
           {/* Dashboard Routes (Angajator / Candidat) */}
           <Route 
