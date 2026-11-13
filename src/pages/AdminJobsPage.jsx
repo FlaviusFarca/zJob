@@ -132,7 +132,7 @@ export default function AdminJobsPage() {
             <div key={job.id} className="admin-row">
               <div className="admin-row__main">
                 <div className="admin-table__col" style={{ flex: 2.5 }}>
-                  <Link to={`/jobs/${job.id}`} className="admin-row__company-link">
+                    <Link to={`/job-board/${job.id}`} className="admin-row__company-link">
                     <strong>{job.title}</strong>
                   </Link>
                   <span className="admin-row__cui">{job.job_type} · {job.experience_level}</span>

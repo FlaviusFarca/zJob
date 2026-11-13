@@ -71,7 +71,7 @@ export default function SavedJobsPage() {
               <FavoriteStar size={42} />
               <h3 style={{ margin: '16px 0 8px', color: '#1e293b' }}>{t('savedJobs.empty_title')}</h3>
               <p style={{ color: '#64748b', marginBottom: '24px' }}>{t('savedJobs.empty_copy')}</p>
-              <Link to="/jobs" style={{ padding: '10px 20px', background: 'var(--c-accent)', color: '#fff', borderRadius: '8px', textDecoration: 'none', fontWeight: 600 }}>
+                <Link to="/job-board" style={{ padding: '10px 20px', background: 'var(--c-accent)', color: '#fff', borderRadius: '8px', textDecoration: 'none', fontWeight: 600 }}>
                 {t('savedJobs.browse_jobs')}
               </Link>
             </div>
@@ -79,7 +79,7 @@ export default function SavedJobsPage() {
             <div className="jb-grid" style={{ gridTemplateColumns: '1fr' }}>
               {jobs.map(job => (
                 <article key={job.id} className="jb-card jb-card--saved">
-                  <Link to={`/jobs/${job.id}`} className="jb-card__link">
+                  <Link to={`/job-board/${job.id}`} className="jb-card__link">
                     <div className="jb-card__header">
                       <div>
                         <h2 className="jb-card__title" style={{ margin: '0 0 4px', fontSize: '18px', color: '#0f172a' }}>

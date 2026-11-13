@@ -57,7 +57,7 @@ function ApplicationItem({ app, withdrawingId, onWithdraw, onInterviewResponse }
       </summary>
 
       <div className="application-card__details">
-        <Link to={`/jobs/${job.id}`} className="application-card__job-link">{t('candidateApplications.view_job')} <span aria-hidden="true">↗</span></Link>
+                        <Link to={`/job-board/${job.id}`} className="application-card__job-link">{t('candidateApplications.view_job')} <span aria-hidden="true">↗</span></Link>
 
         {app.application_timeline?.length > 0 && (
           <section className="application-card__timeline" aria-label={t('candidateApplications.timeline')}>
@@ -229,7 +229,7 @@ export default function CandidateApplicationsPage() {
             <span className="applications-empty__mark" aria-hidden="true">↗</span>
             <h2>{t('candidateApplications.empty_title')}</h2>
             <p>{t('candidateApplications.empty_copy')}</p>
-            <Link to="/jobs" className="applications-empty__action">{t('candidateApplications.browse_jobs')} <span aria-hidden="true">→</span></Link>
+            <Link to="/job-board" className="applications-empty__action">{t('candidateApplications.browse_jobs')} <span aria-hidden="true">→</span></Link>
           </div>
         ) : (
           <div className="applications-groups">

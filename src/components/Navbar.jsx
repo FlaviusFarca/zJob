@@ -152,7 +152,7 @@ function Navbar() {
 
   let homeLink = user ? '/dashboard' : '/'
   if (profile?.role === 'candidat') {
-    homeLink = '/jobs'
+    homeLink = '/job-board'
   }
 
   const initials = profile
@@ -168,7 +168,7 @@ function Navbar() {
         
         {!user && (
           <nav className="dash-topbar__menu">
-            <NavLink to="/jobs" className="public-nav-link">{t('nav.jobs')}</NavLink>
+            <NavLink to="/job-board" className="public-nav-link">{t('nav.jobs')}</NavLink>
           </nav>
         )}
 
@@ -189,7 +189,7 @@ function Navbar() {
               {t('nav.dashboard')}
             </NavLink>
             <NavLink 
-              to="/jobs"
+              to="/job-board"
               end
               style={({ isActive }) => ({ 
                 textDecoration: 'none', 
