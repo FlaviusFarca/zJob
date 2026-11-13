@@ -1635,9 +1635,11 @@ body {
 
 /* --- Layout general + spa?iu sub navbar-ul sticky --- */
 .jb-mobile-toolbar { display: none; }
-.dash-layout.jb-layout {
+.dash-layout.jb-layout,
+.jb-layout {
   display: grid;
   grid-template-columns: 280px minmax(0, 1fr);
+  grid-template-areas: "sidebar main";
   gap: 24px;
   align-items: start;
   width: 100%;
@@ -1645,6 +1647,7 @@ body {
   margin: 0;
   padding: 88px 24px 48px;
   box-sizing: border-box;
+  overflow: visible;
 }
 .jb-sidebar { grid-area: sidebar; }
 .jb-main { grid-area: main; }
@@ -3190,7 +3193,8 @@ body {
   .jb-empty { padding: 28px 18px; }
 }
 @media (max-width: 900px) {
-  .dash-layout.jb-layout {
+  .dash-layout.jb-layout,
+  .jb-layout {
     grid-template-columns: 1fr;
     grid-template-areas: "toolbar" "sidebar" "main";
     gap: 14px;
@@ -3201,7 +3205,7 @@ body {
   .jb-mobile-toolbar input:focus { border-color: var(--c-accent); outline: 3px solid var(--c-accent-ring); }
   .jb-mobile-toolbar button { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; gap: 7px; padding: 0 12px; border: 1px solid #b9d8c6; border-radius: 8px; background: #fff; color: #146b4a; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
   .jb-mobile-toolbar__count { display: grid; min-width: 19px; height: 19px; place-items: center; border-radius: 99px; background: #e5f4e9; color: #146b4a; font-size: 11px; }
-  .jb-sidebar { display: none; position: static; margin: 0; padding: 18px; width: 100%; }
+  .jb-sidebar { display: none; position: static; margin: 0; padding: 18px; width: 100%; max-height: none; }
   .jb-sidebar--open, .jb-sidebar.jb-sidebar--open { display: flex; }
 }
 @media (max-width: 520px) {

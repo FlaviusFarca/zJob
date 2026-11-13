@@ -397,7 +397,7 @@ export default function JobBoardPage() {
   }
 
   return (
-    <div className="dash-layout jb-layout">
+    <div className="jb-layout">
       <div className="jb-mobile-toolbar">
         <label className="sr-only" htmlFor="mobile-job-search">{t('jobBoard.keyword')}</label>
         <input id="mobile-job-search" type="search" name="search" value={filters.search} onChange={handleFilterChange} placeholder={t('jobBoard.keyword_placeholder')} />
@@ -516,6 +516,7 @@ export default function JobBoardPage() {
         <h1 className="jb-main__title">{t('jobBoard.available_jobs')}</h1>
         <p className="jb-main__subtitle" aria-live="polite">{loading ? t('jobBoard.loading_count') : t('jobBoard.result_count', { count: resultCount })}</p>
         {saveError && <p className="jb-filter-warning" role="alert">{saveError}</p>}
+        {applyError && <p className="jb-filter-warning" role="alert">{applyError}</p>}
         {legacyModeWarning && !jobsError && <p className="jb-filter-warning">{t('jobBoard.hybrid_unavailable')}</p>}
 
         {loading ? (
@@ -614,18 +615,35 @@ export default function JobBoardPage() {
                   </Link>
                 {(!profile || profile.role === 'candidat') && (
                   <div className="jb-card__footer" style={{ display: 'flex', gap: '8px', padding: '16px 24px', borderTop: '1px solid var(--c-border)', background: 'var(--c-bg)' }}>
-                    {profile && profile.role === 'candidat' && (
-                      <button
-                        type="button"
-                        disabled={applyingJobId === job.id}
-                        onClick={(e) => handleQuickApply(e, job.id)}
-                        style={{ flex: 1, background: applyingJobId === job.id ? '#cbd5e1' : 'var(--c-accent)', color: applyingJobId === job.id ? '#64748b' : '#fff', border: 'none', padding: '10px 16px', borderRadius: '8px', fontSize: '14px', fontWeight: 600, cursor: applyingJobId === job.id ? 'not-allowed' : 'pointer', whiteSpace: 'nowrap', boxShadow: '0 2px 4px rgba(0,0,0,0.1)', transition: 'all 0.2s ease', transform: 'translateY(0)' }}
-                        onMouseEnter={(e) => { if (!applyingJobId) { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = '0 4px 8px rgba(0,0,0,0.15)' } }}
-                        onMouseLeave={(e) => { if (!applyingJobId) { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = '0 2px 4px rgba(0,0,0,0.1)' } }}
-                      >
-                        {applyingJobId === job.id ? t('jobBoard.applying') : t('jobBoard.apply_quick')}
-                      </button>
-                    )}
+                    {profile && profile.role === 'candidat' && (() => {
+                      const alreadyApplied = appliedJobs.has(job.id)
+                      const isDisabled = applyingJobId === job.id || alreadyApplied
+                      return (
+                        <button
+                          type="button"
+                          disabled={isDisabled}
+                          onClick={(e) => handleQuickApply(e, job.id)}
+                          style={{
+                            flex: 1,
+                            background: isDisabled ? '#cbd5e1' : 'var(--c-accent)',
+                            color: isDisabled ? '#475569' : '#fff',
+                            border: 'none',
+                            padding: '10px 16px',
+                            borderRadius: '8px',
+                            fontSize: '14px',
+                            fontWeight: 600,
+                            cursor: isDisabled ? 'not-allowed' : 'pointer',
+                            whiteSpace: 'nowrap'
+                          }}
+                        >
+                          {applyingJobId === job.id
+                            ? t('jobBoard.applying')
+                            : alreadyApplied
+                            ? t('jobBoard.applied')
+                            : t('jobBoard.apply_quick')}
+                        </button>
+                      )
+                    })()}
                     <button
                       type="button"
                       onClick={(e) => toggleSaveJob(e, job.id)}
