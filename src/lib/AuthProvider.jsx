@@ -5,8 +5,10 @@ import { supabase } from './supabaseClient'
 const AuthContext = createContext({
   user: null,
   profile: null,
+  profileError: null,
   loading: true,
   signOut: async () => {},
+  refreshProfile: async () => {},
 })
 
 export function AuthProvider({ children }) {
@@ -19,38 +21,38 @@ export function AuthProvider({ children }) {
   const profilePromiseRef = useRef(null)
   const navigate = useNavigate()
 
+  const fetchProfile = useCallback((userId, force = false) => {
+    if (!supabase || !userId) return Promise.resolve()
+    if (!force && profileUserIdRef.current === userId) return profilePromiseRef.current || Promise.resolve()
+    profileUserIdRef.current = userId
+    const requestId = ++profileRequestRef.current
+    const request = supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', userId)
+      .single()
+      .then(({ data, error }) => {
+        if (requestId !== profileRequestRef.current) return
+
+        if (error) {
+          console.error('Error fetching profile:', error.message)
+          setProfileError(error.message)
+          setProfile(null)
+          profileUserIdRef.current = null
+          profilePromiseRef.current = null
+        } else {
+          setProfileError(null)
+          setProfile(data)
+        }
+      })
+    profilePromiseRef.current = request
+    return request
+  }, [])
+
   useEffect(() => {
     if (!supabase) {
       setLoading(false)
       return
-    }
-
-    /* Fetch profile for a given user id */
-    const fetchProfile = (userId, force = false) => {
-      if (!force && profileUserIdRef.current === userId) return profilePromiseRef.current || Promise.resolve()
-      profileUserIdRef.current = userId
-      const requestId = ++profileRequestRef.current
-      const request = supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', userId)
-        .single()
-        .then(({ data, error }) => {
-          if (requestId !== profileRequestRef.current) return
-
-          if (error) {
-            console.error('Error fetching profile:', error.message)
-            setProfileError(error.message)
-            setProfile(null)
-            profileUserIdRef.current = null
-            profilePromiseRef.current = null
-          } else {
-            setProfileError(null)
-            setProfile(data)
-          }
-        })
-      profilePromiseRef.current = request
-      return request
     }
 
     /* Get the initial session */
@@ -83,7 +85,12 @@ export function AuthProvider({ children }) {
     })
 
     return () => subscription.unsubscribe()
-  }, [])
+  }, [fetchProfile])
+
+  const refreshProfile = useCallback(() => {
+    if (!user?.id) return Promise.resolve()
+    return fetchProfile(user.id, true)
+  }, [fetchProfile, user?.id])
 
   const signOut = useCallback(async () => {
     if (!supabase) return
@@ -95,8 +102,8 @@ export function AuthProvider({ children }) {
 
   /* Memoize context value to prevent unnecessary re-renders of all consumers */
   const contextValue = useMemo(
-    () => ({ user, profile, profileError, loading, signOut }),
-    [user, profile, profileError, loading, signOut]
+    () => ({ user, profile, profileError, loading, signOut, refreshProfile }),
+    [user, profile, profileError, loading, signOut, refreshProfile]
   )
 
   return (

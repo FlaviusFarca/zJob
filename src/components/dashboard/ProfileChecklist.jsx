@@ -1,25 +1,36 @@
 import { Link } from 'react-router-dom'
 import DashboardIcon from './DashboardIcon'
 import { useTranslation } from 'react-i18next'
-
-const SECTION_MAP = {
-  experience: 'experience',
-  skills: 'skills',
-  pdf: 'pdf',
-  personal: 'personal',
-}
+import { calculateProfileCompleteness } from '../../lib/profileHelpers'
 
 export default function ProfileChecklist({ profile }) {
   const { t } = useTranslation()
-  const steps = [
-    { label: t('dashboard.checklist.experience'), section: 'experience', complete: Boolean(profile?.work_experience?.length) || (Array.isArray(profile?.work_experience) && profile.work_experience.length === 0) },
-    { label: t('dashboard.checklist.skills'), section: 'skills', complete: Boolean(profile?.skills?.length) },
-    { label: t('dashboard.checklist.cv'), section: 'pdf', complete: Boolean(profile?.cv_url) },
-    { label: t('dashboard.checklist.photo'), section: 'personal', complete: Boolean(profile?.avatar_url) },
-  ]
-  const completed = steps.filter(step => step.complete).length
-  const progress = Math.round((completed / steps.length) * 100)
+
+  const { score: progress, missingSteps } = calculateProfileCompleteness(
+    {
+      firstName: profile?.first_name || '',
+      lastName: profile?.last_name || '',
+      city: profile?.city || '',
+      availability: profile?.availability || '',
+      aboutMe: profile?.about_me || '',
+      workExperience: profile?.work_experience || [],
+      noExperience:
+        profile?.experience_level === 'fara experienta' &&
+        (!profile?.work_experience || profile.work_experience.length === 0),
+      education: profile?.education || [],
+      skills: profile?.skills || [],
+      languages: profile?.languages || [],
+      certifications: profile?.certifications || [],
+      projects: profile?.projects || [],
+      linkedinUrl: profile?.linkedin_url || '',
+      githubUrl: profile?.github_url || '',
+      portfolioUrl: profile?.portfolio_url || '',
+    },
+    t
+  )
+
   const tone = progress < 50 ? 'amber' : progress < 100 ? 'emerald' : 'green'
+  const steps = missingSteps.slice(0, 4)
 
   return (
     <section className="dashboard-panel dashboard-profile-checklist" aria-labelledby="profile-checklist-title">
@@ -33,24 +44,41 @@ export default function ProfileChecklist({ profile }) {
             {progress}%{progress === 100 && <DashboardIcon name="check" size={16} />}
           </strong>
         </div>
-        <div className="dashboard-progress-track" role="progressbar" aria-label="Profil completat" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
+        <div
+          className="dashboard-progress-track"
+          role="progressbar"
+          aria-label={t('dashboard.checklist.profile_completed')}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={progress}
+        >
           <span className={`dashboard-progress-track__fill dashboard-progress-track__fill--${tone}`} style={{ width: `${progress}%` }} />
         </div>
       </div>
 
-      <ul className="dashboard-checklist">
-        {steps.map(step => (
-          <li key={step.label}>
-            <Link to={`/profile#${step.section}`} className={`dashboard-checklist__item ${step.complete ? 'dashboard-checklist__item--complete' : ''}`}>
-              <span className="dashboard-checklist__state">
-                {step.complete ? <DashboardIcon name="check" size={15} /> : <span aria-hidden="true" />}
-              </span>
-              <span>{step.label}</span>
-              <DashboardIcon name="arrow" size={16} className="dashboard-checklist__arrow" />
-            </Link>
-          </li>
-        ))}
-      </ul>
+      {steps.length > 0 ? (
+        <ul className="dashboard-checklist">
+          {steps.map((step) => (
+            <li key={step.key}>
+              <Link to={`/profile#${step.section}`} className="dashboard-checklist__item">
+                <span className="dashboard-checklist__state">
+                  <span aria-hidden="true" />
+                </span>
+                <span>{step.label}</span>
+                <DashboardIcon name="arrow" size={16} className="dashboard-checklist__arrow" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="dashboard-checklist__done">{t('profile.score_complete')}</p>
+      )}
+
+      <div className="dashboard-checklist__footer">
+        <Link to="/profile" className="dashboard-checklist__cta">
+          {t('dashboard.checklist.complete_profile')} <span aria-hidden="true">→</span>
+        </Link>
+      </div>
     </section>
   )
 }

@@ -134,10 +134,10 @@ export default function CandidateDashboardView() {
         </Link>
       </header>
 
-      <section className="candidate-dashboard__stats" aria-label="Statistici aplicații">
-        <StatCard label={t('dashboard.stats.applications_submitted')} value={stats.applications} icon="applications" tone="blue" loading={loading} />
-        <StatCard label={t('dashboard.stats.applications_viewed')} value={stats.viewed} icon="eye" tone="violet" loading={loading} />
-        <StatCard label={t('dashboard.stats.jobs_saved')} value={stats.saved} icon="saved" tone="green" loading={loading} />
+      <section className="candidate-dashboard__stats" aria-label={t('dashboard.stats.aria_label', 'Statistici')}>
+        <StatCard label={t('dashboard.stats.applications_submitted')} value={stats.applications} icon="applications" tone="blue" loading={loading} actionLabel={t('dashboard.view_all')} actionTo="/applications" />
+        <StatCard label={t('dashboard.stats.applications_viewed')} value={stats.viewed} icon="eye" tone="violet" loading={loading} actionLabel={t('dashboard.view_all')} actionTo="/applications" />
+        <StatCard label={t('dashboard.stats.jobs_saved')} value={stats.saved} icon="saved" tone="green" loading={loading} actionLabel={t('dashboard.view_all')} actionTo="/saved-jobs" />
       </section>
       {statsError && (
         <div className="dashboard-inline-error" role="alert">

@@ -5,6 +5,7 @@ import { useAuth } from '../lib/AuthProvider'
 import FavoriteStar from '../components/FavoriteStar'
 import { useTranslation } from 'react-i18next'
 import { FILTERS_STORAGE_KEY, readCachedJobCount, readSavedJobFilters, saveCachedJobCount } from '../lib/jobBoardCache'
+import { isDigitalProfileComplete } from '../lib/profileValidation'
 
 const RETURN_SCROLL_KEY = 'jobusor:job-board-return-scroll'
 const JOB_PAGE_SIZE = 20
@@ -110,7 +111,19 @@ export default function JobBoardPage() {
 
   const [filters, setFilters] = useState(() => {
     const saved = readSavedJobFilters()
-    return searchParams.has('search') ? { ...saved, search: searchParams.get('search') || '' } : saved
+    if ([...searchParams.keys()].length === 0) return saved
+    const next = { ...defaultFilters }
+    if (searchParams.has('search')) next.search = searchParams.get('search') || ''
+    if (searchParams.has('country')) next.country = searchParams.get('country') || ''
+    if (searchParams.has('city')) next.city = searchParams.get('city') || ''
+    const exp = searchParams.getAll('experience_level').flatMap(v => v.split(',')).map(v => v.trim()).filter(Boolean)
+    if (exp.length) next.experience_level = exp
+    const wm = searchParams.getAll('work_mode').flatMap(v => v.split(',')).map(v => v.trim()).filter(Boolean)
+    if (searchParams.get('remote') === '1' && !wm.includes('remote')) wm.push('remote')
+    if (wm.length) next.work_modes = wm
+    const jt = searchParams.getAll('job_type').flatMap(v => v.split(',')).map(v => v.trim()).filter(Boolean)
+    if (jt.length) next.job_type = jt
+    return next
   })
   const [returnScrollPosition] = useState(() => {
     const saved = sessionStorage.getItem(RETURN_SCROLL_KEY)
@@ -329,6 +342,12 @@ export default function JobBoardPage() {
       navigate('/auth')
       return
     }
+    if (!isDigitalProfileComplete(profile)) {
+      navigate('/profile', {
+        state: { notice: t('profile.complete_to_apply', { defaultValue: 'Complete your profile before applying to jobs.' }) },
+      })
+      return
+    }
     setApplyingJobId(jobId)
     setApplyError('')
     try {
@@ -344,7 +363,7 @@ export default function JobBoardPage() {
       if (error) throw error
       setAppliedJobs(current => new Set([...current, jobId]))
     } catch (err) {
-      setApplyError(err.message || 'Eroare la trimiterea aplicației.')
+      setApplyError(err.message || t('savedJobs.apply_error', { defaultValue: 'Could not submit application.' }))
     } finally {
       setApplyingJobId(null)
     }

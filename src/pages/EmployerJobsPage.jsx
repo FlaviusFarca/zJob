@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/AuthProvider'
 import { supabase } from '../lib/supabaseClient'
 import { useTranslation } from 'react-i18next'
+import FavoriteStar from '../components/FavoriteStar'
 import EmpLayout from '../components/emp/EmpLayout'
 import EmpCard from '../components/emp/EmpCard'
 import EmpEmptyState from '../components/emp/EmpEmptyState'
@@ -28,6 +29,16 @@ export default function EmployerJobsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [submittingJob, setSubmittingJob] = useState(null)
+  const [favoriteJobIds, setFavoriteJobIds] = useState(new Set())
+
+  const toggleFavoriteJob = (jobId) => {
+    setFavoriteJobIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(jobId)) next.delete(jobId)
+      else next.add(jobId)
+      return next
+    })
+  }
 
   const formatDate = (dateStr) => {
     if (!dateStr) return '—'
@@ -157,6 +168,15 @@ export default function EmployerJobsPage() {
     ),
     actions: (
       <div className="emp-jobs-row__actions">
+        <button
+          type="button"
+          onClick={() => toggleFavoriteJob(job.id)}
+          className="saved-job-card__star-btn"
+          aria-label={favoriteJobIds.has(job.id) ? t('jobDetail.remove_saved') : t('jobDetail.save_job', { defaultValue: 'Salvează jobul' })}
+          title={favoriteJobIds.has(job.id) ? t('jobDetail.remove_saved') : t('jobDetail.save_job', { defaultValue: 'Salvează jobul' })}
+        >
+          <FavoriteStar filled={favoriteJobIds.has(job.id)} />
+        </button>
         <Link
           to={`/dashboard/jobs/${job.id}/applications`}
           className="emp-jobs-row__link"
