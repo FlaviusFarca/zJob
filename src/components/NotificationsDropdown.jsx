@@ -24,8 +24,16 @@ function formatRelativeTime(dateStr, lang = 'ro') {
   })
 }
 
-function NotificationTypeIcon({ type }) {
-  switch (type) {
+function NotificationTypeIcon({ type, link }) {
+  const resolvedType =
+    type ||
+    (link?.includes('/alerts')
+      ? 'alert'
+      : link?.includes('/applications')
+        ? 'application'
+        : 'info')
+
+  switch (resolvedType) {
     case 'interview':
       return (
         <span className="notif-item__icon notif-item__icon--purple" aria-hidden="true">
@@ -326,7 +334,7 @@ export default function NotificationsDropdown() {
                         }
                       }}
                     >
-                      <NotificationTypeIcon type={item.type} />
+                      <NotificationTypeIcon type={item.type} link={item.link} />
                       <div className="notif-item__content">
                         <div className="notif-item__top">
                           <span className="notif-item__title">{item.title}</span>
