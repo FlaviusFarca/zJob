@@ -75,6 +75,7 @@ export default function NotificationsDropdown() {
   const [filter, setFilter] = useState('all') // 'all' | 'unread'
   const [notifications, setNotifications] = useState([])
   const [loading, setLoading] = useState(false)
+  const [errorMsg, setErrorMsg] = useState('')
   const containerRef = useRef(null)
 
   const unreadCount = notifications.filter((n) => !n.is_read).length
@@ -173,7 +174,9 @@ export default function NotificationsDropdown() {
 
   const handleAddTestNotification = async () => {
     if (!profile?.id) return
-    const { data } = await supabase
+    setErrorMsg('')
+
+    const { data, error } = await supabase
       .from('notifications')
       .insert({
         user_id: profile.id,
@@ -187,6 +190,12 @@ export default function NotificationsDropdown() {
       })
       .select()
       .single()
+
+    if (error) {
+      console.error('Insert notification error:', error)
+      setErrorMsg(error.message)
+      return
+    }
 
     if (data) {
       setNotifications((prev) => [data, ...prev])
@@ -285,13 +294,20 @@ export default function NotificationsDropdown() {
                       })}
                 </p>
                 {import.meta.env.DEV && (
-                  <button
-                    type="button"
-                    className="notif-dev-btn"
-                    onClick={handleAddTestNotification}
-                  >
-                    + {t('notifications.add_test', { defaultValue: 'Test notification (DEV)' })}
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      className="notif-dev-btn"
+                      onClick={handleAddTestNotification}
+                    >
+                      + {t('notifications.add_test', { defaultValue: 'Test notification (DEV)' })}
+                    </button>
+                    {errorMsg && (
+                      <p style={{ color: '#dc2626', fontSize: '12px', marginTop: '8px', wordBreak: 'break-word' }}>
+                        {errorMsg}
+                      </p>
+                    )}
+                  </>
                 )}
               </div>
             ) : (
