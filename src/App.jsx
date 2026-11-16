@@ -11,6 +11,7 @@ const AuthPage = lazy(() => import('./pages/AuthPage'))
 const HomePage = lazy(() => import('./pages/HomePage'))
 const DashboardPage = lazy(() => import('./pages/DashboardPage'))
 const AddCompanyPage = lazy(() => import('./pages/AddCompanyPage'))
+const CompaniesPage = lazy(() => import('./pages/CompaniesPage'))
 const CompanyStatusPage = lazy(() => import('./pages/CompanyStatusPage'))
 const AdminVerificationsPage = lazy(() => import('./pages/AdminVerificationsPage'))
 const AdminVerificationDetailPage = lazy(() => import('./pages/AdminVerificationDetailPage'))
@@ -149,6 +150,14 @@ export default function App() {
             element={
               <ProtectedRoute requiredRole="angajator">
                 <AddCompanyPage />
+              </ProtectedRoute>
+            } 
+          />
+          <Route 
+            path="/dashboard/companies" 
+            element={
+              <ProtectedRoute requiredRole="angajator">
+                <CompaniesPage />
               </ProtectedRoute>
             } 
           />

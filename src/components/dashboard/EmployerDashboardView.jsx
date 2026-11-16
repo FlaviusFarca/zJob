@@ -1,43 +1,31 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../lib/AuthProvider'
 import { supabase } from '../../lib/supabaseClient'
 import { useTranslation } from 'react-i18next'
-import DashboardIcon from './DashboardIcon'
-import StatCard from './StatCard'
-import EmptyState from './EmptyState'
-import StatusBadge from '../StatusBadge'
-
-function capitalizeName(name) {
-  if (!name) return 'Angajator'
-  return name.charAt(0).toLocaleUpperCase('ro-RO') + name.slice(1)
-}
-
-function formatDate(dateStr, locale = 'ro-RO') {
-  if (!dateStr) return '—'
-  return new Date(dateStr).toLocaleDateString(locale, {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric'
-  })
-}
-
-function jobStatusBadge(status) {
-  if (status === 'activ') return { label: 'Activ', tone: 'offer' }
-  if (status === 'suspendat') return { label: 'Suspendat', tone: 'interview' }
-  if (status === 'inchis') return { label: 'Închis', tone: 'sent' }
-  return { label: status || '—', tone: 'sent' }
-}
 
 export default function EmployerDashboardView({ companies = [], loading: companiesLoading = false }) {
-  const { profile } = useAuth()
+  const { user, profile } = useAuth()
   const { t, i18n } = useTranslation()
+  const isEn = i18n.resolvedLanguage?.startsWith('en')
+  const locale = isEn ? 'en-GB' : 'ro-RO'
+
   const [jobs, setJobs] = useState([])
   const [applications, setApplications] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
 
-  const fetchStats = async () => {
+  const formatDate = (dateStr) => {
+    if (!dateStr) return '—'
+    return new Date(dateStr).toLocaleDateString(locale, {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    })
+  }
+
+  const fetchStats = useCallback(async () => {
+    if (!profile?.id) return
     setLoading(true)
     setError(false)
     try {
@@ -46,17 +34,19 @@ export default function EmployerDashboardView({ companies = [], loading: compani
           .from('jobs')
           .select(`
             id, title, city, country, work_mode, is_remote, job_type, status, created_at,
-            companies ( id, name ),
-            applications ( id, status, candidate_id )
+            companies!inner ( id, name, owner_id ),
+            applications ( id, status )
           `)
+          .eq('companies.owner_id', profile.id)
           .order('created_at', { ascending: false }),
         supabase
           .from('applications')
           .select(`
             id, status, created_at,
-            jobs ( id, title, companies ( name ) ),
+            jobs!inner ( id, title, companies!inner ( name, owner_id ) ),
             profiles ( first_name, last_name )
           `)
+          .eq('jobs.companies.owner_id', profile.id)
           .order('created_at', { ascending: false })
           .limit(6),
       ])
@@ -67,307 +57,595 @@ export default function EmployerDashboardView({ companies = [], loading: compani
       setJobs(jobsRes.data || [])
       setApplications(appsRes.data || [])
     } catch (err) {
-      console.error('Eroare la încărcarea datelor angajator:', err)
+      console.error('Error loading employer stats:', err)
       setError(true)
     } finally {
       setLoading(false)
     }
-  }
+  }, [profile?.id])
 
   useEffect(() => {
     fetchStats()
-  }, [])
+  }, [fetchStats])
 
   const activeJobsCount = jobs.filter((j) => j.status === 'activ').length
   const totalApplications = jobs.reduce((acc, j) => acc + (j.applications?.length || 0), 0)
-  const newApplications = applications.filter((a) => a.status === 'noua').length
+  const newApplications = jobs.reduce(
+    (acc, j) => acc + (j.applications?.filter((a) => a.status === 'noua').length || 0),
+    0
+  )
 
-  const hasVerifiedCompany = companies.some((c) => c.status === 'verified')
-  const onboardingSteps = [
-    { label: t('dashboard.onboarding.profile', 'Profil complet'), done: !!profile?.company_profile_complete, to: '/dashboard/settings' },
-    { label: t('dashboard.onboarding.company', 'Adaugă prima firmă'), done: companies.length > 0, to: '/dashboard/company/new' },
-    { label: t('dashboard.onboarding.verify', 'Verifică firma cu CUI'), done: hasVerifiedCompany, to: companies.length ? '/dashboard/companies' : '/dashboard/company/new' },
-    { label: t('dashboard.onboarding.first_job', 'Publică primul job'), done: activeJobsCount > 0, to: '/dashboard/jobs/new' },
+  const displayName =
+    profile?.first_name?.trim() ||
+    user?.email?.split('@')[0] ||
+    ''
+
+  const hasProfileName = Boolean(profile?.first_name?.trim() && profile?.last_name?.trim())
+  const setupSteps = [
+    { label: t('employerDashboard.step_profile'), done: hasProfileName, to: '/profile' },
+    { label: t('employerDashboard.step_company'), done: companies.length > 0, to: '/dashboard/company/new' },
+    { label: t('employerDashboard.step_first_job'), done: jobs.length > 0, to: '/new' },
   ]
-  const completedSteps = onboardingSteps.filter((s) => s.done).length
-  const onboardingProgress = Math.round((completedSteps / onboardingSteps.length) * 100)
-  const progressTone = onboardingProgress < 50 ? 'amber' : onboardingProgress < 100 ? 'emerald' : 'green'
+  const completedSteps = setupSteps.filter((s) => s.done).length
+  const setupProgress = Math.round((completedSteps / setupSteps.length) * 100)
 
-  const locale = i18n.resolvedLanguage?.startsWith('en') ? 'en-GB' : 'ro-RO'
+  const jobBadgeStyle = (status) => {
+    if (status === 'activ') {
+      return { label: t('employerDashboard.status_activ'), bg: '#ecfdf5', color: '#047857', border: '#a7f3d0' }
+    }
+    if (status === 'suspendat') {
+      return { label: t('employerDashboard.status_suspendat'), bg: '#fffbeb', color: '#b45309', border: '#fde68a' }
+    }
+    return { label: t('employerDashboard.status_inchis'), bg: '#f3f4f6', color: '#4b5563', border: '#e5e7eb' }
+  }
+
+  const appBadgeStyle = (status) => {
+    const map = {
+      noua: { label: t('employerDashboard.app_status_noua'), bg: '#eff6ff', color: '#1d4ed8', border: '#bfdbfe' },
+      vizualizata: { label: t('employerDashboard.app_status_vizualizata'), bg: '#f3f4f6', color: '#374151', border: '#e5e7eb' },
+      acceptata: { label: t('employerDashboard.app_status_acceptata'), bg: '#ecfdf5', color: '#047857', border: '#a7f3d0' },
+      respinsa: { label: t('employerDashboard.app_status_respinsa'), bg: '#fef2f2', color: '#b91c1c', border: '#fecaca' },
+      expirata: { label: t('employerDashboard.app_status_expirata'), bg: '#f9fafb', color: '#6b7280', border: '#e5e7eb' },
+    }
+    return map[status] || map.vizualizata
+  }
 
   return (
-    <div className="candidate-dashboard">
-      {/* Welcome header like candidate view */}
-      <header className="candidate-dashboard__welcome">
+    <div style={{ maxWidth: '1120px', margin: '0 auto', padding: '32px 24px 64px' }}>
+      {/* Header */}
+      <header
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '16px',
+          marginBottom: '28px',
+        }}
+      >
         <div>
-          <p className="candidate-dashboard__eyebrow">
-            {t('dashboard.employer.company_space', 'SPAȚIUL COMPANIEI').toUpperCase()}
+          <p style={{ fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.07em', color: '#059669', margin: '0 0 4px' }}>
+            {t('employerDashboard.eyebrow')}
           </p>
-          <h1>
-            {t('dashboard.candidate.welcome', { name: capitalizeName(profile?.first_name) })}
+          <h1 style={{ fontSize: '1.625rem', fontWeight: 700, color: '#111827', margin: 0, letterSpacing: '-0.02em' }}>
+            {t('employerDashboard.welcome', { name: displayName })}
           </h1>
-          <p className="candidate-dashboard__subtitle">
-            {t('dashboard.employer.manage_desc', 'Gestionează anunțurile și profilurile companiilor tale.')}
+          <p style={{ fontSize: '0.9rem', color: '#6b7280', margin: '4px 0 0' }}>
+            {t('employerDashboard.subtitle')}
           </p>
         </div>
-        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-          <Link to="/dashboard/jobs/new" className="candidate-dashboard__search-button">
-            <DashboardIcon name="briefcase" size={17} />
-            {t('dashboard.employer.post_job', 'Postează un job')}
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+          <Link to="/dashboard/company/new" style={secondaryBtnStyle}>
+            + {t('employerDashboard.add_company')}
           </Link>
-          <Link
-            to="/dashboard/company/new"
-            className="candidate-dashboard__search-button"
-            style={{
-              background: '#fff',
-              color: 'var(--c-dark)',
-              borderColor: 'var(--c-border)',
-              boxShadow: 'none'
-            }}
-          >
-            <DashboardIcon name="building" size={17} />
-            {t('dashboard.add_company', 'Adaugă firmă')}
+          <Link to="/new" style={primaryBtnStyle}>
+            + {t('employerDashboard.post_job')}
           </Link>
         </div>
       </header>
 
-      {/* 3 Stat Cards */}
-      <section className="candidate-dashboard__stats" aria-label="Statistici angajator">
-        <StatCard
-          label={t('dashboard.active_jobs', 'Joburi Active')}
-          value={activeJobsCount}
-          icon="briefcase"
-          tone="blue"
-          loading={loading}
-        />
-        <StatCard
-          label={t('dashboard.onboarding.applications', 'Total Aplicații')}
-          value={totalApplications}
-          icon="file"
-          tone="amber"
-          loading={loading}
-        />
-        <StatCard
-          label={t('dashboard.onboarding.new_applications', 'Aplicații Noi')}
-          value={newApplications}
-          icon="applications"
-          tone="green"
-          loading={loading}
-        />
+      {/* KPI Strip (4 metrici curate, fără iconițe încărcate) */}
+      <section
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+          gap: '14px',
+          marginBottom: '24px',
+        }}
+      >
+        <div style={statCardStyle}>
+          <span style={statLabelStyle}>{t('employerDashboard.stat_active_jobs')}</span>
+          <strong style={statValueStyle}>{loading ? '—' : activeJobsCount}</strong>
+        </div>
+        <div style={statCardStyle}>
+          <span style={statLabelStyle}>{t('employerDashboard.stat_total_apps')}</span>
+          <strong style={statValueStyle}>{loading ? '—' : totalApplications}</strong>
+        </div>
+        <div style={statCardStyle}>
+          <span style={statLabelStyle}>{t('employerDashboard.stat_new_apps')}</span>
+          <strong style={{ ...statValueStyle, color: newApplications > 0 ? '#059669' : '#111827' }}>
+            {loading ? '—' : newApplications}
+          </strong>
+        </div>
+        <div style={statCardStyle}>
+          <span style={statLabelStyle}>{t('employerDashboard.stat_companies')}</span>
+          <strong style={statValueStyle}>{companiesLoading ? '—' : companies.length}</strong>
+        </div>
       </section>
 
       {error && (
-        <div className="dashboard-inline-error" role="alert">
-          <span>{t('dashboard.stats.error_load', 'A apărut o problemă la încărcarea datelor.')}</span>
-          <button type="button" onClick={fetchStats}>
-            {t('dashboard.stats.retry', 'Reîncearcă')}
+        <div
+          role="alert"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            backgroundColor: '#fef2f2',
+            border: '1px solid #fecaca',
+            color: '#991b1b',
+            padding: '12px 16px',
+            borderRadius: '8px',
+            fontSize: '0.875rem',
+            marginBottom: '20px',
+          }}
+        >
+          <span>{t('employerDashboard.error_load')}</span>
+          <button
+            type="button"
+            onClick={fetchStats}
+            style={{
+              backgroundColor: '#ffffff',
+              border: '1px solid #fca5a5',
+              color: '#991b1b',
+              borderRadius: '6px',
+              padding: '4px 10px',
+              fontSize: '0.8125rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            {t('employerDashboard.retry')}
           </button>
         </div>
       )}
 
-      {/* Main Grid: 2 cols jobs list + 1 col checklist */}
-      <div className="candidate-dashboard__main-grid">
-        {/* Recent Jobs Panel */}
-        <section className="dashboard-panel dashboard-applications" aria-labelledby="recent-jobs-title">
-          <div className="dashboard-panel__header">
-            <h2 id="recent-jobs-title">Anunțuri recente</h2>
-            <Link to="/dashboard/jobs" className="dashboard-text-link">
-              {t('employerJobs.title', 'Vezi toate')} <span aria-hidden="true">→</span>
-            </Link>
-          </div>
+      {/* Grid principal: 2 coloane (Stânga: Joburi + Aplicări | Dreapta: Setup + Companii) */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'minmax(0, 1fr) 310px',
+          gap: '22px',
+          alignItems: 'start',
+        }}
+      >
+        {/* Coloana stângă */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
+          {/* Anunțuri recente */}
+          <section style={panelStyle}>
+            <div style={panelHeaderStyle}>
+              <h2 style={panelTitleStyle}>{t('employerDashboard.recent_jobs_title')}</h2>
+              <Link to="/jobs" style={linkStyle}>
+                {t('employerDashboard.view_all_jobs')} →
+              </Link>
+            </div>
 
-          {loading ? (
-            <div className="dashboard-applications__skeleton" aria-label="Se încarcă anunțurile">
-              {[0, 1, 2].map((row) => (
-                <div key={row} className="dashboard-skeleton-row">
-                  <span />
-                  <span />
-                  <span />
-                  <span />
-                </div>
-              ))}
-            </div>
-          ) : jobs.length === 0 ? (
-            <EmptyState
-              title="Nu ai încă anunțuri publicate"
-              description="Postează primul tău anunț de angajare pentru a primi candidaturi."
-              actionLabel="Postează primul job"
-              actionTo="/dashboard/jobs/new"
-              icon="briefcase"
-            />
-          ) : (
-            <div className="dashboard-table-wrap">
-              <table className="dashboard-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Titlu job</th>
-                    <th scope="col">Companie</th>
-                    <th scope="col">Status</th>
-                    <th scope="col">Aplicații</th>
-                    <th scope="col" style={{ textAlign: 'right' }}>Acțiuni</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {jobs.slice(0, 5).map((job) => {
-                    const statusInfo = jobStatusBadge(job.status)
-                    const appCount = job.applications?.length || 0
-                    return (
-                      <tr key={job.id}>
-                        <td data-label="Titlu job">
-                          <Link to={`/jobs/${job.id}`} className="dashboard-role-link">
-                            {job.title}
-                          </Link>
-                          <div style={{ fontSize: '11px', color: '#64748b', marginTop: '2px' }}>
-                            {[job.city, job.country].filter(Boolean).join(', ') || (job.work_mode === 'remote' || job.is_remote ? 'Remote' : 'Locație nespecificată')}
-                          </div>
-                        </td>
-                        <td data-label="Companie">
-                          <span style={{ fontWeight: 550, color: '#334155' }}>
-                            {job.companies?.name || '—'}
-                          </span>
-                        </td>
-                        <td data-label="Status">
-                          <span className={`dashboard-status dashboard-status--${statusInfo.tone}`}>
-                            {statusInfo.label}
-                          </span>
-                        </td>
-                        <td data-label="Aplicații">
-                          <strong style={{ color: appCount > 0 ? 'var(--c-dark)' : '#94a3b8' }}>
-                            {appCount}
-                          </strong>
-                        </td>
-                        <td data-label="Acțiuni" style={{ textAlign: 'right' }}>
-                          <Link
-                            to={`/dashboard/jobs/${job.id}/applications`}
-                            className="dashboard-text-link"
-                          >
-                            Candidaturi →
-                          </Link>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-
-        {/* Onboarding Checklist Panel */}
-        <section className="dashboard-panel dashboard-profile-checklist" aria-labelledby="emp-checklist-title">
-          <div className="dashboard-panel__header">
-            <h2 id="emp-checklist-title">{t('dashboard.onboarding.title', 'Configurare cont angajator')}</h2>
-          </div>
-          <div className="dashboard-profile-progress">
-            <div className="dashboard-profile-progress__copy">
-              <span>{t('dashboard.checklist.profile_completed', 'Progres configurare')}</span>
-              <strong className={`dashboard-profile-progress__value dashboard-profile-progress__value--${progressTone}`}>
-                {onboardingProgress}%{onboardingProgress === 100 && <DashboardIcon name="check" size={16} />}
-              </strong>
-            </div>
-            <div
-              className="dashboard-progress-track"
-              role="progressbar"
-              aria-label="Progres configurare"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={onboardingProgress}
-            >
-              <span
-                className={`dashboard-progress-track__fill dashboard-progress-track__fill--${progressTone}`}
-                style={{ width: `${onboardingProgress}%` }}
-              />
-            </div>
-          </div>
-
-          <ul className="dashboard-checklist">
-            {onboardingSteps.map((step) => (
-              <li key={step.label}>
-                <Link
-                  to={step.to}
-                  className={`dashboard-checklist__item ${step.done ? 'dashboard-checklist__item--complete' : ''}`}
-                >
-                  <span className="dashboard-checklist__state">
-                    {step.done ? <DashboardIcon name="check" size={15} /> : <span aria-hidden="true" />}
-                  </span>
-                  <span>{step.label}</span>
-                  <DashboardIcon name="arrow" size={16} className="dashboard-checklist__arrow" />
+            {loading ? (
+              <div style={{ padding: '32px 20px', textAlign: 'center', color: '#6b7280', fontSize: '0.875rem' }}>
+                ...
+              </div>
+            ) : jobs.length === 0 ? (
+              <div style={{ padding: '40px 24px', textAlign: 'center' }}>
+                <p style={{ fontWeight: 600, fontSize: '0.95rem', color: '#111827', margin: '0 0 6px' }}>
+                  {t('employerDashboard.empty_jobs_title')}
+                </p>
+                <p style={{ fontSize: '0.875rem', color: '#6b7280', margin: '0 0 18px' }}>
+                  {t('employerDashboard.empty_jobs_desc')}
+                </p>
+                <Link to="/new" style={primaryBtnStyle}>
+                  + {t('employerDashboard.post_first_job')}
                 </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      </div>
-
-      {/* Recent Candidate Applications for Employer's Jobs */}
-      {applications.length > 0 && (
-        <section className="dashboard-panel" aria-labelledby="candidate-apps-title">
-          <div className="dashboard-panel__header">
-            <h2 id="candidate-apps-title">Candidaturi primite recent</h2>
-            <Link to="/dashboard/jobs" className="dashboard-text-link">
-              Vezi toate joburile <span aria-hidden="true">→</span>
-            </Link>
-          </div>
-
-          <div className="dashboard-table-wrap">
-            <table className="dashboard-table">
-              <thead>
-                <tr>
-                  <th scope="col">Candidat</th>
-                  <th scope="col">Job aplicat</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">Dată aplicare</th>
-                  <th scope="col" style={{ textAlign: 'right' }}>Detalii</th>
-                </tr>
-              </thead>
-              <tbody>
-                {applications.map((app) => {
-                  const candidateName = app.profiles
-                    ? `${app.profiles.first_name || ''} ${app.profiles.last_name || ''}`.trim() || 'Candidat'
-                    : 'Candidat'
-                  return (
-                    <tr key={app.id}>
-                      <td data-label="Candidat">
-                        <div className="dashboard-company-cell">
-                          <span className="dashboard-company-avatar">
-                            {candidateName.charAt(0).toUpperCase()}
-                          </span>
-                          <span style={{ fontWeight: 600, color: '#1e293b' }}>
-                            {candidateName}
-                          </span>
-                        </div>
-                      </td>
-                      <td data-label="Job aplicat">
-                        <span style={{ color: '#334155', fontWeight: 500 }}>
-                          {app.jobs?.title || '—'}
-                        </span>
-                      </td>
-                      <td data-label="Status">
-                        <span className={`dashboard-status dashboard-status--${app.status === 'noua' ? 'sent' : app.status === 'acceptata' ? 'offer' : app.status === 'respinsa' ? 'rejected' : 'viewed'}`}>
-                          {app.status === 'noua' ? 'Nouă' : app.status === 'acceptata' ? 'Acceptată' : app.status === 'respinsa' ? 'Respinsă' : 'Vizualizată'}
-                        </span>
-                      </td>
-                      <td data-label="Dată aplicare" className="dashboard-date-cell">
-                        {formatDate(app.created_at, locale)}
-                      </td>
-                      <td data-label="Detalii" style={{ textAlign: 'right' }}>
-                        {app.jobs?.id ? (
-                          <Link
-                            to={`/dashboard/jobs/${app.jobs.id}/applications`}
-                            className="dashboard-text-link"
-                          >
-                            Revizuiește →
-                          </Link>
-                        ) : '—'}
-                      </td>
+              </div>
+            ) : (
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+                  <thead>
+                    <tr style={{ borderBottom: '1px solid #e5e7eb', backgroundColor: '#f9fafb' }}>
+                      <th style={thStyle}>{t('employerDashboard.col_role')}</th>
+                      <th style={thStyle}>{t('employerDashboard.col_status')}</th>
+                      <th style={thStyle}>{t('employerDashboard.col_applicants')}</th>
+                      <th style={{ ...thStyle, textAlign: 'right' }}>{t('employerDashboard.col_actions')}</th>
                     </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
+                  </thead>
+                  <tbody>
+                    {jobs.slice(0, 5).map((job, idx) => {
+                      const badge = jobBadgeStyle(job.status)
+                      const appCount = job.applications?.length || 0
+                      const loc =
+                        [job.city, job.country].filter(Boolean).join(', ') ||
+                        (job.work_mode === 'remote' || job.is_remote
+                          ? t('employerDashboard.remote_label')
+                          : t('employerDashboard.location_unspecified'))
+
+                      return (
+                        <tr
+                          key={job.id}
+                          style={{ borderBottom: idx === Math.min(jobs.length, 5) - 1 ? 'none' : '1px solid #f3f4f6' }}
+                        >
+                          <td style={tdStyle}>
+                            <Link
+                              to={`/job-board/${job.id}`}
+                              style={{ fontWeight: 600, fontSize: '0.875rem', color: '#111827', textDecoration: 'none' }}
+                            >
+                              {job.title}
+                            </Link>
+                            <div style={{ fontSize: '0.78rem', color: '#6b7280', marginTop: '2px' }}>
+                              {job.companies?.name} · {loc}
+                            </div>
+                          </td>
+                          <td style={tdStyle}>
+                            <span
+                              style={{
+                                display: 'inline-block',
+                                fontSize: '0.75rem',
+                                fontWeight: 600,
+                                padding: '2px 8px',
+                                borderRadius: '999px',
+                                backgroundColor: badge.bg,
+                                color: badge.color,
+                                border: `1px solid ${badge.border}`,
+                              }}
+                            >
+                              {badge.label}
+                            </span>
+                          </td>
+                          <td style={tdStyle}>
+                            <span
+                              style={{
+                                fontSize: '0.8125rem',
+                                fontWeight: 600,
+                                color: appCount > 0 ? '#047857' : '#6b7280',
+                              }}
+                            >
+                              {appCount}
+                            </span>
+                          </td>
+                          <td style={{ ...tdStyle, textAlign: 'right', whiteSpace: 'nowrap' }}>
+                            <Link to={`/dashboard/jobs/${job.id}/applications`} style={linkStyle}>
+                              {t('employerDashboard.review_apps')} →
+                            </Link>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          {/* Aplicări primite recent */}
+          {applications.length > 0 && (
+            <section style={panelStyle}>
+              <div style={panelHeaderStyle}>
+                <h2 style={panelTitleStyle}>{t('employerDashboard.recent_apps_title')}</h2>
+              </div>
+
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+                  <thead>
+                    <tr style={{ borderBottom: '1px solid #e5e7eb', backgroundColor: '#f9fafb' }}>
+                      <th style={thStyle}>{t('employerDashboard.col_candidate')}</th>
+                      <th style={thStyle}>{t('employerDashboard.col_applied_role')}</th>
+                      <th style={thStyle}>{t('employerDashboard.col_status')}</th>
+                      <th style={thStyle}>{t('employerDashboard.col_date')}</th>
+                      <th style={{ ...thStyle, textAlign: 'right' }}>{t('employerDashboard.col_actions')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {applications.map((app, idx) => {
+                      const candidateName = app.profiles
+                        ? `${app.profiles.first_name || ''} ${app.profiles.last_name || ''}`.trim() ||
+                          t('employerDashboard.candidate_fallback')
+                        : t('employerDashboard.candidate_fallback')
+                      const badge = appBadgeStyle(app.status)
+
+                      return (
+                        <tr
+                          key={app.id}
+                          style={{ borderBottom: idx === applications.length - 1 ? 'none' : '1px solid #f3f4f6' }}
+                        >
+                          <td style={tdStyle}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                              <span
+                                style={{
+                                  width: '28px',
+                                  height: '28px',
+                                  borderRadius: '999px',
+                                  backgroundColor: '#ecfdf5',
+                                  color: '#047857',
+                                  fontSize: '0.75rem',
+                                  fontWeight: 700,
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  flexShrink: 0,
+                                }}
+                              >
+                                {candidateName.charAt(0).toUpperCase()}
+                              </span>
+                              <span style={{ fontWeight: 600, fontSize: '0.875rem', color: '#111827' }}>
+                                {candidateName}
+                              </span>
+                            </div>
+                          </td>
+                          <td style={{ ...tdStyle, fontSize: '0.85rem', color: '#374151' }}>
+                            {app.jobs?.title || '—'}
+                          </td>
+                          <td style={tdStyle}>
+                            <span
+                              style={{
+                                display: 'inline-block',
+                                fontSize: '0.75rem',
+                                fontWeight: 600,
+                                padding: '2px 8px',
+                                borderRadius: '999px',
+                                backgroundColor: badge.bg,
+                                color: badge.color,
+                                border: `1px solid ${badge.border}`,
+                              }}
+                            >
+                              {badge.label}
+                            </span>
+                          </td>
+                          <td style={{ ...tdStyle, fontSize: '0.8rem', color: '#6b7280', whiteSpace: 'nowrap' }}>
+                            {formatDate(app.created_at)}
+                          </td>
+                          <td style={{ ...tdStyle, textAlign: 'right', whiteSpace: 'nowrap' }}>
+                            {app.jobs?.id ? (
+                              <Link to={`/dashboard/jobs/${app.jobs.id}/applications`} style={linkStyle}>
+                                {t('employerDashboard.review_apps')} →
+                              </Link>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+        </div>
+
+        {/* Coloana dreaptă: Setup & Companii */}
+        <aside style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          {/* Card progres configurare (afișat doar până la 100%, sau compact) */}
+          {setupProgress < 100 && (
+            <section style={{ ...panelStyle, padding: '20px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                <h2 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#111827', margin: 0 }}>
+                  {t('employerDashboard.setup_title')}
+                </h2>
+                <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#059669' }}>
+                  {setupProgress}%
+                </span>
+              </div>
+
+              <div style={{ height: '6px', backgroundColor: '#e5e7eb', borderRadius: '999px', overflow: 'hidden', marginBottom: '14px' }}>
+                <div
+                  style={{
+                    height: '100%',
+                    width: `${setupProgress}%`,
+                    backgroundColor: '#059669',
+                    borderRadius: '999px',
+                    transition: 'width 0.3s ease',
+                  }}
+                />
+              </div>
+
+              <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {setupSteps.map((step) => (
+                  <li key={step.label}>
+                    <Link
+                      to={step.to}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        padding: '8px 10px',
+                        borderRadius: '8px',
+                        border: '1px solid #f3f4f6',
+                        backgroundColor: step.done ? '#f9fafb' : '#ffffff',
+                        textDecoration: 'none',
+                        fontSize: '0.835rem',
+                        color: step.done ? '#6b7280' : '#111827',
+                        fontWeight: step.done ? 400 : 500,
+                      }}
+                    >
+                      <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <span
+                          style={{
+                            width: '16px',
+                            height: '16px',
+                            borderRadius: '999px',
+                            border: step.done ? 'none' : '1.5px solid #d1d5db',
+                            backgroundColor: step.done ? '#059669' : 'transparent',
+                            color: '#ffffff',
+                            fontSize: '0.68rem',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          {step.done ? '✓' : ''}
+                        </span>
+                        <span style={{ textDecoration: step.done ? 'line-through' : 'none' }}>
+                          {step.label}
+                        </span>
+                      </span>
+                      {!step.done && <span style={{ color: '#9ca3af' }}>→</span>}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {/* Card companiile mele */}
+          <section style={{ ...panelStyle, padding: '20px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+              <h2 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#111827', margin: 0 }}>
+                {t('employerDashboard.companies_card_title')}
+              </h2>
+              <Link to="/dashboard/companies" style={linkStyle}>
+                {t('employerDashboard.manage_companies')}
+              </Link>
+            </div>
+
+            {companies.length === 0 ? (
+              <p style={{ fontSize: '0.85rem', color: '#6b7280', margin: 0 }}>
+                {t('employerDashboard.no_companies')}
+              </p>
+            ) : (
+              <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                {companies.map((c) => (
+                  <li
+                    key={c.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '8px',
+                      padding: '8px 10px',
+                      borderRadius: '8px',
+                      backgroundColor: '#f9fafb',
+                    }}
+                  >
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: '0.85rem', fontWeight: 600, color: '#111827', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {c.name}
+                      </div>
+                      <div style={{ fontSize: '0.75rem', color: '#6b7280' }}>
+                        CUI: {c.cui}
+                      </div>
+                    </div>
+                    <span
+                      style={{
+                        fontSize: '0.7rem',
+                        fontWeight: 600,
+                        padding: '2px 7px',
+                        borderRadius: '999px',
+                        backgroundColor: c.status === 'verified' || c.status === 'approved' ? '#ecfdf5' : '#fffbeb',
+                        color: c.status === 'verified' || c.status === 'approved' ? '#047857' : '#b45309',
+                      }}
+                    >
+                      {c.status === 'verified' || c.status === 'approved'
+                        ? t('employerProfile.status_verified')
+                        : t('employerProfile.status_pending')}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </aside>
+      </div>
     </div>
   )
+}
+
+const statCardStyle = {
+  backgroundColor: '#ffffff',
+  border: '1px solid #e5e7eb',
+  borderRadius: '10px',
+  padding: '16px 20px',
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '6px',
+}
+
+const statLabelStyle = {
+  fontSize: '0.8125rem',
+  fontWeight: 500,
+  color: '#6b7280',
+}
+
+const statValueStyle = {
+  fontSize: '1.625rem',
+  fontWeight: 700,
+  color: '#111827',
+  lineHeight: 1.1,
+}
+
+const panelStyle = {
+  backgroundColor: '#ffffff',
+  border: '1px solid #e5e7eb',
+  borderRadius: '10px',
+  overflow: 'hidden',
+}
+
+const panelHeaderStyle = {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  padding: '16px 20px',
+  borderBottom: '1px solid #f3f4f6',
+}
+
+const panelTitleStyle = {
+  fontSize: '0.975rem',
+  fontWeight: 700,
+  color: '#111827',
+  margin: 0,
+}
+
+const thStyle = {
+  padding: '10px 18px',
+  fontSize: '0.72rem',
+  fontWeight: 600,
+  textTransform: 'uppercase',
+  letterSpacing: '0.04em',
+  color: '#6b7280',
+}
+
+const tdStyle = {
+  padding: '13px 18px',
+  verticalAlign: 'middle',
+}
+
+const linkStyle = {
+  fontSize: '0.8125rem',
+  fontWeight: 600,
+  color: '#059669',
+  textDecoration: 'none',
+}
+
+const primaryBtnStyle = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  backgroundColor: '#059669',
+  color: '#ffffff',
+  fontWeight: 600,
+  fontSize: '0.875rem',
+  padding: '9px 16px',
+  borderRadius: '8px',
+  textDecoration: 'none',
+}
+
+const secondaryBtnStyle = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  backgroundColor: '#ffffff',
+  color: '#111827',
+  fontWeight: 600,
+  fontSize: '0.875rem',
+  padding: '9px 16px',
+  borderRadius: '8px',
+  border: '1px solid #d1d5db',
+  textDecoration: 'none',
 }

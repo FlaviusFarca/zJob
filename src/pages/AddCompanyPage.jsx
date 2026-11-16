@@ -2,292 +2,256 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/AuthProvider'
 import { supabase } from '../lib/supabaseClient'
-import { verificaCUI } from '../utils/anafApi'
-import EmpLayout from '../components/emp/EmpLayout'
-import EmpCard from '../components/emp/EmpCard'
-import EmpButton from '../components/emp/EmpButton'
-import EmpEmptyState from '../components/emp/EmpEmptyState'
-import EmpLoading from '../components/emp/EmpLoading'
-import EmpStatusBadge from '../components/emp/EmpStatusBadge'
-
-const DOC_TYPES = [
-  'Certificat de Înregistrare',
-  'Certificat Constatator',
-  'Împuternicire',
-  'Altul',
-]
-
-const ACCEPTED_EXTENSIONS = '.pdf,.jpg,.jpeg,.png'
+import { useTranslation } from 'react-i18next'
 
 export default function AddCompanyPage() {
-  const { user, profile } = useAuth()
+  const { profile } = useAuth()
+  const { t } = useTranslation()
   const navigate = useNavigate()
 
-  const [step, setStep] = useState(1)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
-  const [success, setSuccess] = useState(false)
-  const [newCompanyId, setNewCompanyId] = useState('')
 
-  const [cui, setCui] = useState('')
-  const [cuiLoading, setCuiLoading] = useState(false)
-  const [companyPreview, setCompanyPreview] = useState(null)
+  const [form, setForm] = useState({
+    name: '',
+    cui: '',
+    address: '',
+    website: '',
+    description: '',
+  })
 
-  const [docType, setDocType] = useState(DOC_TYPES[0])
-  const [file, setFile] = useState(null)
+  const handleChange = (e) => {
+    const { name, value } = e.target
+    setForm((prev) => ({ ...prev, [name]: value }))
+  }
 
-  async function handleCuiLookup(e) {
+  const normalizeCui = (raw) => raw.trim().toUpperCase().replace(/^RO\s*/i, '').replace(/\s+/g, '')
+
+  const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
-    setCompanyPreview(null)
 
-    const cuiCurat = cui.replace(/\D/g, '')
-    if (cuiCurat.length < 4) {
-      setError('Introdu un CUI valid (minim 4 cifre).')
+    const cleanName = form.name.trim()
+    const cleanCui = normalizeCui(form.cui)
+
+    if (!cleanName) {
+      setError(t('addCompany.err_name_required'))
       return
     }
 
-    setCuiLoading(true)
-    try {
-      const { data: taken, error: rpcError } = await supabase.rpc(
-        'is_cui_taken',
-        { p_cui: cuiCurat }
-      )
-      if (rpcError) throw rpcError
-      if (taken) {
-        setError('Acest CUI este deja înregistrat pe platformă.')
-        return
-      }
-
-      const result = await verificaCUI(cuiCurat)
-      if (!result) {
-        setError('CUI-ul nu a fost găsit în baza de date ANAF.')
-        return
-      }
-      if (!result.activa) {
-        setError('Firma asociată acestui CUI este radiată / inactivă.')
-        return
-      }
-
-      setCompanyPreview(result)
-    } catch (err) {
-      setError(err.message || 'Eroare la verificarea CUI.')
-    } finally {
-      setCuiLoading(false)
-    }
-  }
-
-  function formatFileSize(bytes) {
-    if (bytes < 1024) return `${bytes} B`
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-  }
-
-  async function handleSubmit(e) {
-    e.preventDefault()
-    setError('')
-
-    if (!file) {
-      setError('Te rugăm să încarci un document.')
+    if (!/^\d{2,10}$/.test(cleanCui)) {
+      setError(t('addCompany.err_cui_invalid'))
       return
     }
 
     setSubmitting(true)
     try {
-      const timestamp = Date.now()
-      const storagePath = `${user.id}/${timestamp}_${file.name}`
-
-      const { error: uploadError } = await supabase.storage
-        .from('company-docs')
-        .upload(storagePath, file)
-
-      if (uploadError) throw uploadError
-
-      const { data: urlData } = supabase.storage
-        .from('company-docs')
-        .getPublicUrl(storagePath)
-
-      const publicUrl = urlData?.publicUrl || ''
-
-      const { data: newCompany, error: companyError } = await supabase
+      const { error: insertError } = await supabase
         .from('companies')
         .insert({
           owner_id: profile.id,
-          name: companyPreview.denumire,
-          cui: companyPreview.cui,
-          address: companyPreview.adresa,
-          status: 'pending',
-        })
-        .select()
-        .single()
-
-      if (companyError) throw companyError
-
-      const { error: docError } = await supabase
-        .from('company_documents')
-        .insert({
-          company_id: newCompany.id,
-          file_name: file.name,
-          file_url: publicUrl,
-          storage_path: storagePath,
-          doc_type: docType,
+          name: cleanName,
+          cui: cleanCui,
+          address: form.address.trim() || null,
+          website: form.website.trim() || null,
+          description: form.description.trim() || null,
+          status: 'verified',
         })
 
-      if (docError) throw docError
+      if (insertError) {
+        if (insertError.code === '23505') {
+          throw new Error(t('addCompany.err_cui_exists'))
+        }
+        throw insertError
+      }
 
-      setSuccess(true)
-      setNewCompanyId(newCompany.id)
+      navigate('/new')
     } catch (err) {
-      setError(err.message || 'Eroare la trimiterea cererii.')
+      setError(err.message || t('addCompany.err_submit'))
     } finally {
       setSubmitting(false)
     }
   }
 
-  function handleFileChange(e) {
-    const selected = e.target.files?.[0] || null
-    setFile(selected)
-    setError('')
-  }
-
-  if (success) {
-    return (
-      <EmpLayout title="Cerere trimisă!" subtitle="Firma a fost înregistrată cu succes.">
-        <EmpEmptyState
-          title="Cerere trimisă!"
-          description="Firma a fost înregistrată cu succes. Vei fi redirecționat către pagina de status."
-          icon="check"
-          tone="success"
-        />
-        <div style={{ marginTop: 20, textAlign: 'center' }}>
-          <EmpButton variant="primary" onClick={() => newCompanyId && navigate(`/dashboard/company/${newCompanyId}`)}>Vezi statusul firmei</EmpButton>
-        </div>
-      </EmpLayout>
-    )
-  }
-
   return (
-    <EmpLayout title="Adaugă o firmă nouă" subtitle="Verifică CUI-ul și îngrace documentele necesare pentru aprobare.">
-      {error && <div className="emp-alert emp-alert--error" role="alert">{error}</div>}
-
-      {/* Step indicators */}
-      <div className="emp-steps">
-        <div className={`emp-step${step >= 1 ? ' emp-step--done' : ''}`}>
-          <span className="emp-step__badge">1</span>
-          <span className="emp-step__label">Verificare CUI</span>
-        </div>
-        <div className="emp-step__divider" />
-        <div className={`emp-step${step >= 2 ? ' emp-step--done' : ''}${step === 2 ? ' emp-step--active' : ''}`}>
-          <span className="emp-step__badge">2</span>
-          <span className="emp-step__label">Încarcă document</span>
-        </div>
+    <div style={{ maxWidth: '620px', margin: '0 auto', padding: '36px 24px 72px' }}>
+      <div style={{ marginBottom: '20px' }}>
+        <Link to="/dashboard/companies" style={{ fontSize: '0.85rem', color: '#6b7280', textDecoration: 'none' }}>
+          ← {t('addCompany.back_to_companies')}
+        </Link>
+        <h1 style={{ fontSize: '1.625rem', fontWeight: 700, color: '#111827', margin: '8px 0 4px', letterSpacing: '-0.02em' }}>
+          {t('addCompany.title')}
+        </h1>
+        <p style={{ fontSize: '0.9rem', color: '#6b7280', margin: 0 }}>
+          {t('addCompany.subtitle')}
+        </p>
       </div>
 
-      {/* Step 1 — CUI lookup */}
-      {step === 1 && (
-        <EmpCard className="emp-add-company-card" style={{ marginTop: 20 }}>
-          <form className="emp-add-company__form" onSubmit={handleCuiLookup}>
-            <div className="emp-field">
-              <label className="emp-field__label" htmlFor="cui-input">
-                Codul Unic de Înregistrare (CUI)
-              </label>
-              <input
-                id="cui-input"
-                className="emp-field__input"
-                type="text"
-                placeholder="ex: 12345678"
-                value={cui}
-                onChange={(e) => {
-                  setCui(e.target.value)
-                  setCompanyPreview(null)
-                  setError('')
-                }}
-                disabled={cuiLoading}
-              />
-            </div>
-
-            {!companyPreview && (
-              <EmpButton
-                variant="primary"
-                type="submit"
-                disabled={cuiLoading || cui.replace(/\D/g, '').length < 4}
-              >
-                {cuiLoading ? 'Se verifică...' : 'Verifică CUI'}
-              </EmpButton>
-            )}
-
-            {companyPreview && (
-              <div className="emp-add-company__preview">
-                <div className="emp-add-company__preview-info">
-                  <div className="emp-add-company__preview-name">{companyPreview.denumire}</div>
-                  <div className="emp-add-company__preview-address">{companyPreview.adresa}</div>
-                </div>
-                <EmpStatusBadge status="verified" size="sm" label="Firmă activă" />
-                <EmpButton variant="primary" onClick={() => setStep(2)}>Continuă</EmpButton>
-              </div>
-            )}
-          </form>
-        </EmpCard>
+      {error && (
+        <div
+          role="alert"
+          style={{
+            backgroundColor: '#fef2f2',
+            border: '1px solid #fecaca',
+            color: '#991b1b',
+            padding: '12px 16px',
+            borderRadius: '8px',
+            fontSize: '0.875rem',
+            marginBottom: '20px',
+          }}
+        >
+          {error}
+        </div>
       )}
 
-      {/* Step 2 — Upload document */}
-      {step === 2 && (
-        <EmpCard className="emp-add-company-card" style={{ marginTop: 20 }}>
-          <form className="emp-add-company__form" onSubmit={handleSubmit}>
-            <div className="emp-add-company__summary">
-              <strong>{companyPreview?.denumire}</strong>
-              <span>CUI: {companyPreview?.cui}</span>
-            </div>
+      <form
+        onSubmit={handleSubmit}
+        style={{
+          backgroundColor: '#ffffff',
+          border: '1px solid #e5e7eb',
+          borderRadius: '10px',
+          padding: '28px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '18px',
+        }}
+      >
+        <div>
+          <label style={labelStyle} htmlFor="company-name">
+            {t('addCompany.name_label')}
+          </label>
+          <input
+            id="company-name"
+            type="text"
+            name="name"
+            value={form.name}
+            onChange={handleChange}
+            required
+            placeholder={t('addCompany.name_placeholder')}
+            style={inputStyle}
+          />
+        </div>
 
-            <div className="emp-field">
-              <label className="emp-field__label" htmlFor="doc-type">
-                Tipul documentului
-              </label>
-              <select
-                id="doc-type"
-                className="emp-field__select"
-                value={docType}
-                onChange={(e) => setDocType(e.target.value)}
-              >
-                {DOC_TYPES.map((type) => (
-                  <option key={type} value={type}>{type}</option>
-                ))}
-              </select>
-            </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+          <div>
+            <label style={labelStyle} htmlFor="company-cui">
+              {t('addCompany.cui_label')}
+            </label>
+            <input
+              id="company-cui"
+              type="text"
+              name="cui"
+              value={form.cui}
+              onChange={handleChange}
+              required
+              placeholder="ex: RO12345678"
+              style={inputStyle}
+            />
+          </div>
 
-            <div className="emp-field">
-              <label className="emp-field__label" htmlFor="doc-file">
-                Încarcă documentul
-              </label>
-              <div className="emp-upload">
-                <input
-                  id="doc-file"
-                  type="file"
-                  accept={ACCEPTED_EXTENSIONS}
-                  onChange={handleFileChange}
-                  className="emp-upload__input"
-                />
-                {file && (
-                  <div className="emp-upload__file">
-                    <span className="emp-upload__file-name">{file.name}</span>
-                    <span className="emp-upload__file-size">{formatFileSize(file.size)}</span>
-                  </div>
-                )}
-                <p className="emp-field__hint">Formate acceptate: {ACCEPTED_EXTENSIONS}</p>
-              </div>
-            </div>
+          <div>
+            <label style={labelStyle} htmlFor="company-address">
+              {t('addCompany.city_address_label')}
+            </label>
+            <input
+              id="company-address"
+              type="text"
+              name="address"
+              value={form.address}
+              onChange={handleChange}
+              required
+              placeholder={t('addCompany.city_address_placeholder')}
+              style={inputStyle}
+            />
+          </div>
+        </div>
 
-            <div className="emp-add-company__actions">
-              <EmpButton variant="ghost" onClick={() => setStep(1)} disabled={submitting}>
-                Înapoi
-              </EmpButton>
-              <EmpButton variant="primary" type="submit" disabled={submitting || !file}>
-                {submitting ? 'Se trimite...' : 'Trimite cererea'}
-              </EmpButton>
-            </div>
-          </form>
-        </EmpCard>
-      )}
-    </EmpLayout>
+        <div>
+          <label style={labelStyle} htmlFor="company-website">
+            {t('addCompany.website_label')}{' '}
+            <span style={{ fontWeight: 400, color: '#9ca3af' }}>({t('createJob.optional')})</span>
+          </label>
+          <input
+            id="company-website"
+            type="url"
+            name="website"
+            value={form.website}
+            onChange={handleChange}
+            placeholder="https://compania-ta.ro"
+            style={inputStyle}
+          />
+        </div>
+
+        <div>
+          <label style={labelStyle} htmlFor="company-description">
+            {t('addCompany.description_label')}{' '}
+            <span style={{ fontWeight: 400, color: '#9ca3af' }}>({t('createJob.optional')})</span>
+          </label>
+          <textarea
+            id="company-description"
+            name="description"
+            value={form.description}
+            onChange={handleChange}
+            rows={3}
+            placeholder={t('addCompany.description_placeholder')}
+            style={{ ...inputStyle, resize: 'vertical', fontFamily: 'inherit', lineHeight: 1.5 }}
+          />
+        </div>
+
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', paddingTop: '6px' }}>
+          <Link
+            to="/dashboard/companies"
+            style={{
+              padding: '9px 16px',
+              fontSize: '0.875rem',
+              fontWeight: 600,
+              color: '#374151',
+              backgroundColor: '#ffffff',
+              border: '1px solid #d1d5db',
+              borderRadius: '8px',
+              textDecoration: 'none',
+            }}
+          >
+            {t('addCompany.cancel')}
+          </Link>
+          <button
+            type="submit"
+            disabled={submitting}
+            style={{
+              padding: '9px 18px',
+              fontSize: '0.875rem',
+              fontWeight: 600,
+              color: '#ffffff',
+              backgroundColor: '#059669',
+              border: 'none',
+              borderRadius: '8px',
+              cursor: 'pointer',
+            }}
+          >
+            {submitting ? t('addCompany.submitting') : t('addCompany.submit')}
+          </button>
+        </div>
+      </form>
+    </div>
   )
+}
+
+const labelStyle = {
+  display: 'block',
+  fontSize: '0.8125rem',
+  fontWeight: 600,
+  color: '#374151',
+  marginBottom: '6px',
+}
+
+const inputStyle = {
+  width: '100%',
+  padding: '9px 12px',
+  fontSize: '0.875rem',
+  color: '#111827',
+  backgroundColor: '#ffffff',
+  border: '1px solid #d1d5db',
+  borderRadius: '8px',
+  outline: 'none',
+  boxSizing: 'border-box',
 }
