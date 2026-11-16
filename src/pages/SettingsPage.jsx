@@ -396,30 +396,32 @@ export default function SettingsPage() {
 
               <div className="settings-row__body">
                 <form onSubmit={handleUpdatePassword} className="settings-form" autoComplete="off">
-                  <div style={{ maxWidth: '340px' }}>
-                    <label className="profile-label" htmlFor="settings-current-password">
-                      {t('settings.current_password', { defaultValue: 'Current password' })}
-                    </label>
-                    <div className="settings-pwd-wrap">
-                      <input
-                        id="settings-current-password"
-                        name="current_password"
-                        type={showCurrentPwd ? 'text' : 'password'}
-                        autoComplete="current-password"
-                        className="profile-input"
-                        value={currentPassword}
-                        onChange={(e) => setCurrentPassword(e.target.value)}
-                        placeholder="Enter current password"
-                        required
-                      />
-                      <button
-                        type="button"
-                        className="settings-pwd-wrap__btn"
-                        onClick={() => setShowCurrentPwd((prev) => !prev)}
-                        aria-label={showCurrentPwd ? 'Hide password' : 'Show password'}
-                      >
-                        <EyeIcon open={showCurrentPwd} />
-                      </button>
+                  <div className="settings-form__grid">
+                    <div>
+                      <label className="profile-label" htmlFor="settings-current-password">
+                        {t('settings.current_password', { defaultValue: 'Current password' })}
+                      </label>
+                      <div className="settings-pwd-wrap">
+                        <input
+                          id="settings-current-password"
+                          name="current_password"
+                          type={showCurrentPwd ? 'text' : 'password'}
+                          autoComplete="current-password"
+                          className="profile-input"
+                          value={currentPassword}
+                          onChange={(e) => setCurrentPassword(e.target.value)}
+                          placeholder="••••••••"
+                          required
+                        />
+                        <button
+                          type="button"
+                          className="settings-pwd-wrap__btn"
+                          onClick={() => setShowCurrentPwd((prev) => !prev)}
+                          aria-label={showCurrentPwd ? 'Hide password' : 'Show password'}
+                        >
+                          <EyeIcon open={showCurrentPwd} />
+                        </button>
+                      </div>
                     </div>
                   </div>
 
@@ -438,7 +440,7 @@ export default function SettingsPage() {
                           className="profile-input"
                           value={password}
                           onChange={(e) => setPassword(e.target.value)}
-                          placeholder="Min. 8 characters"
+                          placeholder="••••••••"
                           required
                         />
                         <button
@@ -466,7 +468,7 @@ export default function SettingsPage() {
                           className="profile-input"
                           value={confirmPassword}
                           onChange={(e) => setConfirmPassword(e.target.value)}
-                          placeholder="Repeat new password"
+                          placeholder="••••••••"
                           required
                         />
                         <button
