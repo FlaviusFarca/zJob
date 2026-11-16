@@ -227,7 +227,8 @@
     "responsibilities": "Responsabilități",
     "requirements": "Cerințe",
     "benefits": "Beneficii",
-    "save_error": "Nu am putut actualiza joburile salvate. Încearcă din nou."
+    "save_error": "Nu am putut actualiza joburile salvate. Încearcă din nou.",
+    "view_application": "Vezi aplicația"
   },
   "jobTypes": {
     "full-time": "Full-time",
@@ -805,5 +806,18 @@
     "manage_alerts": "Gestionează alertele de joburi →",
     "test_title": "Aplicație vizualizată",
     "test_body": "TechNova SRL ți-a vizualizat profilul pentru Frontend Developer."
+  },
+  "applyModal": {
+    "title": "Aplică pentru {{role}}",
+    "using_digital_profile": "Aplici cu Profilul tău Digital",
+    "edit_cv": "Editează CV",
+    "matching_skills": "Competențe potrivite:",
+    "low_score_hint": "Profilul tău este completat sub 60%. Adăugarea experienței sau a competențelor îți crește șansele de răspuns.",
+    "message_label": "Mesaj pentru angajator",
+    "message_placeholder": "Prezintă-te pe scurt sau explică de ce ești potrivit pentru acest rol...",
+    "phone_privacy_note": "Numărul tău de telefon va fi partajat cu acest angajator după aplicare.",
+    "submitting": "Se trimite...",
+    "submit": "Trimite aplicația",
+    "already_applied": "Ai aplicat deja la acest job."
   }
 }

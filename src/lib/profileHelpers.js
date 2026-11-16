@@ -228,3 +228,26 @@ export function getCandidateMaxEducationRank(educationList = []) {
   if (!Array.isArray(educationList) || educationList.length === 0) return 0
   return Math.max(...educationList.map((item) => getEducationRank(item?.level)))
 }
+
+
+export function calculateProfileScore(profile = {}) {
+  const t = (_key, opts = {}) => opts.defaultValue || ''
+  const data = {
+    firstName: profile.first_name || '',
+    lastName: profile.last_name || '',
+    city: profile.city || '',
+    availability: profile.availability || '',
+    aboutMe: profile.about_me || '',
+    workExperience: Array.isArray(profile.work_experience) ? profile.work_experience : [],
+    noExperience: Boolean(profile.no_experience),
+    education: Array.isArray(profile.education) ? profile.education : [],
+    skills: Array.isArray(profile.skills) ? profile.skills : [],
+    languages: Array.isArray(profile.languages) ? profile.languages : [],
+    certifications: Array.isArray(profile.certifications) ? profile.certifications : [],
+    projects: Array.isArray(profile.projects) ? profile.projects : [],
+    linkedinUrl: profile.linkedin_url || '',
+    githubUrl: profile.github_url || '',
+    portfolioUrl: profile.portfolio_url || '',
+  }
+  return calculateProfileCompleteness(data, t).score
+}
