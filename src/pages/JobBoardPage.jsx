@@ -589,13 +589,12 @@ export default function JobBoardPage() {
                     <span>{job.experience_level === 'fara experienta' ? t('jobBoard.no_experience') : job.experience_level === 'entry' ? t('jobBoard.entry') : job.experience_level === 'mid' ? t('jobBoard.mid') : job.experience_level === 'senior' ? t('jobBoard.senior') : job.experience_level === 'executiv' ? t('jobBoard.executive') : job.experience_level}</span>
                     <span>{job.job_type}</span>
                     {(job.salary_min || job.salary_max) && (
-                      <span className="jb-card__salary" style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '4px 10px', borderRadius: '20px', background: '#f0fdf4', color: '#065f46', fontSize: '13px', fontWeight: 700, border: '1px solid #bbf7d0' }}>
-                        <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#10b981', display: 'inline-block' }} />
+                      <span className="jb-card__salary-text">
                         {job.salary_min && job.salary_max
                           ? `${job.salary_min.toLocaleString()} – ${job.salary_max.toLocaleString()} RON`
                           : job.salary_min
-                          ? `${t('jobBoard.from')} ${job.salary_min.toLocaleString()} RON`
-                          : `${t('jobBoard.up_to')} ${job.salary_max.toLocaleString()} RON`}
+                            ? `${t('jobBoard.from')} ${job.salary_min.toLocaleString()} RON`
+                            : `${t('jobBoard.up_to')} ${job.salary_max.toLocaleString()} RON`}
                       </span>
                     )}
                   </div>
@@ -652,12 +651,9 @@ export default function JobBoardPage() {
                       type="button"
                       onClick={(e) => toggleSaveJob(e, job.id)}
                       className={`jb-card__favorite ${savedJobs.has(job.id) ? 'jb-card__favorite--saved' : ''}`}
-                      aria-label={savedJobs.has(job.id) ? 'Elimină jobul din favorite' : 'Adaugă jobul la favorite'}
+                      aria-label={savedJobs.has(job.id) ? t('jobBoard.remove_favorite', { defaultValue: 'Remove from favorites' }) : t('jobBoard.add_favorite', { defaultValue: 'Save job' })}
                       aria-pressed={savedJobs.has(job.id)}
-                      title={savedJobs.has(job.id) ? 'Elimină din favorite' : 'Adaugă la favorite'}
-                      style={{ width: '44px', height: '44px', borderRadius: '8px', border: 'none', background: savedJobs.has(job.id) ? '#fef2f2' : '#f1f5f9', color: savedJobs.has(job.id) ? '#dc2626' : '#64748b', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s ease', flexShrink: 0 }}
-                      onMouseEnter={(e) => { e.currentTarget.style.transform = 'scale(1.1)'; e.currentTarget.style.boxShadow = '0 2px 6px rgba(0,0,0,0.15)' }}
-                      onMouseLeave={(e) => { e.currentTarget.style.transform = 'scale(1)'; e.currentTarget.style.boxShadow = 'none' }}
+                      title={savedJobs.has(job.id) ? t('jobBoard.remove_favorite', { defaultValue: 'Remove from favorites' }) : t('jobBoard.add_favorite', { defaultValue: 'Save job' })}
                     >
                       <FavoriteStar filled={savedJobs.has(job.id)} />
                     </button>
