@@ -20,7 +20,8 @@ function Navbar() {
   }
 
   const initials = profile
-    ? `${profile.first_name?.[0] || ''}${profile.last_name?.[0] || ''}`.toUpperCase()
+    ? `${profile.first_name?.[0] || ''}${profile.last_name?.[0] || ''}`.toUpperCase() ||
+      (user?.email?.[0] || 'U').toUpperCase()
     : 'U'
 
   return (

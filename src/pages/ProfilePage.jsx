@@ -21,6 +21,7 @@ import CertificationsSection from '../components/profile/CertificationsSection'
 import ProjectsSection from '../components/profile/ProjectsSection'
 import SkillsSection from '../components/profile/SkillsSection'
 import CvPreviewModal from '../components/profile/CvPreviewModal'
+import EmployerProfileView from '../components/profile/EmployerProfileView'
 
 export default function ProfilePage() {
   const { profile, signOut, refreshProfile } = useAuth()
@@ -177,6 +178,10 @@ export default function ProfilePage() {
   useEffect(() => () => window.clearTimeout(undoTimerRef.current), [])
 
   if (!profile) return <div className="dash-loading">{t('profile.loading')}</div>
+
+  if (profile.role === 'angajator') {
+    return <EmployerProfileView />
+  }
 
   const isCandidate = profile.role === 'candidat'
 
