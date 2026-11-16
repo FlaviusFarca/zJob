@@ -21,15 +21,11 @@ export default function PublicProfilePage() {
 
   useEffect(() => {
     async function fetchPublicProfile() {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select(
-          'id, username, first_name, last_name, about_me, experience_level, skills, work_experience, education, languages, certifications, projects, city, country, availability, preferred_work_modes, preferred_job_types, linkedin_url, github_url, portfolio_url, is_public'
-        )
-        .eq('username', username)
-        .single()
+      const { data, error } = await supabase.rpc('get_public_profile', {
+        p_username: username,
+      })
 
-      if (error || !data || data.is_public === false) {
+      if (error || !data) {
         setError(true)
       } else {
         setProfile(data)

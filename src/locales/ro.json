@@ -715,10 +715,18 @@
     "pwd_strong": "Parolă puternică",
     "account_info_desc": "Informațiile de identificare asociate contului tău zJob.",
     "privacy_desc": "Controlează cine îți poate accesa CV-ul digital prin link direct.",
-    "security_desc": "Folosește o parolă de cel puțin 8 caractere pe care nu o utilizezi în altă parte.",
+    "security_desc": "Verifică parola curentă înainte de a seta una nouă de cel puțin 8 caractere.",
     "danger_desc": "Acțiune ireversibilă asupra contului și datelor asociate.",
     "delete_candidate_clean": "Ștergerea contului elimină permanent profilul tău, aplicațiile trimise, joburile salvate și alertele active.",
-    "delete_employer_clean": "Ștergerea contului elimină permanent profilul tău, compania asociată, anunțurile publicate și aplicațiile primite."
+    "delete_employer_clean": "Ștergerea contului elimină permanent profilul tău, compania asociată, anunțurile publicate și aplicațiile primite.",
+    "current_password": "Parola curentă",
+    "current_password_required": "Introdu parola curentă pentru confirmare.",
+    "password_same_as_old": "Noua parolă trebuie să fie diferită de parola curentă.",
+    "current_password_invalid": "Parola curentă este incorectă.",
+    "password_updated_sessions": "Parola a fost actualizată, iar celelalte sesiuni active au fost deconectate.",
+    "sign_out_others": "Deconectează celelalte dispozitive",
+    "revoking_sessions": "Se deconectează...",
+    "other_sessions_revoked": "Te-ai deconectat de pe toate celelalte dispozitive."
   },
   "legal": {
     "title_privacy": "Politică de confidențialitate",

@@ -712,10 +712,18 @@
     "pwd_strong": "Strong password",
     "account_info_desc": "Identification details associated with your zJob account.",
     "privacy_desc": "Control who can access your digital CV via a direct link.",
-    "security_desc": "Use a password of at least 8 characters that you do not use elsewhere.",
+    "security_desc": "Verify your current password before setting a new one of at least 8 characters.",
     "danger_desc": "Irreversible action on your account and associated data.",
     "delete_candidate_clean": "Deleting your account permanently removes your profile, submitted applications, saved jobs, and active alerts.",
-    "delete_employer_clean": "Deleting your account permanently removes your profile, associated company, published jobs, and received applications."
+    "delete_employer_clean": "Deleting your account permanently removes your profile, associated company, published jobs, and received applications.",
+    "current_password": "Current password",
+    "current_password_required": "Enter your current password to confirm.",
+    "password_same_as_old": "New password must be different from your current password.",
+    "current_password_invalid": "Current password is incorrect.",
+    "password_updated_sessions": "Password updated and other active sessions were signed out.",
+    "sign_out_others": "Sign out other devices",
+    "revoking_sessions": "Signing out...",
+    "other_sessions_revoked": "Signed out from all other devices."
   },
   "legal": {
     "title_privacy": "Privacy Policy",
