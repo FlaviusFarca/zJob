@@ -810,14 +810,15 @@
   "applyModal": {
     "title": "Aplică pentru {{role}}",
     "using_digital_profile": "Aplici cu Profilul tău Digital",
-    "edit_cv": "Editează CV",
-    "matching_skills": "Competențe potrivite:",
+    "edit_cv": "Editează profilul",
+    "matching_skills": "Potriviri:",
     "low_score_hint": "Profilul tău este completat sub 60%. Adăugarea experienței sau a competențelor îți crește șansele de răspuns.",
-    "message_label": "Mesaj pentru angajator",
+    "message_label": "Mesaj pentru echipa de recrutare",
     "message_placeholder": "Prezintă-te pe scurt sau explică de ce ești potrivit pentru acest rol...",
-    "phone_privacy_note": "Numărul tău de telefon va fi partajat cu acest angajator după aplicare.",
+    "phone_privacy_note": "Profilul tău digital și numărul de telefon sunt partajate doar cu acest angajator.",
     "submitting": "Se trimite...",
     "submit": "Trimite aplicația",
-    "already_applied": "Ai aplicat deja la acest job."
+    "already_applied": "Ai aplicat deja la acest job.",
+    "insert_intro": "Inserează o scurtă introducere"
   }
 }

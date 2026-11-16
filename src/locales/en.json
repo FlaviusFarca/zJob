@@ -807,14 +807,15 @@
   "applyModal": {
     "title": "Apply for {{role}}",
     "using_digital_profile": "Applying with your Digital Profile",
-    "edit_cv": "Edit CV",
-    "matching_skills": "Matching skills:",
+    "edit_cv": "Edit profile",
+    "matching_skills": "Matched:",
     "low_score_hint": "Your profile is under 60% complete. Adding experience or skills increases your response rate.",
-    "message_label": "Message to employer",
+    "message_label": "Note to hiring team",
     "message_placeholder": "Briefly introduce yourself or highlight why you are a great fit for this role...",
-    "phone_privacy_note": "Your phone number will be shared with this employer once you apply.",
-    "submitting": "Submitting...",
+    "phone_privacy_note": "Your digital profile and phone number are shared only with this employer.",
+    "submitting": "Sending...",
     "submit": "Submit application",
-    "already_applied": "You have already applied to this job."
+    "already_applied": "You have already applied to this job.",
+    "insert_intro": "Insert short intro"
   }
 }
