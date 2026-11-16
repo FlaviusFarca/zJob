@@ -24,12 +24,12 @@ export default function PublicProfilePage() {
       const { data, error } = await supabase
         .from('profiles')
         .select(
-          'id, username, first_name, last_name, about_me, experience_level, skills, work_experience, education, languages, certifications, projects, city, country, availability, preferred_work_modes, preferred_job_types, linkedin_url, github_url, portfolio_url'
+          'id, username, first_name, last_name, about_me, experience_level, skills, work_experience, education, languages, certifications, projects, city, country, availability, preferred_work_modes, preferred_job_types, linkedin_url, github_url, portfolio_url, is_public'
         )
         .eq('username', username)
         .single()
 
-      if (error || !data) {
+      if (error || !data || data.is_public === false) {
         setError(true)
       } else {
         setProfile(data)
