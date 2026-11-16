@@ -17,6 +17,24 @@ function getPasswordStrength(pwd) {
   return { score: 3, key: 'strong' }
 }
 
+function EyeIcon({ open }) {
+  if (open) {
+    return (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+        <path d="m1 1 22 22" />
+      </svg>
+    )
+  }
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z" />
+      <circle cx="12" cy="12" r="2.5" />
+    </svg>
+  )
+}
+
 export default function SettingsPage() {
   const { user, profile, signOut, refreshProfile } = useAuth()
   const navigate = useNavigate()
@@ -26,13 +44,11 @@ export default function SettingsPage() {
   const isCandidate = profile?.role === 'candidat'
   const accountEmail = user?.email || profile?.email || ''
 
-  // Public profile visibility state
   const [isPublic, setIsPublic] = useState(profile?.is_public !== false)
   const [privacySaving, setPrivacySaving] = useState(false)
   const [privacyNotice, setPrivacyNotice] = useState(null)
   const [copiedLink, setCopiedLink] = useState(false)
 
-  // Change password state
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -40,7 +56,6 @@ export default function SettingsPage() {
   const [passwordMessage, setPasswordMessage] = useState(null)
   const [passwordError, setPasswordError] = useState(null)
 
-  // Delete account state
   const [showDeleteModal, setShowDeleteModal] = useState(false)
   const [deleteConfirmation, setDeleteConfirmation] = useState('')
   const [deleteLoading, setDeleteLoading] = useState(false)
@@ -55,9 +70,7 @@ export default function SettingsPage() {
   useEffect(() => {
     if (!showDeleteModal) return undefined
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && !deleteLoading) {
-        closeDeleteModal()
-      }
+      if (e.key === 'Escape' && !deleteLoading) closeDeleteModal()
     }
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
@@ -167,7 +180,7 @@ export default function SettingsPage() {
   const memberSince = profile?.created_at
     ? new Date(profile.created_at).toLocaleDateString(lang === 'en' ? 'en-GB' : 'ro-RO', {
         day: 'numeric',
-        month: 'long',
+        month: 'short',
         year: 'numeric',
       })
     : null
@@ -175,255 +188,277 @@ export default function SettingsPage() {
   return (
     <div className="dash-layout">
       <main className="dash-main">
-        <div className="settings-page">
-          <header className="settings-page__header">
+        <div className="settings-shell">
+          <header className="settings-header">
             <div>
-              <h1 className="settings-page__title">{t('settings.title')}</h1>
-              <p className="settings-page__subtitle">
+              <h1 className="settings-header__title">{t('settings.title')}</h1>
+              <p className="settings-header__subtitle">
                 {t('settings.subtitle', {
-                  defaultValue: 'Gestionează datele contului, confidențialitatea și securitatea accesului.',
+                  defaultValue: 'Gestionează datele contului, vizibilitatea profilului și parola.',
                 })}
               </p>
             </div>
-            <Link to="/profile" className="auth-btn auth-btn--secondary settings-page__profile-link">
-              {t('settings.edit_profile', { defaultValue: 'Editează profilul →' })}
+            <Link to="/profile" className="auth-btn auth-btn--secondary settings-header__btn">
+              {t('settings.edit_profile', { defaultValue: 'Editează profilul' })}
             </Link>
           </header>
 
-          {/* 1. Informații cont */}
-          <section className="settings-card">
-            <div className="settings-card__header">
-              <h2 className="settings-card__title">
-                {t('settings.account_info', { defaultValue: 'Detalii cont' })}
-              </h2>
-            </div>
-
-            <div className="settings-info-grid">
-              <div className="settings-info-item">
-                <span className="settings-info-item__label">
-                  {t('settings.email_label', { defaultValue: 'Adresă de email' })}
-                </span>
-                <span className="settings-info-item__value">{accountEmail || '—'}</span>
-              </div>
-
-              <div className="settings-info-item">
-                <span className="settings-info-item__label">
-                  {t('settings.role_label', { defaultValue: 'Tip cont' })}
-                </span>
-                <span className="settings-role-badge">{roleLabel}</span>
-              </div>
-
-              {memberSince && (
-                <div className="settings-info-item">
-                  <span className="settings-info-item__label">
-                    {t('settings.member_since', { defaultValue: 'Membru din' })}
-                  </span>
-                  <span className="settings-info-item__value">{memberSince}</span>
-                </div>
-              )}
-            </div>
-          </section>
-
-          {/* 2. Confidențialitate profil public (doar candidați) */}
-          {isCandidate && (
-            <section className="settings-card">
-              <div className="settings-card__header">
-                <h2 className="settings-card__title">
-                  {t('settings.privacy_title', { defaultValue: 'Confidențialitate & profil public' })}
+          <div className="settings-surface">
+            {/* Secțiunea 1: Detalii cont */}
+            <section className="settings-row">
+              <div className="settings-row__meta">
+                <h2 className="settings-row__title">
+                  {t('settings.account_info', { defaultValue: 'Detalii cont' })}
                 </h2>
+                <p className="settings-row__desc">
+                  {t('settings.account_info_desc', {
+                    defaultValue: 'Informațiile de identificare asociate contului tău zJob.',
+                  })}
+                </p>
               </div>
 
-              <div className="settings-privacy-row">
-                <div className="settings-privacy-row__text">
-                  <div className="settings-privacy-row__heading">
-                    {t('settings.public_profile_toggle', { defaultValue: 'Profil public activ' })}
+              <div className="settings-row__body">
+                <dl className="settings-kv-list">
+                  <div className="settings-kv-item">
+                    <dt>{t('settings.email_label', { defaultValue: 'Email' })}</dt>
+                    <dd>{accountEmail || '—'}</dd>
                   </div>
-                  <p className="settings-privacy-row__desc">
-                    {profile?.username
-                      ? t('settings.public_profile_desc_has_username', {
-                          defaultValue:
-                            'Când este activ, profilul tău digital poate fi accesat prin linkul public (numărul de telefon rămâne mereu ascuns).',
-                        })
-                      : t('settings.public_profile_desc_no_username', {
-                          defaultValue:
-                            'Setează un username în pagina de profil pentru a activa linkul tău public.',
-                        })}
+                  <div className="settings-kv-item">
+                    <dt>{t('settings.role_label', { defaultValue: 'Rol' })}</dt>
+                    <dd>
+                      <span className="settings-pill">{roleLabel}</span>
+                    </dd>
+                  </div>
+                  {memberSince && (
+                    <div className="settings-kv-item">
+                      <dt>{t('settings.member_since', { defaultValue: 'Membru din' })}</dt>
+                      <dd>{memberSince}</dd>
+                    </div>
+                  )}
+                </dl>
+              </div>
+            </section>
+
+            {/* Secțiunea 2: Profil public (doar candidați) */}
+            {isCandidate && (
+              <section className="settings-row">
+                <div className="settings-row__meta">
+                  <h2 className="settings-row__title">
+                    {t('settings.privacy_title', { defaultValue: 'Profil public' })}
+                  </h2>
+                  <p className="settings-row__desc">
+                    {t('settings.privacy_desc', {
+                      defaultValue: 'Controlează cine îți poate accesa CV-ul digital prin link direct.',
+                    })}
                   </p>
                 </div>
 
+                <div className="settings-row__body">
+                  <div className="settings-toggle-box">
+                    <div>
+                      <div className="settings-toggle-box__title">
+                        {t('settings.public_profile_toggle', { defaultValue: 'Vizibil prin link public' })}
+                      </div>
+                      <p className="settings-toggle-box__desc">
+                        {profile?.username
+                          ? t('settings.public_profile_desc_has_username', {
+                              defaultValue: 'Numărul de telefon rămâne ascuns în versiunea publică.',
+                            })
+                          : t('settings.public_profile_desc_no_username', {
+                              defaultValue: 'Configurează un username în profil pentru a activa linkul public.',
+                            })}
+                      </p>
+                    </div>
+
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={isPublic}
+                      disabled={!profile?.username || privacySaving}
+                      onClick={handleTogglePublicProfile}
+                      className={`settings-switch ${isPublic && profile?.username ? 'settings-switch--on' : ''}`}
+                    >
+                      <span className="settings-switch__thumb" />
+                    </button>
+                  </div>
+
+                  {profile?.username && (
+                    <div className="settings-link-bar">
+                      <span className="settings-link-bar__text">
+                        {`${window.location.host}/p/${profile.username}`}
+                      </span>
+                      <div className="settings-link-bar__actions">
+                        <button
+                          type="button"
+                          className="settings-ghost-btn"
+                          onClick={handleCopyPublicUrl}
+                        >
+                          {copiedLink
+                            ? t('settings.copied', { defaultValue: 'Copiat' })
+                            : t('settings.copy_link', { defaultValue: 'Copiază' })}
+                        </button>
+                        {isPublic && (
+                          <Link
+                            to={`/p/${profile.username}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="settings-ghost-btn settings-ghost-btn--accent"
+                          >
+                            {t('settings.open_public', { defaultValue: 'Deschide ↗' })}
+                          </Link>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {privacyNotice && (
+                    <p
+                      className={`settings-inline-msg ${
+                        privacyNotice.type === 'error'
+                          ? 'settings-inline-msg--error'
+                          : 'settings-inline-msg--success'
+                      }`}
+                    >
+                      {privacyNotice.text}
+                    </p>
+                  )}
+                </div>
+              </section>
+            )}
+
+            {/* Secțiunea 3: Parolă */}
+            <section className="settings-row">
+              <div className="settings-row__meta">
+                <h2 className="settings-row__title">{t('settings.security')}</h2>
+                <p className="settings-row__desc">
+                  {t('settings.security_desc', {
+                    defaultValue: 'Folosește o parolă de cel puțin 8 caractere pe care nu o utilizezi în altă parte.',
+                  })}
+                </p>
+              </div>
+
+              <div className="settings-row__body">
+                <form onSubmit={handleUpdatePassword} className="settings-form">
+                  <div className="settings-form__grid">
+                    <div>
+                      <label className="profile-label" htmlFor="settings-new-password">
+                        {t('settings.new_password')}
+                      </label>
+                      <div className="settings-pwd-wrap">
+                        <input
+                          id="settings-new-password"
+                          type={showPassword ? 'text' : 'password'}
+                          autoComplete="new-password"
+                          className="profile-input"
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          placeholder="••••••••"
+                          required
+                        />
+                        <button
+                          type="button"
+                          className="settings-pwd-wrap__btn"
+                          onClick={() => setShowPassword((prev) => !prev)}
+                          aria-label={
+                            showPassword
+                              ? t('settings.hide_password', { defaultValue: 'Ascunde parola' })
+                              : t('settings.show_password', { defaultValue: 'Arată parola' })
+                          }
+                        >
+                          <EyeIcon open={showPassword} />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="profile-label" htmlFor="settings-confirm-password">
+                        {t('settings.confirm_password')}
+                      </label>
+                      <input
+                        id="settings-confirm-password"
+                        type={showPassword ? 'text' : 'password'}
+                        autoComplete="new-password"
+                        className="profile-input"
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        placeholder="••••••••"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  {password && (
+                    <div className="settings-strength">
+                      <div className="settings-strength__bars">
+                        <span className={`settings-strength__bar ${strength.score >= 1 ? `settings-strength__bar--${strength.key}` : ''}`} />
+                        <span className={`settings-strength__bar ${strength.score >= 2 ? `settings-strength__bar--${strength.key}` : ''}`} />
+                        <span className={`settings-strength__bar ${strength.score >= 3 ? `settings-strength__bar--${strength.key}` : ''}`} />
+                      </div>
+                      <span className="settings-strength__label">
+                        {strength.key === 'weak' && t('settings.pwd_weak', { defaultValue: 'Parolă slabă' })}
+                        {strength.key === 'medium' && t('settings.pwd_medium', { defaultValue: 'Parolă medie' })}
+                        {strength.key === 'strong' && t('settings.pwd_strong', { defaultValue: 'Parolă puternică' })}
+                      </span>
+                    </div>
+                  )}
+
+                  {passwordError && (
+                    <p className="settings-inline-msg settings-inline-msg--error">{passwordError}</p>
+                  )}
+                  {passwordMessage && (
+                    <p className="settings-inline-msg settings-inline-msg--success">{passwordMessage}</p>
+                  )}
+
+                  <div className="settings-form__actions">
+                    <button
+                      type="submit"
+                      disabled={passwordLoading}
+                      className="auth-btn auth-btn--primary"
+                      style={{ width: 'auto', padding: '9px 18px', fontSize: '14px' }}
+                    >
+                      {passwordLoading ? t('settings.updating') : t('settings.update_password')}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </section>
+
+            {/* Secțiunea 4: Ștergere cont (neutru, fără card roz) */}
+            <section className="settings-row settings-row--last">
+              <div className="settings-row__meta">
+                <h2 className="settings-row__title">{t('settings.danger_zone')}</h2>
+                <p className="settings-row__desc">
+                  {t('settings.danger_desc', {
+                    defaultValue: 'Acțiune ireversibilă asupra contului și datelor asociate.',
+                  })}
+                </p>
+              </div>
+
+              <div className="settings-row__body">
+                <p className="settings-danger-copy">
+                  {isCandidate
+                    ? t('settings.delete_candidate_clean', {
+                        defaultValue:
+                          'Ștergerea contului elimină permanent profilul tău, aplicațiile trimise, joburile salvate și alertele active.',
+                      })
+                    : t('settings.delete_employer_clean', {
+                        defaultValue:
+                          'Ștergerea contului elimină permanent profilul tău, compania asociată, anunțurile publicate și aplicațiile primite.',
+                      })}
+                </p>
                 <button
                   type="button"
-                  role="switch"
-                  aria-checked={isPublic}
-                  disabled={!profile?.username || privacySaving}
-                  onClick={handleTogglePublicProfile}
-                  className={`settings-switch ${isPublic && profile?.username ? 'settings-switch--on' : ''}`}
+                  onClick={() => setShowDeleteModal(true)}
+                  className="settings-delete-trigger"
                 >
-                  <span className="settings-switch__thumb" />
+                  {t('settings.delete_account')}
                 </button>
               </div>
-
-              {profile?.username && (
-                <div className="settings-public-bar">
-                  <code className="settings-public-bar__url">
-                    {`${window.location.origin}/p/${profile.username}`}
-                  </code>
-                  <div className="settings-public-bar__actions">
-                    <button
-                      type="button"
-                      className="auth-btn auth-btn--secondary"
-                      style={{ width: 'auto', padding: '6px 12px', fontSize: '13px' }}
-                      onClick={handleCopyPublicUrl}
-                    >
-                      {copiedLink
-                        ? t('settings.copied', { defaultValue: 'Copiat!' })
-                        : t('settings.copy_link', { defaultValue: 'Copiază link' })}
-                    </button>
-                    {isPublic && (
-                      <Link
-                        to={`/p/${profile.username}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="settings-public-bar__open"
-                      >
-                        {t('settings.open_public', { defaultValue: 'Deschide ↗' })}
-                      </Link>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {privacyNotice && (
-                <div
-                  className={`auth-alert ${privacyNotice.type === 'error' ? 'auth-alert--error' : 'auth-alert--success'}`}
-                  style={{ marginTop: '14px', marginBottom: 0 }}
-                >
-                  {privacyNotice.text}
-                </div>
-              )}
             </section>
-          )}
-
-          {/* 3. Securitate (Parola) */}
-          <section className="settings-card">
-            <div className="settings-card__header">
-              <h2 className="settings-card__title">{t('settings.security')}</h2>
-            </div>
-
-            <form onSubmit={handleUpdatePassword} className="settings-form">
-              <div className="settings-form__grid">
-                <div>
-                  <label className="profile-label" htmlFor="settings-new-password">
-                    {t('settings.new_password')}
-                  </label>
-                  <div className="settings-password-field">
-                    <input
-                      id="settings-new-password"
-                      type={showPassword ? 'text' : 'password'}
-                      autoComplete="new-password"
-                      className="profile-input"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="••••••••"
-                      required
-                    />
-                    <button
-                      type="button"
-                      className="settings-password-field__toggle"
-                      onClick={() => setShowPassword((prev) => !prev)}
-                      aria-label={
-                        showPassword
-                          ? t('settings.hide_password', { defaultValue: 'Ascunde parola' })
-                          : t('settings.show_password', { defaultValue: 'Arată parola' })
-                      }
-                    >
-                      {showPassword ? '🙈' : '👁️'}
-                    </button>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="profile-label" htmlFor="settings-confirm-password">
-                    {t('settings.confirm_password')}
-                  </label>
-                  <input
-                    id="settings-confirm-password"
-                    type={showPassword ? 'text' : 'password'}
-                    autoComplete="new-password"
-                    className="profile-input"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="••••••••"
-                    required
-                  />
-                </div>
-              </div>
-
-              {password && (
-                <div className="settings-strength">
-                  <div className="settings-strength__bars">
-                    <span className={`settings-strength__bar ${strength.score >= 1 ? `settings-strength__bar--${strength.key}` : ''}`} />
-                    <span className={`settings-strength__bar ${strength.score >= 2 ? `settings-strength__bar--${strength.key}` : ''}`} />
-                    <span className={`settings-strength__bar ${strength.score >= 3 ? `settings-strength__bar--${strength.key}` : ''}`} />
-                  </div>
-                  <span className="settings-strength__label">
-                    {strength.key === 'weak' && t('settings.pwd_weak', { defaultValue: 'Parolă slabă (minim 8 caractere)' })}
-                    {strength.key === 'medium' && t('settings.pwd_medium', { defaultValue: 'Parolă medie' })}
-                    {strength.key === 'strong' && t('settings.pwd_strong', { defaultValue: 'Parolă puternică' })}
-                  </span>
-                </div>
-              )}
-
-              {passwordError && (
-                <div className="auth-alert auth-alert--error" style={{ margin: 0 }}>
-                  {passwordError}
-                </div>
-              )}
-              {passwordMessage && (
-                <div className="auth-alert auth-alert--success" style={{ margin: 0 }}>
-                  {passwordMessage}
-                </div>
-              )}
-
-              <div>
-                <button
-                  type="submit"
-                  disabled={passwordLoading}
-                  className="auth-btn auth-btn--primary"
-                  style={{ width: 'auto', padding: '10px 22px' }}
-                >
-                  {passwordLoading ? t('settings.updating') : t('settings.update_password')}
-                </button>
-              </div>
-            </form>
-          </section>
-
-          {/* 4. Danger Zone */}
-          <section className="settings-card settings-card--danger">
-            <div className="settings-card__header">
-              <h2 className="settings-card__title settings-card__title--danger">
-                {t('settings.danger_zone')}
-              </h2>
-            </div>
-
-            <div className="settings-danger-row">
-              <p className="settings-danger-row__text">
-                {t('settings.delete_warning', {
-                  data: isCandidate ? t('settings.candidate_data') : t('settings.employer_data'),
-                })}
-              </p>
-              <button
-                type="button"
-                onClick={() => setShowDeleteModal(true)}
-                className="settings-danger-btn"
-              >
-                {t('settings.delete_account')}
-              </button>
-            </div>
-          </section>
+          </div>
         </div>
 
-        {/* Modal de confirmare ștergere */}
+        {/* Modal confirmare ștergere */}
         {showDeleteModal && (
           <div
             className="settings-modal-backdrop"
@@ -452,9 +487,9 @@ export default function SettingsPage() {
               />
 
               {deleteError && (
-                <div className="auth-alert auth-alert--error" style={{ marginBottom: '16px' }}>
+                <p className="settings-inline-msg settings-inline-msg--error" style={{ marginBottom: '14px' }}>
                   {deleteError}
-                </div>
+                </p>
               )}
 
               <div className="settings-modal__actions">
@@ -463,7 +498,7 @@ export default function SettingsPage() {
                   onClick={closeDeleteModal}
                   disabled={deleteLoading}
                   className="auth-btn auth-btn--secondary"
-                  style={{ width: 'auto', padding: '10px 18px' }}
+                  style={{ width: 'auto', padding: '9px 16px' }}
                 >
                   {t('settings.cancel')}
                 </button>
@@ -471,7 +506,7 @@ export default function SettingsPage() {
                   type="button"
                   onClick={handleDeleteAccount}
                   disabled={deleteLoading || !isDeleteReady}
-                  className="settings-danger-btn settings-danger-btn--solid"
+                  className="settings-delete-confirm"
                 >
                   {deleteLoading ? t('settings.deleting') : t('settings.confirm_delete')}
                 </button>
