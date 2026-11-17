@@ -1,783 +1,1238 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { useTranslation } from 'react-i18next'
-import { useAuth } from '../lib/AuthProvider'
 import { supabase } from '../lib/supabaseClient'
-import ChatWindow from '../components/ChatWindow'
-import EmpLayout from '../components/emp/EmpLayout'
-import EmpCard from '../components/emp/EmpCard'
-import EmpEmptyState from '../components/emp/EmpEmptyState'
-import EmpLoading from '../components/emp/EmpLoading'
-import EmpButton from '../components/emp/EmpButton'
-import EmpSectionHeader from '../components/emp/EmpSectionHeader'
-import EmpStatusBadge from '../components/emp/EmpStatusBadge'
-import EmpSkeleton from '../components/emp/EmpSkeleton'
-import {
-  EDUCATION_LEVELS,
-  getCandidateMaxEducationRank,
-  getEducationLevelLabel,
-  getEducationRank,
-  getHighestEducation,
-} from '../lib/profileHelpers'
+import { useAuth } from '../lib/AuthProvider'
+import { useTranslation } from 'react-i18next'
+import { getEducationLevelLabel } from '../lib/profileHelpers'
+import { calculateJobSkillMatch } from '../lib/skillMatch'
 
-const APPLICATION_PAGE_SIZE = 10
-const APPLICATION_SELECT = `
-  id, candidate_id, status, created_at, cover_letter, cv_type, rejection_reason,
-  profiles:candidate_id ( id, first_name, last_name, cv_url, about_me, skills, work_experience, education, languages, certifications, projects, city, country, phone, availability, preferred_work_modes, preferred_job_types, linkedin_url, github_url, portfolio_url ),
-  interviews ( id, scheduled_at, meeting_link, message, status, created_at )
-`
+const DECISION_STAGES = ['interviu', 'acceptata', 'respinsa']
+const ALL_STAGES = ['noua', 'vizualizata', 'interviu', 'acceptata', 'respinsa']
 
-const STATUS_FILTERS = [
-  { key: 'all', label: 'Toate' },
-  { key: 'noua', label: 'Nouă' },
-  { key: 'vizualizata', label: 'Vizualizată' },
-  { key: 'acceptata', label: 'Acceptată' },
-  { key: 'respinsa', label: 'Respinsă' },
-]
+const STATUS_BADGE_STYLES = {
+  vizualizata: { bg: '#f3f4f6', color: '#374151', border: '#d1d5db' },
+  interviu: { bg: '#fef3c7', color: '#b45309', border: '#fde68a' },
+  acceptata: { bg: '#ecfdf5', color: '#047857', border: '#a7f3d0' },
+  respinsa: { bg: '#fef2f2', color: '#b91c1c', border: '#fecaca' },
+  expirata: { bg: '#f9fafb', color: '#6b7280', border: '#e5e7eb' },
+}
 
-function formatProfileMonth(value) {
-  if (!value) return '?'
-  const [year, month] = value.split('-').map(Number)
-  if (!year || !month) return value
-  return new Date(year, month - 1, 1).toLocaleDateString('ro-RO', { month: 'short', year: 'numeric' })
+function parseYearMonth(ym) {
+  if (!ym || typeof ym !== 'string') return null
+  const [y, m] = ym.split('-').map(Number)
+  if (!y) return null
+  return new Date(y, (m || 1) - 1, 1)
+}
+
+function resolveCandidateExperience(cand) {
+  if (cand?.experience_level) {
+    return cand.experience_level.toLowerCase()
+  }
+  const expList = Array.isArray(cand?.work_experience) ? cand.work_experience : []
+  if (expList.length === 0) return 'fara experienta'
+
+  let totalMonths = 0
+  const now = new Date()
+
+  expList.forEach((item) => {
+    const start = parseYearMonth(item.start_date)
+    if (!start) {
+      totalMonths += 12
+      return
+    }
+    const end =
+      item.is_current || !item.end_date
+        ? now
+        : parseYearMonth(item.end_date) || now
+    const diff = (end.getFullYear() - start.getFullYear()) * 12 + (end.getMonth() - start.getMonth())
+    totalMonths += Math.max(1, diff)
+  })
+
+  if (totalMonths <= 0) return 'fara experienta'
+  if (totalMonths <= 24) return 'entry'
+  if (totalMonths <= 60) return 'mid'
+  return 'senior'
+}
+
+const EXP_RANK = {
+  'fara experienta': 0,
+  entry: 1,
+  mid: 2,
+  senior: 3,
+  executiv: 4,
 }
 
 export default function EmployerApplicationsPage() {
   const { jobId } = useParams()
-  const { t } = useTranslation()
   const { profile } = useAuth()
+  const { t, i18n } = useTranslation()
+
   const [job, setJob] = useState(null)
   const [applications, setApplications] = useState([])
-  const [hasMore, setHasMore] = useState(false)
-  const [loadingMore, setLoadingMore] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [rejectingId, setRejectingId] = useState(null)
-  const [rejectReason, setRejectReason] = useState('')
 
-  // Interview scheduling state (modal)
-  const [schedulingAppId, setSchedulingAppId] = useState(null)
-  const [interviewDate, setInterviewDate] = useState('')
-  const [interviewLink, setInterviewLink] = useState('')
-  const [interviewMsg, setInterviewMsg] = useState('')
-
-  // Bulk selection
-  const [selectedIds, setSelectedIds] = useState(new Set())
+  // Filtre ATS
   const [statusFilter, setStatusFilter] = useState('all')
-  const [minEducation, setMinEducation] = useState('')
-  const [sortOrder, setSortOrder] = useState('newest') // 'newest' | 'education_desc'
+  const [searchQuery, setSearchQuery] = useState('')
+  const [minMatchFilter, setMinMatchFilter] = useState(0)
+  const [experienceFilter, setExperienceFilter] = useState('all')
+  const [educationFilter, setEducationFilter] = useState('all')
+  const [availabilityFilter, setAvailabilityFilter] = useState('all')
+  const [languageFilter, setLanguageFilter] = useState('all')
+  const [cityFilter, setCityFilter] = useState('all')
+  const [onlyWithLinks, setOnlyWithLinks] = useState(false)
+  const [onlyWithCoverLetter, setOnlyWithCoverLetter] = useState(false)
+  const [sortBy, setSortBy] = useState('match_desc')
 
-  useEffect(() => {
-    let cancelled = false
-    async function fetchData() {
-      setLoading(true)
-      setError('')
-      try {
-        const { data: jobData, error: jobError } = await supabase
-          .from('jobs')
-          .select('id, title')
-          .eq('id', jobId)
-          .single()
-
-        if (!cancelled && !jobError) setJob(jobData)
-
-        let query = supabase
-          .from('applications')
-          .select(APPLICATION_SELECT)
-          .eq('job_id', jobId)
-          .order('created_at', { ascending: false })
-          .range(0, APPLICATION_PAGE_SIZE - 1)
-
-        const { data: appData, error: appError } = await query
-
-        if (!cancelled && !appError && appData) {
-          setApplications(appData)
-          setHasMore(appData.length === APPLICATION_PAGE_SIZE)
-        }
-      } catch (err) {
-        setError(err.message || 'Eroare la Ã®ncÄƒrcarea aplicaÈ›iilor.')
-      } finally {
-        if (!cancelled) setLoading(false)
-      }
-    }
-
-    if (profile && jobId) fetchData()
-    return () => { cancelled = true }
-  }, [profile?.id, jobId])
-
-  useEffect(() => {
-    setMinEducation('')
-  }, [jobId])
-
-  const loadMoreApplications = async () => {
-    if (loadingMore || !hasMore) return
-    setLoadingMore(true)
+  // Carduri expandate & ascunse local (fallback)
+  const [expandedIds, setExpandedIds] = useState(new Set())
+  const [localDismissedIds, setLocalDismissedIds] = useState(() => {
     try {
-      const { data, error } = await supabase
-        .from('applications')
-        .select(APPLICATION_SELECT)
-        .eq('job_id', jobId)
-        .order('created_at', { ascending: false })
-        .range(applications.length, applications.length + APPLICATION_PAGE_SIZE - 1)
-
-      if (!error && data) {
-        setApplications((current) => [...current, ...data])
-        setHasMore(data.length === APPLICATION_PAGE_SIZE)
-      }
+      return new Set(JSON.parse(localStorage.getItem(`zjob:dismissed_apps:${jobId}`) || '[]'))
     } catch {
-      setError('Eroare la încărcarea mai multor aplicații.')
-    } finally {
-      setLoadingMore(false)
+      return new Set()
     }
-  }
-
-  const handleUpdateStatus = async (appId, newStatus, reason = null) => {
-    const updateData = { status: newStatus }
-    if (reason) updateData.rejection_reason = reason
-
-    const { error: updError } = await supabase
-      .from('applications')
-      .update(updateData)
-      .eq('id', appId)
-
-    if (updError) {
-      setError(updError.message || 'Eroare la actualizarea statusului.')
-      return
-    }
-
-    setApplications((apps) =>
-      apps.map((app) =>
-        app.id === appId
-          ? { ...app, status: newStatus, rejection_reason: reason || app.rejection_reason }
-          : app
-      )
-    )
-    setRejectingId(null)
-    setRejectReason('')
-    setError('')
-  }
-
-  const handleBulkUpdate = async (newStatus, reason = null) => {
-    if (selectedIds.size === 0) return
-    setError('')
-    try {
-      await supabase
-        .from('applications')
-        .update({ status: newStatus, ...(reason ? { rejection_reason: reason } : {}) })
-        .in('id', Array.from(selectedIds))
-
-      setApplications((apps) =>
-        apps.map((app) =>
-          selectedIds.has(app.id)
-            ? { ...app, status: newStatus, rejection_reason: reason || app.rejection_reason }
-            : app
-        )
-      )
-      setSelectedIds(new Set())
-    } catch (err) {
-      setError(err.message || 'Eroare la actualizarea în masă.')
-    }
-  }
-
-  const handleScheduleInterview = async (appId, candidateId) => {
-    if (!interviewDate) {
-      setError('Te rugăm să selectezi o dată și o oră.')
-      return
-    }
-    setError('')
-    try {
-      const { data, error } = await supabase
-        .from('interviews')
-        .insert({
-          application_id: appId,
-          employer_id: profile.id,
-          candidate_id: candidateId,
-          scheduled_at: new Date(interviewDate).toISOString(),
-          meeting_link: interviewLink,
-          message: interviewMsg,
-        })
-        .select()
-        .single()
-
-      if (error) throw error
-
-      setApplications((apps) =>
-        apps.map((app) => {
-          if (app.id === appId) {
-            const updatedInterviews = app.interviews ? [data, ...app.interviews] : [data]
-            return { ...app, interviews: updatedInterviews }
-          }
-          return app
-        })
-      )
-      setSchedulingAppId(null)
-      setInterviewDate('')
-      setInterviewLink('')
-      setInterviewMsg('')
-    } catch (err) {
-      setError(err.message || 'Eroare la programarea interviului.')
-    }
-  }
-
-  const formatDate = (dateStr) => {
-    if (!dateStr) return '—'
-    return new Date(dateStr).toLocaleDateString('ro-RO', {
-      day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit',
-    })
-  }
-
-  const filtered = applications.filter((app) => {
-    if (statusFilter === 'all') return true
-    return app.status === statusFilter
   })
 
-  const bachelorOrHigherCount = filtered.filter(
-    (app) => getCandidateMaxEducationRank(app.profiles?.education) >= getEducationRank('licenta')
-  ).length
+  // Note interne echipă
+  const [notesDrafts, setNotesDrafts] = useState({})
+  const [savingNotesId, setSavingNotesId] = useState(null)
+  const [savedNotesId, setSavedNotesId] = useState(null)
 
-  const masterOrHigherCount = filtered.filter(
-    (app) => getCandidateMaxEducationRank(app.profiles?.education) >= getEducationRank('master')
-  ).length
+  useEffect(() => {
+    if (!jobId || !profile?.id) return
+    let mounted = true
 
-  const visibleApplications = [...filtered]
-    .filter((app) => {
-      if (!minEducation) return true
-      return getCandidateMaxEducationRank(app.profiles?.education) >= getEducationRank(minEducation)
+    async function loadData() {
+      setLoading(true)
+      setError('')
+
+      const [jobRes, appsRes] = await Promise.all([
+        supabase
+          .from('jobs')
+          .select('id, title, description, responsibilities, requirements, city, country, work_mode, companies ( name )')
+          .eq('id', jobId)
+          .single(),
+        supabase
+          .from('applications')
+          .select(`
+            *,
+            profiles (
+              id, first_name, last_name, username, city, country, phone,
+              availability, about_me, skills, work_experience, education,
+              languages, linkedin_url, github_url, portfolio_url
+            )
+          `)
+          .eq('job_id', jobId)
+          .order('created_at', { ascending: false }),
+      ])
+
+      if (!mounted) return
+
+      if (jobRes.error) setError(jobRes.error.message)
+      else setJob(jobRes.data)
+
+      if (appsRes.error) {
+        setError(appsRes.error.message)
+      } else {
+        const list = (appsRes.data || []).filter((a) => !a.is_dismissed)
+        setApplications(list)
+        const initialNotes = {}
+        list.forEach((app) => {
+          initialNotes[app.id] = app.employer_notes || ''
+        })
+        setNotesDrafts(initialNotes)
+      }
+
+      setLoading(false)
+    }
+
+    loadData()
+    return () => { mounted = false }
+  }, [jobId, profile?.id])
+
+  // Îmbogățim fiecare aplicare cu scorul ATS și nivelul de experiență
+  const enrichedApplications = useMemo(() => {
+    return applications
+      .filter((app) => !app.is_dismissed && !localDismissedIds.has(app.id))
+      .map((app) => {
+        const cand = app.profiles || {}
+        const match = calculateJobSkillMatch(cand.skills, job)
+        const expKey = resolveCandidateExperience(cand)
+        return {
+          ...app,
+          _match: match,
+          _expKey: expKey,
+        }
+      })
+  }, [applications, job, localDismissedIds])
+
+  // Statistici ATS agregate
+  const atsStats = useMemo(() => {
+    const total = enrichedApplications.length
+    const counts = { all: total, noua: 0, vizualizata: 0, interviu: 0, acceptata: 0, respinsa: 0 }
+    let matchSum = 0
+    let strongMatches = 0
+
+    enrichedApplications.forEach((app) => {
+      if (counts[app.status] !== undefined) counts[app.status] += 1
+      matchSum += app._match.percent
+      if (app._match.percent >= 70) strongMatches += 1
     })
-    .sort((a, b) => {
-      if (sortOrder === 'education_desc') {
-        const diff =
-          getCandidateMaxEducationRank(b.profiles?.education) -
-          getCandidateMaxEducationRank(a.profiles?.education)
-        if (diff !== 0) return diff
+
+    const reviewedCount = total - counts.noua
+    const reviewedPercent = total > 0 ? Math.round((reviewedCount / total) * 100) : 0
+    const avgMatch = total > 0 ? Math.round(matchSum / total) : 0
+    const shortlisted = counts.interviu + counts.acceptata
+    const shortlistRate = total > 0 ? Math.round((shortlisted / total) * 100) : 0
+
+    return {
+      total,
+      counts,
+      reviewedCount,
+      reviewedPercent,
+      avgMatch,
+      strongMatches,
+      shortlisted,
+      shortlistRate,
+    }
+  }, [enrichedApplications])
+
+  // Opțiuni dinamice pentru filtrele de oraș și limbi străine din aplicanții reali
+  const dynamicFilterOptions = useMemo(() => {
+    const cities = new Set()
+    const langs = new Set()
+
+    enrichedApplications.forEach((app) => {
+      const cand = app.profiles || {}
+      if (cand.city && cand.city.trim()) cities.add(cand.city.trim())
+      if (Array.isArray(cand.languages)) {
+        cand.languages.forEach((l) => {
+          if (l?.language && l.language.trim()) langs.add(l.language.trim())
+        })
+      }
+    })
+
+    return {
+      cities: Array.from(cities).sort(),
+      languages: Array.from(langs).sort(),
+    }
+  }, [enrichedApplications])
+
+  // Aplicare filtre + sortare ATS
+  const filteredApplications = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+
+    const list = enrichedApplications.filter((app) => {
+      if (statusFilter !== 'all' && app.status !== statusFilter) return false
+      if (minMatchFilter > 0 && app._match.percent < minMatchFilter) return false
+      if (experienceFilter !== 'all' && app._expKey !== experienceFilter) return false
+
+      const cand = app.profiles || {}
+
+      if (availabilityFilter !== 'all' && cand.availability !== availabilityFilter) return false
+      if (cityFilter !== 'all' && (cand.city || '').trim() !== cityFilter) return false
+
+      if (languageFilter !== 'all') {
+        const hasLang =
+          Array.isArray(cand.languages) &&
+          cand.languages.some((l) => (l?.language || '').trim() === languageFilter)
+        if (!hasLang) return false
+      }
+
+      if (educationFilter !== 'all') {
+        const eduList = Array.isArray(cand.education) ? cand.education : []
+        const hasLevel = eduList.some((e) => (e.level || '').toLowerCase().includes(educationFilter))
+        if (!hasLevel) return false
+      }
+
+      if (onlyWithLinks && !cand.linkedin_url && !cand.github_url && !cand.portfolio_url) {
+        return false
+      }
+
+      if (onlyWithCoverLetter && !(app.cover_letter || '').trim()) {
+        return false
+      }
+
+      if (q) {
+        const name = `${cand.first_name || ''} ${cand.last_name || ''}`.toLowerCase()
+        const skills = Array.isArray(cand.skills) ? cand.skills.join(' ').toLowerCase() : ''
+        const city = (cand.city || '').toLowerCase()
+        const bio = (cand.about_me || '').toLowerCase()
+        const expText = Array.isArray(cand.work_experience)
+          ? cand.work_experience.map((w) => `${w.role || ''} ${w.company || ''}`).join(' ').toLowerCase()
+          : ''
+        if (
+          !name.includes(q) &&
+          !skills.includes(q) &&
+          !city.includes(q) &&
+          !bio.includes(q) &&
+          !expText.includes(q)
+        ) {
+          return false
+        }
+      }
+
+      return true
+    })
+
+    return [...list].sort((a, b) => {
+      if (sortBy === 'match_desc') {
+        return b._match.percent - a._match.percent || new Date(b.created_at) - new Date(a.created_at)
+      }
+      if (sortBy === 'exp_desc') {
+        return (EXP_RANK[b._expKey] ?? 0) - (EXP_RANK[a._expKey] ?? 0) || b._match.percent - a._match.percent
+      }
+      if (sortBy === 'oldest') {
+        return new Date(a.created_at) - new Date(b.created_at)
       }
       return new Date(b.created_at) - new Date(a.created_at)
     })
+  }, [
+    enrichedApplications,
+    statusFilter,
+    minMatchFilter,
+    experienceFilter,
+    educationFilter,
+    availabilityFilter,
+    languageFilter,
+    cityFilter,
+    onlyWithLinks,
+    onlyWithCoverLetter,
+    searchQuery,
+    sortBy,
+  ])
 
-  const isAllSelected = visibleApplications.length > 0 && visibleApplications.every((app) => selectedIds.has(app.id))
+  const activeAdvancedFiltersCount =
+    Number(minMatchFilter > 0) +
+    Number(experienceFilter !== 'all') +
+    Number(educationFilter !== 'all') +
+    Number(availabilityFilter !== 'all') +
+    Number(languageFilter !== 'all') +
+    Number(cityFilter !== 'all') +
+    Number(onlyWithLinks) +
+    Number(onlyWithCoverLetter) +
+    Number(Boolean(searchQuery.trim()))
 
-  const skillPill = (skill) => (
-    <span
-      className="emp-app__pill"
-      key={skill}
-    >
-      {skill}
-    </span>
-  )
+  const resetAllFilters = () => {
+    setStatusFilter('all')
+    setSearchQuery('')
+    setMinMatchFilter(0)
+    setExperienceFilter('all')
+    setEducationFilter('all')
+    setAvailabilityFilter('all')
+    setLanguageFilter('all')
+    setCityFilter('all')
+    setOnlyWithLinks(false)
+    setOnlyWithCoverLetter(false)
+  }
+
+  const handleUpdateStatus = async (appId, nextStatus) => {
+    setApplications((prev) =>
+      prev.map((a) => (a.id === appId ? { ...a, status: nextStatus } : a))
+    )
+    const { error: updErr } = await supabase
+      .from('applications')
+      .update({ status: nextStatus })
+      .eq('id', appId)
+
+    if (updErr) setError(updErr.message)
+  }
+
+  // Click pe "See more": deschide profilul și setează automat statusul 'vizualizata' dacă era 'noua'
+  const handleToggleExpand = async (app) => {
+    const willExpand = !expandedIds.has(app.id)
+
+    setExpandedIds((prev) => {
+      const next = new Set(prev)
+      if (willExpand) next.add(app.id)
+      else next.delete(app.id)
+      return next
+    })
+
+    if (willExpand && app.status === 'noua') {
+      await handleUpdateStatus(app.id, 'vizualizata')
+    }
+  }
+
+  // Buton X în dreapta-sus: disponibil doar dacă statusul este 'acceptata' sau 'respinsa'
+  const handleDismissCard = async (app) => {
+    const isResolved = app.status === 'acceptata' || app.status === 'respinsa'
+    if (!isResolved) return
+
+    setLocalDismissedIds((prev) => {
+      const next = new Set(prev)
+      next.add(app.id)
+      try {
+        localStorage.setItem(`zjob:dismissed_apps:${jobId}`, JSON.stringify(Array.from(next)))
+      } catch {
+        // ignore storage error
+      }
+      return next
+    })
+
+    setApplications((prev) => prev.map((a) => (a.id === app.id ? { ...a, is_dismissed: true } : a)))
+
+    // Încercăm persistarea și în Supabase (ignorăm eroarea dacă coloana opțională nu a fost adăugată încă)
+    await supabase
+      .from('applications')
+      .update({ is_dismissed: true })
+      .eq('id', app.id)
+  }
+
+  const handleSaveNotes = async (appId) => {
+    const text = (notesDrafts[appId] || '').trim()
+    setSavingNotesId(appId)
+    setSavedNotesId(null)
+
+    const { error: updErr } = await supabase
+      .from('applications')
+      .update({ employer_notes: text || null })
+      .eq('id', appId)
+
+    setSavingNotesId(null)
+    if (updErr) {
+      setError(updErr.message)
+    } else {
+      setApplications((prev) =>
+        prev.map((a) => (a.id === appId ? { ...a, employer_notes: text || null } : a))
+      )
+      setSavedNotesId(appId)
+      setTimeout(() => setSavedNotesId((cur) => (cur === appId ? null : cur)), 2200)
+    }
+  }
+
+  const formatAppliedDate = (iso) => {
+    if (!iso) return ''
+    try {
+      return new Intl.DateTimeFormat(i18n.language === 'ro' ? 'ro-RO' : 'en-US', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      }).format(new Date(iso))
+    } catch {
+      return iso
+    }
+  }
+
+  const experienceLabel = (expKey) => {
+    const map = {
+      'fara experienta': t('jobBoard.no_experience', { defaultValue: 'No experience' }),
+      entry: t('jobBoard.entry', { defaultValue: 'Entry-level' }),
+      mid: t('jobBoard.mid', { defaultValue: 'Mid-level' }),
+      senior: t('jobBoard.senior', { defaultValue: 'Senior' }),
+      executiv: t('jobBoard.executive', { defaultValue: 'Executive' }),
+    }
+    return map[expKey] || expKey
+  }
+
+  const availabilityLabel = (val) => {
+    const map = {
+      imediat: t('profile.avail_immediate', { defaultValue: 'Available immediately' }),
+      '2_saptamani': t('profile.avail_2_weeks', { defaultValue: '2 weeks notice' }),
+      '30_zile': t('profile.avail_30_days', { defaultValue: '30 days notice' }),
+      explorez: t('profile.avail_exploring', { defaultValue: 'Open to offers' }),
+    }
+    return map[val] || val
+  }
 
   if (loading) {
     return (
-      <EmpLayout title="Aplicații" subtitle="Se încarcă...">
-        <div className="emp-apps-skeleton-wrap">
-          {[0, 1, 2].map((i) => (
-            <EmpSkeleton key={i} height={220} />
-          ))}
-        </div>
-      </EmpLayout>
+      <div style={{ maxWidth: '1120px', margin: '0 auto', padding: '48px 24px', textAlign: 'center', color: '#6b7280', fontSize: '0.9rem' }}>
+        {t('triage.loading', { defaultValue: 'Loading applications...' })}
+      </div>
     )
   }
-
-  if (error) {
-    return (
-      <EmpLayout title="Eroare" subtitle="Nu s-au putut încărca aplicațiile.">
-        <EmpCard className="emp-apps-error-card">
-          <EmpEmptyState
-            title="Eroare"
-            description={error}
-            actionLabel="Înapoi la Joburi"
-            actionTo="/dashboard/jobs"
-            icon="alert"
-            tone="warn"
-          />
-        </EmpCard>
-      </EmpLayout>
-    )
-  }
-
-  if (!job) return null
 
   return (
-    <EmpLayout title={`Aplicații pentru: ${job.title}`} subtitle="Gestionează candidații pentru acest anunț de angajare.">
-      {error && <div className="emp-alert emp-alert--error" role="alert">{error}</div>}
-
-      <EmpSectionHeader
-        title={`Aplicații pentru: ${job.title}`}
-        action={
-          <Link to="/dashboard/jobs" className="emp-btn emp-btn--outline">
-            Înapoi la Joburile tale
+    <div style={{ maxWidth: '1120px', margin: '0 auto', padding: '28px 24px 72px' }}>
+      {/* Header */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '16px', marginBottom: '20px' }}>
+        <div>
+          <Link to="/jobs" style={{ fontSize: '0.85rem', color: '#6b7280', textDecoration: 'none', display: 'inline-block', marginBottom: '6px' }}>
+            ← {t('triage.back_to_jobs', { defaultValue: 'Back to listings' })}
           </Link>
-        }
-      />
-
-      {/* Filters + bulk actions bar */}
-      <div className="emp-apps-toolbar">
-        <div className="emp-apps-toolbar__left">
-          <span className="emp-apps-toolbar__label">Filtrează după status:</span>
-          <div className="emp-apps-filter-group">
-            {STATUS_FILTERS.map((f) => (
-              <button
-                key={f.key}
-                className={`emp-chip${statusFilter === f.key ? ' emp-chip--active' : ''}`}
-                onClick={() => setStatusFilter(f.key)}
-              >
-                {f.label}
-              </button>
-            ))}
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px' }}>
+            <h1 style={{ fontSize: '1.45rem', fontWeight: 700, color: '#111827', margin: 0, letterSpacing: '-0.02em' }}>
+              {job?.title || t('employerApplications.page_title', { defaultValue: 'Job applications' })}
+            </h1>
+            <span
+              style={{
+                fontSize: '0.78rem',
+                fontWeight: 600,
+                padding: '3px 10px',
+                borderRadius: '999px',
+                backgroundColor: '#ecfdf5',
+                color: '#047857',
+                border: '1px solid #a7f3d0',
+              }}
+            >
+              {t('employerApplications.applicants_count', {
+                count: atsStats.total,
+                defaultValue: `${atsStats.total} applicants`,
+              })}
+            </span>
           </div>
+          {job && (
+            <p style={{ fontSize: '0.84rem', color: '#6b7280', margin: '4px 0 0' }}>
+              {[job.companies?.name, [job.city, job.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}
+            </p>
+          )}
         </div>
 
-        {filtered.length > 0 && (
-          <div className="emp-apps-toolbar__right">
-            {selectedIds.size > 0 ? (
-              <div className="emp-apps-bulk">
-                <span className="emp-apps-bulk__count">{selectedIds.size} selectate</span>
-                <EmpButton variant="outline" onClick={() => setSelectedIds(new Set())}>
-                  Deselectează toate
-                </EmpButton>
-                <EmpButton variant="danger" onClick={() => handleBulkUpdate('respinsa')}>
-                  Respinge în masă
-                </EmpButton>
-                <EmpButton variant="primary" onClick={() => handleBulkUpdate('acceptata')}>
-                  Acceptă în masă
-                </EmpButton>
-              </div>
-            ) : (
-              <span className="emp-apps-toolbar__count">
-                {visibleApplications.length} aplicație{visibleApplications.length !== 1 ? 'i' : ''}
-              </span>
-            )}
-          </div>
+        {job && (
+          <Link
+            to={`/dashboard/jobs/${job.id}/edit`}
+            style={{
+              padding: '8px 14px',
+              borderRadius: '8px',
+              border: '1px solid #d1d5db',
+              backgroundColor: '#ffffff',
+              color: '#111827',
+              fontSize: '0.835rem',
+              fontWeight: 600,
+              textDecoration: 'none',
+            }}
+          >
+            {t('employerApplications.edit_job', { defaultValue: 'Edit job' })}
+          </Link>
         )}
       </div>
 
-      {filtered.length > 0 && (
-        <div className="employer-edu-toolbar">
-          <div className="employer-edu-stats">
-            <button
-              type="button"
-              className={`employer-edu-pill ${minEducation === '' ? 'employer-edu-pill--active' : ''}`}
-              onClick={() => setMinEducation('')}
-            >
-              {t('employerApplications.all_applicants', { defaultValue: 'Toți aplicanții' })} ({filtered.length})
-            </button>
-            <button
-              type="button"
-              className={`employer-edu-pill ${minEducation === 'licenta' ? 'employer-edu-pill--active' : ''}`}
-              onClick={() => setMinEducation(minEducation === 'licenta' ? '' : 'licenta')}
-            >
-              {t('employerApplications.bachelor_plus', { defaultValue: 'Licență+' })} ({bachelorOrHigherCount})
-            </button>
-            <button
-              type="button"
-              className={`employer-edu-pill ${minEducation === 'master' ? 'employer-edu-pill--active' : ''}`}
-              onClick={() => setMinEducation(minEducation === 'master' ? '' : 'master')}
-            >
-              {t('employerApplications.master_plus', { defaultValue: 'Master+' })} ({masterOrHigherCount})
-            </button>
+      {/* Statistici ATS despre aplicanți */}
+      <section
+        aria-label={t('ats.stats_section', { defaultValue: 'Applicant statistics' })}
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
+          gap: '12px',
+          marginBottom: '16px',
+        }}
+      >
+        <div style={statCardStyle}>
+          <div style={statLabelStyle}>{t('ats.stat_total', { defaultValue: 'Total candidates' })}</div>
+          <div style={statValueStyle}>{atsStats.total}</div>
+          <div style={statSubStyle}>
+            {t('ats.stat_new_breakdown', {
+              unreviewed: atsStats.counts.noua,
+              defaultValue: `${atsStats.counts.noua} unreviewed`,
+            })}
           </div>
+        </div>
 
-          <div className="employer-edu-controls">
-            <select
-              className="profile-input"
-              value={minEducation}
-              onChange={(e) => setMinEducation(e.target.value)}
-              aria-label={t('employerApplications.min_education_label', { defaultValue: 'Nivel minim studii' })}
-            >
-              <option value="">{t('employerApplications.filter_edu_all', { defaultValue: 'Nivel studii: Oricare' })}</option>
-              {EDUCATION_LEVELS.filter((lvl) => lvl.rank > 0).map((lvl) => (
-                <option key={lvl.value} value={lvl.value}>
-                  {t('employerApplications.min_edu_option', {
-                    level: t(lvl.key, { defaultValue: lvl.fallback }),
-                    defaultValue: `Minim: ${t(lvl.key, { defaultValue: lvl.fallback })}`,
-                  })}
-                </option>
-              ))}
-            </select>
-
-            <select
-              className="profile-input"
-              value={sortOrder}
-              onChange={(e) => setSortOrder(e.target.value)}
-              aria-label={t('employerApplications.sort_label', { defaultValue: 'Sortare aplicanți' })}
-            >
-              <option value="newest">{t('employerApplications.sort_newest', { defaultValue: 'Cele mai noi aplicații' })}</option>
-              <option value="education_desc">{t('employerApplications.sort_education', { defaultValue: 'Nivel studii (descrescător)' })}</option>
-            </select>
+        <div style={statCardStyle}>
+          <div style={statLabelStyle}>{t('ats.stat_reviewed_rate', { defaultValue: 'Screening progress' })}</div>
+          <div style={statValueStyle}>{atsStats.reviewedPercent}%</div>
+          <div style={statSubStyle}>
+            {t('ats.stat_reviewed_sub', {
+              reviewed: atsStats.reviewedCount,
+              total: atsStats.total,
+              defaultValue: `${atsStats.reviewedCount} of ${atsStats.total} reviewed`,
+            })}
           </div>
+        </div>
+
+        <div style={statCardStyle}>
+          <div style={statLabelStyle}>{t('ats.stat_avg_match', { defaultValue: 'Avg. ATS skill match' })}</div>
+          <div style={statValueStyle}>{atsStats.avgMatch}%</div>
+          <div style={statSubStyle}>
+            {t('ats.stat_strong_matches', {
+              count: atsStats.strongMatches,
+              defaultValue: `${atsStats.strongMatches} strong matches (≥70%)`,
+            })}
+          </div>
+        </div>
+
+        <div style={statCardStyle}>
+          <div style={statLabelStyle}>{t('ats.stat_shortlisted', { defaultValue: 'Shortlisted pipeline' })}</div>
+          <div style={statValueStyle}>{atsStats.shortlisted}</div>
+          <div style={statSubStyle}>
+            {t('ats.stat_shortlisted_sub', {
+              interview: atsStats.counts.interviu,
+              accepted: atsStats.counts.acceptata,
+              defaultValue: `${atsStats.counts.interviu} interview · ${atsStats.counts.acceptata} accepted`,
+            })}
+          </div>
+        </div>
+      </section>
+
+      {error && (
+        <div role="alert" style={{ backgroundColor: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b', padding: '12px 16px', borderRadius: '8px', fontSize: '0.875rem', marginBottom: '16px' }}>
+          {error}
         </div>
       )}
 
-      {visibleApplications.length === 0 ? (
-        <EmpCard className="emp-apps-empty-card">
-          <EmpEmptyState
-            title="Nu există aplicații"
-            description={
-              statusFilter === 'all'
-                ? 'Nu există nicio aplicare pentru acest job momentan.'
-                : `Nu există aplicații cu statusul "${STATUS_FILTERS.find((f) => f.key === statusFilter)?.label}".`
-            }
-            actionLabel="Înapoi la Joburi"
-            actionTo="/dashboard/jobs"
-            icon="applications"
-            tone="muted"
+      {/* Bară extinsă de filtre ATS */}
+      <section
+        aria-label={t('ats.filters_section', { defaultValue: 'Applicant filters' })}
+        style={{
+          backgroundColor: '#ffffff',
+          border: '1px solid #e5e7eb',
+          borderRadius: '10px',
+          padding: '14px 16px',
+          marginBottom: '16px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '12px',
+        }}
+      >
+        {/* Rând 1: Tab-uri etapă + Sortare */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
+            {['all', ...ALL_STAGES].map((st) => {
+              const active = statusFilter === st
+              const label =
+                st === 'all'
+                  ? t('triage.filter_all', { defaultValue: 'All' })
+                  : t(`triage.status_${st}`, { defaultValue: st })
+              return (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setStatusFilter(st)}
+                  style={{
+                    padding: '5px 10px',
+                    borderRadius: '7px',
+                    border: active ? '1px solid #059669' : '1px solid #e5e7eb',
+                    backgroundColor: active ? '#059669' : '#f9fafb',
+                    color: active ? '#ffffff' : '#374151',
+                    fontSize: '0.79rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {label} ({atsStats.counts[st] ?? 0})
+                </button>
+              )
+            })}
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            {activeAdvancedFiltersCount > 0 && (
+              <button
+                type="button"
+                onClick={resetAllFilters}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: '#059669',
+                  fontSize: '0.79rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                {t('jobBoard.reset_filters', { defaultValue: 'Reset filters' })} ({activeAdvancedFiltersCount})
+              </button>
+            )}
+
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              aria-label={t('jobBoard.sort_by', { defaultValue: 'Sort by' })}
+              style={compactSelectStyle}
+            >
+              <option value="match_desc">{t('ats.sort_match', { defaultValue: 'Sort: Best ATS match' })}</option>
+              <option value="newest">{t('employerApplications.sort_newest', { defaultValue: 'Sort: Newest first' })}</option>
+              <option value="exp_desc">{t('ats.sort_experience', { defaultValue: 'Sort: Highest experience' })}</option>
+              <option value="oldest">{t('employerApplications.sort_oldest', { defaultValue: 'Sort: Oldest first' })}</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Rând 2: Căutare + 6 filtre ATS structurate */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: '8px' }}>
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={t('employerApplications.search_placeholder', { defaultValue: 'Search name, skill, role...' })}
+            style={{
+              padding: '6px 10px',
+              borderRadius: '7px',
+              border: '1px solid #d1d5db',
+              fontSize: '0.8rem',
+              gridColumn: 'span 2',
+            }}
           />
-        </EmpCard>
+
+          <select
+            value={minMatchFilter}
+            onChange={(e) => setMinMatchFilter(Number(e.target.value))}
+            aria-label={t('ats.filter_match', { defaultValue: 'ATS skill match' })}
+            style={compactSelectStyle}
+          >
+            <option value={0}>{t('ats.match_any', { defaultValue: 'ATS Match: Any' })}</option>
+            <option value={25}>{t('ats.match_min', { percent: 25, defaultValue: 'Match ≥ 25%' })}</option>
+            <option value={50}>{t('ats.match_min', { percent: 50, defaultValue: 'Match ≥ 50%' })}</option>
+            <option value={75}>{t('ats.match_min', { percent: 75, defaultValue: 'Match ≥ 75%' })}</option>
+          </select>
+
+          <select
+            value={experienceFilter}
+            onChange={(e) => setExperienceFilter(e.target.value)}
+            aria-label={t('employerApplications.experience_filter', { defaultValue: 'Experience level' })}
+            style={compactSelectStyle}
+          >
+            <option value="all">{t('employerApplications.exp_any', { defaultValue: 'Experience: Any' })}</option>
+            <option value="fara experienta">{t('jobBoard.no_experience', { defaultValue: 'No experience' })}</option>
+            <option value="entry">{t('jobBoard.entry', { defaultValue: 'Entry-level' })}</option>
+            <option value="mid">{t('jobBoard.mid', { defaultValue: 'Mid-level' })}</option>
+            <option value="senior">{t('jobBoard.senior', { defaultValue: 'Senior' })}</option>
+          </select>
+
+          <select
+            value={educationFilter}
+            onChange={(e) => setEducationFilter(e.target.value)}
+            aria-label={t('employerApplications.education_filter', { defaultValue: 'Education level' })}
+            style={compactSelectStyle}
+          >
+            <option value="all">{t('employerApplications.edu_any', { defaultValue: 'Education: Any' })}</option>
+            <option value="bachelor">{t('employerApplications.edu_bachelor', { defaultValue: "Bachelor's" })}</option>
+            <option value="master">{t('employerApplications.edu_master', { defaultValue: "Master's" })}</option>
+            <option value="phd">{t('employerApplications.edu_phd', { defaultValue: 'PhD' })}</option>
+          </select>
+
+          <select
+            value={availabilityFilter}
+            onChange={(e) => setAvailabilityFilter(e.target.value)}
+            aria-label={t('ats.filter_availability', { defaultValue: 'Availability' })}
+            style={compactSelectStyle}
+          >
+            <option value="all">{t('ats.avail_any', { defaultValue: 'Availability: Any' })}</option>
+            <option value="imediat">{t('profile.avail_immediate', { defaultValue: 'Immediate' })}</option>
+            <option value="2_saptamani">{t('profile.avail_2_weeks', { defaultValue: '2 weeks notice' })}</option>
+            <option value="30_zile">{t('profile.avail_30_days', { defaultValue: '30 days notice' })}</option>
+            <option value="explorez">{t('profile.avail_exploring', { defaultValue: 'Open to offers' })}</option>
+          </select>
+
+          <select
+            value={languageFilter}
+            onChange={(e) => setLanguageFilter(e.target.value)}
+            aria-label={t('ats.filter_language', { defaultValue: 'Language' })}
+            style={compactSelectStyle}
+          >
+            <option value="all">{t('ats.lang_any', { defaultValue: 'Language: Any' })}</option>
+            {dynamicFilterOptions.languages.map((lang) => (
+              <option key={lang} value={lang}>{lang}</option>
+            ))}
+          </select>
+
+          <select
+            value={cityFilter}
+            onChange={(e) => setCityFilter(e.target.value)}
+            aria-label={t('ats.filter_city', { defaultValue: 'City' })}
+            style={compactSelectStyle}
+          >
+            <option value="all">{t('ats.city_any', { defaultValue: 'City: Any' })}</option>
+            {dynamicFilterOptions.cities.map((c) => (
+              <option key={c} value={c}>{c}</option>
+            ))}
+          </select>
+        </div>
+
+        {/* Rând 3: Filtre rapide booleene ATS */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '18px', fontSize: '0.8rem', color: '#374151' }}>
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            <input
+              type="checkbox"
+              checked={onlyWithLinks}
+              onChange={(e) => setOnlyWithLinks(e.target.checked)}
+            />
+            <span>{t('ats.filter_has_links', { defaultValue: 'Has LinkedIn / GitHub / Portfolio' })}</span>
+          </label>
+
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            <input
+              type="checkbox"
+              checked={onlyWithCoverLetter}
+              onChange={(e) => setOnlyWithCoverLetter(e.target.checked)}
+            />
+            <span>{t('ats.filter_has_cover_letter', { defaultValue: 'Includes cover letter' })}</span>
+          </label>
+        </div>
+      </section>
+
+      {/* Lista compactă de aplicanți */}
+      {filteredApplications.length === 0 ? (
+        <div
+          style={{
+            backgroundColor: '#ffffff',
+            border: '1px solid #e5e7eb',
+            borderRadius: '10px',
+            padding: '44px 24px',
+            textAlign: 'center',
+          }}
+        >
+          <h3 style={{ fontSize: '0.98rem', fontWeight: 700, color: '#111827', margin: '0 0 6px' }}>
+            {t('triage.empty_title', { defaultValue: 'No applications match your filters' })}
+          </h3>
+          <p style={{ fontSize: '0.85rem', color: '#6b7280', margin: 0 }}>
+            {t('triage.empty_desc', { defaultValue: 'Try adjusting the filters above or check another pipeline stage.' })}
+          </p>
+        </div>
       ) : (
-        <div className="emp-apps-list">
-          {visibleApplications.map((app) => {
-            const highestEdu = getHighestEducation(app.profiles?.education)
-            const highestEduLabel = highestEdu ? getEducationLevelLabel(highestEdu.level, t) : ''
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          {filteredApplications.map((app) => {
+            const cand = app.profiles || {}
+            const fullName =
+              [cand.first_name, cand.last_name].filter(Boolean).join(' ') ||
+              cand.username ||
+              t('employerApplications.unnamed_candidate', { defaultValue: 'Candidate' })
+            const initials = fullName
+              .split(' ')
+              .map((p) => p[0])
+              .join('')
+              .slice(0, 2)
+              .toUpperCase()
+
+            const skills = Array.isArray(cand.skills) ? cand.skills : []
+            const matchedSet = new Set(app._match.matched.map((s) => s.toLowerCase()))
+            const education = Array.isArray(cand.education) ? cand.education : []
+            const languages = Array.isArray(cand.languages) ? cand.languages : []
+            const experience = Array.isArray(cand.work_experience) ? cand.work_experience : []
+            const topEdu = education[0]
+            const topEduBadge = topEdu ? getEducationLevelLabel(topEdu.level, t) || topEdu.degree : null
+            const isExpanded = expandedIds.has(app.id)
+
+            // Butonul X este activ doar dacă statusul este 'acceptata' sau 'respinsa'
+            const canDismiss = app.status === 'acceptata' || app.status === 'respinsa'
+            const showStatusBadge = app.status !== 'noua'
+            const badgeStyle = STATUS_BADGE_STYLES[app.status] || STATUS_BADGE_STYLES.vizualizata
+
             return (
-            <EmpCard key={app.id} className="emp-app-card">
-              <div className="emp-app__header">
-                <div className="emp-app__select">
-                  <input
-                    type="checkbox"
-                    checked={selectedIds.has(app.id)}
-                    onChange={() => {
-                      const next = new Set(selectedIds)
-                      if (next.has(app.id)) next.delete(app.id)
-                      else next.add(app.id)
-                      setSelectedIds(next)
+              <article
+                key={app.id}
+                style={{
+                  position: 'relative',
+                  backgroundColor: '#ffffff',
+                  border: '1px solid #e5e7eb',
+                  borderRadius: '10px',
+                  padding: '14px 40px 14px 18px',
+                }}
+              >
+                {/* Buton X în dreapta-sus (blocat până la Accepted / Rejected) */}
+                <button
+                  type="button"
+                  disabled={!canDismiss}
+                  onClick={() => handleDismissCard(app)}
+                  title={
+                    canDismiss
+                      ? t('ats.dismiss_enabled_tip', { defaultValue: 'Remove resolved candidate from list' })
+                      : t('ats.dismiss_disabled_tip', { defaultValue: 'Available only after setting status to Accepted or Rejected' })
+                  }
+                  aria-label={t('ats.dismiss_label', { defaultValue: 'Dismiss candidate' })}
+                  style={{
+                    position: 'absolute',
+                    top: '10px',
+                    right: '10px',
+                    width: '24px',
+                    height: '24px',
+                    borderRadius: '6px',
+                    border: '1px solid transparent',
+                    backgroundColor: 'transparent',
+                    color: canDismiss ? '#6b7280' : '#d1d5db',
+                    fontSize: '15px',
+                    fontWeight: 700,
+                    lineHeight: 1,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: 0,
+                  }}
+                >
+                  ×
+                </button>
+
+                {/* Rândul compact principal (fără checkbox, fără butoane New / Viewed) */}
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '11px', minWidth: 0, flex: 1 }}>
+                    <div
+                      style={{
+                        width: '36px',
+                        height: '36px',
+                        borderRadius: '8px',
+                        backgroundColor: '#ecfdf5',
+                        color: '#047857',
+                        fontWeight: 700,
+                        fontSize: '0.85rem',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                      }}
+                    >
+                      {initials}
+                    </div>
+
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }}>
+                        <span style={{ fontSize: '0.95rem', fontWeight: 700, color: '#111827' }}>
+                          {fullName}
+                        </span>
+
+                        <span
+                          style={{
+                            fontSize: '0.7rem',
+                            fontWeight: 600,
+                            padding: '1px 7px',
+                            borderRadius: '999px',
+                            backgroundColor: '#f3f4f6',
+                            color: '#374151',
+                          }}
+                        >
+                          {experienceLabel(app._expKey)}
+                        </span>
+
+                        {topEduBadge && (
+                          <span
+                            style={{
+                              fontSize: '0.7rem',
+                              fontWeight: 600,
+                              padding: '1px 7px',
+                              borderRadius: '999px',
+                              backgroundColor: '#eff6ff',
+                              color: '#1d4ed8',
+                            }}
+                          >
+                            {topEduBadge}
+                          </span>
+                        )}
+
+                        {app._match.percent > 0 && (
+                          <span
+                            title={app._match.matched.join(', ')}
+                            style={{
+                              fontSize: '0.7rem',
+                              fontWeight: 700,
+                              padding: '1px 7px',
+                              borderRadius: '999px',
+                              backgroundColor: app._match.percent >= 70 ? '#ecfdf5' : '#fefce8',
+                              color: app._match.percent >= 70 ? '#047857' : '#a16207',
+                              border: app._match.percent >= 70 ? '1px solid #a7f3d0' : '1px solid #fef08a',
+                            }}
+                          >
+                            {t('jobBoardExtras.skill_match', { percent: app._match.percent })}
+                          </span>
+                        )}
+
+                        {/* Metadata status: apare doar după ce a fost vizualizată (Viewed) sau mutată în Interview/Accepted/Rejected */}
+                        {showStatusBadge && (
+                          <span
+                            style={{
+                              fontSize: '0.7rem',
+                              fontWeight: 600,
+                              padding: '1px 7px',
+                              borderRadius: '999px',
+                              backgroundColor: badgeStyle.bg,
+                              color: badgeStyle.color,
+                              border: `1px solid ${badgeStyle.border}`,
+                            }}
+                          >
+                            {t(`triage.status_${app.status}`, { defaultValue: app.status })}
+                          </span>
+                        )}
+                      </div>
+
+                      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px 12px', fontSize: '0.78rem', color: '#6b7280', marginTop: '3px' }}>
+                        <span>{formatAppliedDate(app.created_at)}</span>
+                        {(cand.city || cand.country) && (
+                          <span>• {[cand.city, cand.country].filter(Boolean).join(', ')}</span>
+                        )}
+                        {cand.availability && (
+                          <span>• {availabilityLabel(cand.availability)}</span>
+                        )}
+                        {skills.length > 0 && (
+                          <span style={{ color: '#374151', fontWeight: 500 }}>
+                            • {skills.slice(0, 3).join(', ')}{skills.length > 3 ? ` +${skills.length - 3}` : ''}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Acțiuni decizie: Interview, Accepted, Rejected + See more */}
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                      {DECISION_STAGES.map((st) => {
+                        const isCurrent = app.status === st
+                        return (
+                          <button
+                            key={st}
+                            type="button"
+                            onClick={() => handleUpdateStatus(app.id, st)}
+                            style={{
+                              padding: '4px 10px',
+                              borderRadius: '6px',
+                              fontSize: '0.75rem',
+                              fontWeight: isCurrent ? 700 : 500,
+                              border: isCurrent ? '1.5px solid #059669' : '1px solid #d1d5db',
+                              backgroundColor: isCurrent ? '#ecfdf5' : '#ffffff',
+                              color: isCurrent ? '#047857' : '#374151',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            {t(`triage.status_${st}`, { defaultValue: st })}
+                          </button>
+                        )
+                      })}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleToggleExpand(app)}
+                      aria-expanded={isExpanded}
+                      style={{
+                        padding: '5px 11px',
+                        borderRadius: '6px',
+                        border: '1px solid #d1d5db',
+                        backgroundColor: isExpanded ? '#f3f4f6' : '#ffffff',
+                        color: '#111827',
+                        fontSize: '0.78rem',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {isExpanded
+                        ? `${t('jobBoard.see_less', { defaultValue: 'See less' })} ▴`
+                        : `${t('jobBoard.see_more', { defaultValue: 'See more' })} ▾`}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Detalii extinse ATS (la click pe See more -> marchează automat Viewed) */}
+                {isExpanded && (
+                  <div
+                    style={{
+                      marginTop: '14px',
+                      paddingTop: '14px',
+                      borderTop: '1px solid #f3f4f6',
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))',
+                      gap: '18px',
                     }}
-                  />
-                </div>
-                <div className="emp-app__info">
-                  <div className="emp-app__name">
-                    {app.profiles?.first_name} {app.profiles?.last_name}
-                    {highestEduLabel && (
-                      <span className="edu-level-badge" title={highestEdu?.degree || highestEdu?.school || ''} style={{ marginLeft: '8px' }}>
-                        {highestEduLabel}
-                      </span>
-                    )}
-                  </div>
-                  <div className="emp-app__applied">
-                    Aplicat la: {formatDate(app.created_at)}
-                  </div>
-                </div>
-                <EmpStatusBadge
-                  status={app.status === 'noua' ? 'pending' : app.status === 'acceptata' ? 'verified' : app.status === 'respinsa' ? 'rejected' : 'suspended'}
-                  label={app.status}
-                  size="sm"
-                />
-              </div>
+                  >
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.83rem' }}>
+                      {cand.about_me && (
+                        <p style={{ margin: 0, color: '#374151', lineHeight: 1.55 }}>{cand.about_me}</p>
+                      )}
 
-              {app.cover_letter && (
-                <div className="emp-app__cover">
-                  <strong>Mesajul candidatului:</strong>
-                  <p className="emp-app__cover-text">{app.cover_letter}</p>
-                </div>
-              )}
-
-              {app.cv_type !== 'pdf' && app.profiles?.about_me && (
-                <div className="emp-app__about">
-                  <strong>Despre candidat:</strong> {app.profiles.about_me}
-                </div>
-              )}
-
-              {app.cv_type !== 'pdf' && (() => {
-                const p = app.profiles || {}
-                const location = [p.city, p.country].filter(Boolean).join(', ')
-                const availabilityLabels = {
-                  imediat: 'Disponibil imediat',
-                  '2_saptamani': 'Preaviz 2 săptămâni',
-                  '30_zile': 'Preaviz 30 zile',
-                  explorez: 'Deschis la oferte',
-                }
-                const workModeLabels = { remote: 'Remote', hybrid: 'Hybrid', 'on-site': 'La birou' }
-                const prefs = [
-                  ...(p.preferred_work_modes || []).map((m) => workModeLabels[m] || m),
-                  ...(p.preferred_job_types || []),
-                ]
-                const hasInfo = location || p.phone || p.availability || prefs.length || p.linkedin_url || p.github_url || p.portfolio_url
-                if (!hasInfo) return null
-                return (
-                  <div className="emp-app__section emp-app__contact">
-                    <div className="emp-app__section-title">Informații de contact & preferințe</div>
-                    <div className="emp-app__contact-grid">
-                      {location && <div><strong>Locație:</strong> {location}</div>}
-                      {p.phone && <div><strong>Telefon:</strong> <a href={`tel:${p.phone}`}>{p.phone}</a></div>}
-                      {p.availability && <div><strong>Disponibilitate:</strong> {availabilityLabels[p.availability] || p.availability}</div>}
-                      {prefs.length > 0 && (
-                        <div className="emp-app__pills" style={{ marginTop: '6px' }}>
-                          {prefs.map((label) => <span className="emp-app__pill" key={label}>{label}</span>)}
+                      {app.cover_letter && (
+                        <div>
+                          <div style={microLabelStyle}>{t('employerApplications.cover_letter', { defaultValue: 'Cover letter' })}</div>
+                          <p style={{ margin: '3px 0 0', color: '#374151', whiteSpace: 'pre-line', lineHeight: 1.5 }}>{app.cover_letter}</p>
                         </div>
                       )}
-                    </div>
-                    {(p.linkedin_url || p.github_url || p.portfolio_url) && (
-                      <div className="emp-app__pills" style={{ marginTop: '8px' }}>
-                        {p.linkedin_url && <a href={p.linkedin_url} target="_blank" rel="noopener noreferrer" className="emp-app__pill emp-app__proj-link">LinkedIn</a>}
-                        {p.github_url && <a href={p.github_url} target="_blank" rel="noopener noreferrer" className="emp-app__pill emp-app__proj-link">GitHub</a>}
-                        {p.portfolio_url && <a href={p.portfolio_url} target="_blank" rel="noopener noreferrer" className="emp-app__pill emp-app__proj-link">Portofoliu</a>}
-                      </div>
-                    )}
-                  </div>
-                )
-              })()}
 
-              {app.cv_type !== 'pdf' && app.profiles?.skills && app.profiles.skills.length > 0 && (
-                <div className="emp-app__section">
-                  <div className="emp-app__section-title">Abilități</div>
-                  <div className="emp-app__pills">
-                    {app.profiles.skills.map(skillPill)}
-                  </div>
-                </div>
-              )}
-
-              {app.cv_type !== 'pdf' && app.profiles?.languages && app.profiles.languages.length > 0 && (
-                <div className="emp-app__section">
-                  <div className="emp-app__section-title">Limbi străine</div>
-                  <div className="emp-app__pills">
-                    {app.profiles.languages.map((lang, idx) => (
-                      <span className="emp-app__pill" key={idx}>
-                        {lang.language} - {lang.level}
-                        {lang.certificate_url && (
-                          <a href={lang.certificate_url} target="_blank" rel="noopener noreferrer" className="emp-app__cert-link">
-                            Certificat
-                          </a>
-                        )}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {app.cv_type !== 'pdf' && app.profiles?.work_experience && app.profiles.work_experience.length > 0 && (
-                <div className="emp-app__section">
-                  <div className="emp-app__section-title">Experiență Profesională</div>
-                  <div className="emp-app__experience-list">
-                    {app.profiles.work_experience.map((work, idx) => (
-                      <div key={idx} className="emp-app__experience-item">
-                        <div className="emp-app__exp-role">{work.role}</div>
-                        <div className="emp-app__exp-company">
-                          {work.company} | {formatProfileMonth(work.start_date)} -{' '}
-                          {work.is_current === true ||
-                          (work.is_current === undefined && !work.end_date)
-                            ? 'Prezent'
-                            : formatProfileMonth(work.end_date)}
+                      {skills.length > 0 && (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
+                          {skills.map((skill, idx) => {
+                            const isMatched = matchedSet.has(skill.toLowerCase())
+                            return (
+                              <span
+                                key={idx}
+                                style={{
+                                  fontSize: '0.73rem',
+                                  fontWeight: isMatched ? 600 : 500,
+                                  padding: '2px 8px',
+                                  borderRadius: '5px',
+                                  backgroundColor: isMatched ? '#ecfdf5' : '#f3f4f6',
+                                  color: isMatched ? '#047857' : '#1f2937',
+                                  border: isMatched ? '1px solid #a7f3d0' : '1px solid transparent',
+                                }}
+                              >
+                                {isMatched ? `✓ ${skill}` : skill}
+                              </span>
+                            )
+                          })}
                         </div>
-                        {work.description && (
-                          <div className="emp-app__exp-desc">{work.description}</div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {app.cv_type !== 'pdf' && app.profiles?.education && app.profiles.education.length > 0 && (
-                <div className="emp-app__section">
-                  <div className="emp-app__section-title">EducaÈ›ie</div>
-                  <div className="emp-app__education-list">
-                    {app.profiles.education.map((edu, idx) => {
-                      const levelLabel = getEducationLevelLabel(edu.level, t)
-                      return (
-                        <div key={idx} className="emp-app__education-item">
-                          <div className="emp-app__edu-degree">
-                            {edu.degree || edu.school}
-                            {levelLabel && <span className="edu-level-badge" style={{ marginLeft: '8px' }}>{levelLabel}</span>}
-                          </div>
-                          <div className="emp-app__edu-school">
-                            {[edu.degree ? edu.school : '', `${edu.start_year || '?'} - ${edu.end_year || '?'}`].filter(Boolean).join(' | ')}
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {app.cv_type !== 'pdf' && app.profiles?.certifications && app.profiles.certifications.length > 0 && (
-                <div className="emp-app__section">
-                  <div className="emp-app__section-title">Certificări</div>
-                  <div className="emp-app__cert-list">
-                    {app.profiles.certifications.map((cert, idx) => (
-                      <div key={idx} className="emp-app__cert-item">
-                        <div className="emp-app__cert-name">{cert.name}</div>
-                        <div className="emp-app__cert-issuer">
-                          {cert.issuer} | {cert.year || '?'}
-                          {cert.certificate_url && (
-                            <a href={cert.certificate_url} target="_blank" rel="noopener noreferrer" className="emp-app__cert-link">
-                              Vezi certificatul
-                            </a>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {app.cv_type !== 'pdf' && app.profiles?.projects && app.profiles.projects.length > 0 && (
-                <div className="emp-app__section">
-                  <div className="emp-app__section-title">Proiecte Personale</div>
-                  <div className="emp-app__project-list">
-                    {app.profiles.projects.map((proj, idx) => (
-                      <div key={idx} className="emp-app__project-item">
-                        <div className="emp-app__proj-title">{proj.title}</div>
-                        {(proj.start_date || proj.end_date || proj.is_ongoing) && (
-                          <div className="emp-app__proj-date">
-                            {formatProfileMonth(proj.start_date)} -{' '}
-                            {proj.is_ongoing ? 'În desfășurare' : formatProfileMonth(proj.end_date)}
-                          </div>
-                        )}
-                        {proj.technologies && (
-                          <div className="emp-app__proj-tech">{proj.technologies}</div>
-                        )}
-                        {proj.link && (
-                          <a href={proj.link} target="_blank" rel="noopener noreferrer" className="emp-app__proj-link">
-                            {proj.link}
-                          </a>
-                        )}
-                        {proj.description && (
-                          <div className="emp-app__proj-desc">{proj.description}</div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Applications use digital profile only; legacy PDF download removed */}
-
-              <div className="emp-app__actions">
-                {/* Status actions */}
-                <div className="emp-app__status-actions">
-                  {rejectingId === app.id ? (
-                    <div className="emp-app__reject-form">
-                      <label className="emp-app__reject-label">
-                        Motiv de respingere (opțional — candidatul îl va vedea):
-                      </label>
-                      <textarea
-                        className="emp-app__reject-textarea"
-                        value={rejectReason}
-                        onChange={(e) => setRejectReason(e.target.value)}
-                        rows={3}
-                        placeholder="Ex: Poziția a fost ocupată intern, Nu corespunde nivelului de experiență cerut..."
-                      />
-                      <div className="emp-app__reject-actions">
-                        <EmpButton variant="danger" onClick={() => handleUpdateStatus(app.id, 'respinsa', rejectReason || null)}>
-                          Confirmă Respingerea
-                        </EmpButton>
-                        <EmpButton variant="ghost" onClick={() => { setRejectingId(null); setRejectReason('') }}>
-                          Anulează
-                        </EmpButton>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="emp-app__status-buttons">
-                      <EmpButton variant="ghost" onClick={() => handleUpdateStatus(app.id, 'vizualizata')}>
-                        Marchează Vizualizată
-                      </EmpButton>
-                      <EmpButton variant="primary" onClick={() => handleUpdateStatus(app.id, 'acceptata')}>
-                        Acceptă Candidat
-                      </EmpButton>
-                      <EmpButton variant="danger" onClick={() => setRejectingId(app.id)}>
-                        Respinge
-                      </EmpButton>
-                      {app.status === 'acceptata' && (
-                        <EmpButton variant="outline" onClick={() => setSchedulingAppId(app.id)}>
-                          🗓️ Programează Interviu
-                        </EmpButton>
                       )}
-                    </div>
-                  )}
-                </div>
 
-                {/* Interview scheduling modal (inline card) */}
-                {schedulingAppId === app.id && (
-                  <EmpCard className="emp-app__schedule-card">
-                    <div className="emp-app__schedule">
-                      <h3 className="emp-app__schedule-title">Programează un interviu</h3>
-                      <div className="emp-app__schedule-fields">
-                        <div className="emp-app__field">
-                          <label className="emp-app__field-label">Dată și Oră *</label>
-                          <input
-                            type="datetime-local"
-                            value={interviewDate}
-                            onChange={(e) => setInterviewDate(e.target.value)}
-                            className="emp-app__field-input"
-                          />
-                        </div>
-                        <div className="emp-app__field">
-                          <label className="emp-app__field-label">Locație / Link (Meet/Zoom)</label>
-                          <input
-                            type="text"
-                            placeholder="https://meet.google.com/..."
-                            value={interviewLink}
-                            onChange={(e) => setInterviewLink(e.target.value)}
-                            className="emp-app__field-input"
-                          />
-                        </div>
-                        <div className="emp-app__field">
-                          <label className="emp-app__field-label">Mesaj Opțional</label>
-                          <textarea
-                            rows={3}
-                            value={interviewMsg}
-                            onChange={(e) => setInterviewMsg(e.target.value)}
-                            placeholder="Te invit la un scurt interviu video..."
-                            className="emp-app__field-textarea"
-                          />
-                        </div>
-                      </div>
-                      <div className="emp-app__schedule-actions">
-                        <EmpButton variant="primary" onClick={() => handleScheduleInterview(app.id, app.candidate_id)}>
-                          Trimite Invitația
-                        </EmpButton>
-                        <EmpButton variant="ghost" onClick={() => { setSchedulingAppId(null); setInterviewDate(''); setInterviewLink(''); setInterviewMsg('') }}>
-                          Anulează
-                        </EmpButton>
-                      </div>
-                    </div>
-                  </EmpCard>
-                )}
-
-                {/* Active interviews */}
-                {app.interviews && app.interviews.length > 0 && (
-                  <div className="emp-app__interviews">
-                    <div className="emp-app__section-title">Interviuri</div>
-                    {app.interviews.map((int) => (
-                      <div key={int.id} className="emp-app__interview-item">
-                        <div className="emp-app__interview-header">
-                          <strong>Interviu: {formatDate(int.scheduled_at)}</strong>
-                          <span className={`emp-app__interview-status ${int.status}`}>{int.status}</span>
-                        </div>
-                        {int.meeting_link && (
-                          <div className="emp-app__interview-link">
-                            <strong>Link:</strong> <a href={int.meeting_link} target="_blank" rel="noopener noreferrer">{int.meeting_link}</a>
+                      {experience.length > 0 && (
+                        <div>
+                          <div style={{ ...microLabelStyle, marginBottom: '4px' }}>
+                            {t('profile.nav.experience', { defaultValue: 'Work experience' })}
                           </div>
+                          {experience.map((exp, idx) => (
+                            <div key={idx} style={{ marginBottom: '6px' }}>
+                              <div style={{ fontWeight: 600, color: '#111827' }}>
+                                {exp.role} · <span style={{ color: '#4b5563', fontWeight: 500 }}>{exp.company}</span>
+                              </div>
+                              {exp.description && (
+                                <p style={{ margin: '2px 0 0', color: '#6b7280', fontSize: '0.8rem' }}>{exp.description}</p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {education.length > 0 && (
+                        <div>
+                          <div style={{ ...microLabelStyle, marginBottom: '3px' }}>
+                            {t('profile.nav.education', { defaultValue: 'Education' })}
+                          </div>
+                          {education.map((edu, idx) => (
+                            <div key={idx} style={{ color: '#374151' }}>
+                              <strong>{edu.degree || edu.school}</strong>
+                              {edu.degree && edu.school ? ` · ${edu.school}` : ''}
+                              {(edu.start_year || edu.end_year) ? ` (${edu.start_year || '?'} – ${edu.end_year || '?'})` : ''}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {languages.length > 0 && (
+                        <div style={{ color: '#374151' }}>
+                          <span style={microLabelStyle}>{t('profile.languages', { defaultValue: 'Languages' })}: </span>
+                          {languages.map((l) => `${l.language} (${l.level})`).join(', ')}
+                        </div>
+                      )}
+
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', paddingTop: '4px' }}>
+                        {cand.phone && <span style={{ color: '#374151' }}>{cand.phone}</span>}
+                        {cand.username && (
+                          <Link to={`/p/${cand.username}`} target="_blank" style={{ color: '#059669', fontWeight: 600, textDecoration: 'none' }}>
+                            {t('triage.view_profile', { defaultValue: 'View full profile' })} ↗
+                          </Link>
                         )}
-                        {int.message && (
-                          <div className="emp-app__interview-message"><strong>Mesaj:</strong> {int.message}</div>
+                        {cand.linkedin_url && (
+                          <a href={cand.linkedin_url} target="_blank" rel="noopener noreferrer" style={{ color: '#059669', fontWeight: 600 }}>
+                            LinkedIn ↗
+                          </a>
+                        )}
+                        {cand.github_url && (
+                          <a href={cand.github_url} target="_blank" rel="noopener noreferrer" style={{ color: '#059669', fontWeight: 600 }}>
+                            GitHub ↗
+                          </a>
+                        )}
+                        {cand.portfolio_url && (
+                          <a href={cand.portfolio_url} target="_blank" rel="noopener noreferrer" style={{ color: '#059669', fontWeight: 600 }}>
+                            {t('profile.portfolio', { defaultValue: 'Portfolio' })} ↗
+                          </a>
                         )}
                       </div>
-                    ))}
-                  </div>
-                )}
+                    </div>
 
-                {app.status === 'acceptata' && app.profiles && (
-                  <div className="emp-app__chat">
-                    <h3 className="emp-app__chat-title">Chat cu candidatul</h3>
-                    <ChatWindow applicationId={app.id} otherUser={app.profiles} />
+                    {/* Note interne echipă */}
+                    <div
+                      style={{
+                        backgroundColor: '#f9fafb',
+                        border: '1px solid #f3f4f6',
+                        borderRadius: '8px',
+                        padding: '12px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        justifyContent: 'space-between',
+                        gap: '8px',
+                      }}
+                    >
+                      <div>
+                        <label
+                          htmlFor={`notes-${app.id}`}
+                          style={{ display: 'block', ...microLabelStyle, marginBottom: '6px' }}
+                        >
+                          {t('triage.notes_label', { defaultValue: 'Internal team notes' })}
+                        </label>
+                        <textarea
+                          id={`notes-${app.id}`}
+                          rows={3}
+                          value={notesDrafts[app.id] ?? ''}
+                          onChange={(e) => setNotesDrafts((prev) => ({ ...prev, [app.id]: e.target.value }))}
+                          placeholder={t('triage.notes_placeholder', { defaultValue: 'Interview notes, availability, salary...' })}
+                          style={{
+                            width: '100%',
+                            padding: '8px 10px',
+                            fontSize: '0.8rem',
+                            border: '1px solid #d1d5db',
+                            borderRadius: '6px',
+                            backgroundColor: '#ffffff',
+                            fontFamily: 'inherit',
+                            resize: 'vertical',
+                            boxSizing: 'border-box',
+                          }}
+                        />
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '8px' }}>
+                        {savedNotesId === app.id && (
+                          <span style={{ fontSize: '0.75rem', color: '#047857', fontWeight: 600 }}>
+                            ✓ {t('triage.notes_saved', { defaultValue: 'Saved' })}
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          disabled={savingNotesId === app.id}
+                          onClick={() => handleSaveNotes(app.id)}
+                          style={{
+                            padding: '5px 11px',
+                            borderRadius: '6px',
+                            border: '1px solid #d1d5db',
+                            backgroundColor: '#ffffff',
+                            color: '#111827',
+                            fontSize: '0.76rem',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {t('triage.save_notes', { defaultValue: 'Save notes' })}
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 )}
-              </div>
-            </EmpCard>
+              </article>
             )
           })}
-          {hasMore && (
-            <div className="emp-apps-load-more">
-              <EmpButton
-                variant="outline"
-                onClick={loadMoreApplications}
-                disabled={loadingMore}
-              >
-                {loadingMore ? 'Se Ã®ncarcÄƒ...' : 'ÃŽncarcÄƒ mai multe aplicaÈ›ii'}
-              </EmpButton>
-            </div>
-          )}
         </div>
       )}
-    </EmpLayout>
+    </div>
   )
+}
+
+const statCardStyle = {
+  backgroundColor: '#ffffff',
+  border: '1px solid #e5e7eb',
+  borderRadius: '10px',
+  padding: '14px 16px',
+}
+
+const statLabelStyle = {
+  fontSize: '0.74rem',
+  fontWeight: 600,
+  textTransform: 'uppercase',
+  letterSpacing: '0.04em',
+  color: '#6b7280',
+  marginBottom: '4px',
+}
+
+const statValueStyle = {
+  fontSize: '1.35rem',
+  fontWeight: 700,
+  color: '#111827',
+  lineHeight: 1.2,
+}
+
+const statSubStyle = {
+  fontSize: '0.78rem',
+  color: '#6b7280',
+  marginTop: '4px',
+}
+
+const compactSelectStyle = {
+  padding: '6px 9px',
+  borderRadius: '7px',
+  border: '1px solid #d1d5db',
+  backgroundColor: '#ffffff',
+  fontSize: '0.8rem',
+  color: '#111827',
+}
+
+const microLabelStyle = {
+  fontSize: '0.72rem',
+  fontWeight: 700,
+  textTransform: 'uppercase',
+  letterSpacing: '0.04em',
+  color: '#6b7280',
 }

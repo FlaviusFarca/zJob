@@ -204,7 +204,11 @@
     "anywhere": "Anywhere",
     "location_unspecified": "Location not specified",
     "from": "From",
-    "up_to": "Up to"
+    "up_to": "Up to",
+    "step_select_country_title": "Next step: choose a country on the left",
+    "step_select_country_desc": "For On-site or Hybrid roles, select a country first and then choose the city.",
+    "step_select_city_title": "Choose a city in {{country}}",
+    "step_select_city_desc": "Select a city from the sidebar filter to view available positions."
   },
   "jobDetail": {
     "loading": "Loading job details...",
@@ -777,6 +781,8 @@
     "terms_liability_copy": "zJob functions as a technical intermediary and does not guarantee actual employment, nor is it responsible for the accuracy of information provided by employers or candidates."
   },
   "employerApplications": {
+    "experience_filter": "Experience level",
+    "exp_any": "Experience: Any",
     "all_applicants": "All applicants",
     "bachelor_plus": "Bachelor's+",
     "master_plus": "Master's+",
@@ -785,7 +791,30 @@
     "min_edu_option": "Minimum: {{level}}",
     "sort_label": "Sort applicants",
     "sort_newest": "Newest applications",
-    "sort_education": "Education level (highest first)"
+    "sort_education": "Education level (highest first)",
+    "page_title": "Job applications",
+    "applicants_count_one": "1 applicant",
+    "applicants_count_other": "{{count}} applicants",
+    "edit_job": "Edit job",
+    "search_placeholder": "Search name, skill, city...",
+    "education_filter": "Education level",
+    "edu_any": "Education: Any",
+    "edu_bachelor": "Bachelor's",
+    "edu_master": "Master's",
+    "edu_phd": "PhD",
+    "sort_newest": "Newest first",
+    "sort_rating": "Highest rated",
+    "sort_oldest": "Oldest first",
+    "selected_count_one": "1 selected",
+    "selected_count_other": "{{count}} selected",
+    "clear_selection": "Clear",
+    "unnamed_candidate": "Candidate",
+    "applied_on": "Applied {{date}}",
+    "location": "Location",
+    "availability": "Availability",
+    "cover_letter": "Cover letter",
+    "show_more_details": "Show experience & details",
+    "stage_label": "Recruitment stage"
   },
   "notifications": {
     "title": "Notifications",
@@ -1086,5 +1115,33 @@
     "only_with_salary": "Disclosed salary only",
     "min_salary_placeholder": "Min salary (RON)",
     "skill_match": "{{percent}}% match"
+  },
+  "ats": {
+   "stats_section": "Applicant statistics",
+   "filters_section": "Applicant filters",
+   "stat_total": "Total candidates",
+   "stat_new_breakdown": "{{unreviewed}} unreviewed",
+   "stat_reviewed_rate": "Screening progress",
+   "stat_reviewed_sub": "{{reviewed}} of {{total}} reviewed",
+   "stat_avg_match": "Avg. ATS skill match",
+   "stat_strong_matches": "{{count}} strong matches (≥70%)",
+   "stat_shortlisted": "Shortlisted pipeline",
+   "stat_shortlisted_sub": "{{interview}} interview · {{accepted}} accepted",
+   "sort_match": "Sort: Best ATS match",
+   "sort_experience": "Sort: Highest experience",
+   "filter_match": "ATS skill match",
+   "match_any": "ATS Match: Any",
+   "match_min": "Match ≥ {{percent}}%",
+   "filter_availability": "Availability",
+   "avail_any": "Availability: Any",
+   "filter_language": "Language",
+   "lang_any": "Language: Any",
+   "filter_city": "City",
+   "city_any": "City: Any",
+   "filter_has_links": "Has LinkedIn / GitHub / Portfolio",
+   "filter_has_cover_letter": "Includes cover letter",
+   "dismiss_label": "Dismiss candidate",
+   "dismiss_enabled_tip": "Remove resolved candidate from list",
+   "dismiss_disabled_tip": "Available only after setting status to Accepted or Rejected"
   }
 }

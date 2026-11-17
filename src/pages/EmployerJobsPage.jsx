@@ -191,6 +191,7 @@ export default function EmployerJobsPage() {
 
         <Link
           to="/new"
+          className="btn"
           style={{
             display: 'inline-flex',
             alignItems: 'center',
@@ -444,12 +445,12 @@ export default function EmployerJobsPage() {
                       </td>
 
                       <td style={{ ...tdStyle, textAlign: 'right', whiteSpace: 'nowrap' }}>
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-end', gap: '6px' }}>
                           <Link
                             to={`/dashboard/jobs/${job.id}/applications`}
-                            style={secondaryBtnStyle}
+                            className="emp-action-btn emp-action-btn--review"
                           >
-                            {isEn ? 'Review' : 'Aplicări'}
+                            {t('employerJobs.view_applications', isEn ? 'Review' : 'Aplicări')}
                           </Link>
 
                           {job.status === 'activ' && (
@@ -457,9 +458,9 @@ export default function EmployerJobsPage() {
                               type="button"
                               disabled={isBusy}
                               onClick={() => handleStatusChange(job, 'suspendat')}
-                              style={ghostBtnStyle}
+                              className="emp-action-btn emp-action-btn--pause"
                             >
-                              {isEn ? 'Pause' : 'Suspendă'}
+                              {t('employerJobs.pause', isEn ? 'Pause' : 'Suspendă')}
                             </button>
                           )}
 
@@ -468,9 +469,9 @@ export default function EmployerJobsPage() {
                               type="button"
                               disabled={isBusy}
                               onClick={() => handleStatusChange(job, 'activ')}
-                              style={ghostBtnStyle}
+                              className="emp-action-btn emp-action-btn--pause"
                             >
-                              {isEn ? 'Resume' : 'Activează'}
+                              {t('employerJobs.resume', isEn ? 'Resume' : 'Activează')}
                             </button>
                           )}
 
@@ -479,18 +480,18 @@ export default function EmployerJobsPage() {
                               type="button"
                               disabled={isBusy}
                               onClick={() => handleStatusChange(job, 'inchis')}
-                              style={dangerGhostBtnStyle}
+                              className="emp-action-btn emp-action-btn--close"
                             >
-                              {isEn ? 'Close' : 'Închide'}
+                              {t('employerJobs.close', isEn ? 'Close' : 'Închide')}
                             </button>
                           ) : (
                             <button
                               type="button"
                               disabled={isBusy}
                               onClick={() => handleStatusChange(job, 'activ')}
-                              style={ghostBtnStyle}
+                              className="emp-action-btn emp-action-btn--review"
                             >
-                              {isEn ? 'Reopen' : 'Redeschide'}
+                              {t('employerJobs.reopen', isEn ? 'Reopen' : 'Redeschide')}
                             </button>
                           )}
                         </div>
@@ -519,39 +520,4 @@ const thStyle = {
 const tdStyle = {
   padding: '14px 16px',
   verticalAlign: 'middle',
-}
-
-const secondaryBtnStyle = {
-  display: 'inline-block',
-  padding: '6px 11px',
-  fontSize: '0.8125rem',
-  fontWeight: 600,
-  color: '#111827',
-  backgroundColor: '#ffffff',
-  border: '1px solid #d1d5db',
-  borderRadius: '6px',
-  textDecoration: 'none',
-  cursor: 'pointer',
-}
-
-const ghostBtnStyle = {
-  padding: '6px 10px',
-  fontSize: '0.8125rem',
-  fontWeight: 500,
-  color: '#4b5563',
-  backgroundColor: 'transparent',
-  border: '1px solid transparent',
-  borderRadius: '6px',
-  cursor: 'pointer',
-}
-
-const dangerGhostBtnStyle = {
-  padding: '6px 10px',
-  fontSize: '0.8125rem',
-  fontWeight: 500,
-  color: '#b91c1c',
-  backgroundColor: 'transparent',
-  border: '1px solid transparent',
-  borderRadius: '6px',
-  cursor: 'pointer',
 }

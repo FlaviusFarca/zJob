@@ -1933,17 +1933,20 @@ body {
   background: transparent;
   color: #8793a3;
   cursor: pointer;
-  transition: color var(--transition), background var(--transition), border-color var(--transition), transform var(--transition);
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
   z-index: 2;
+  position: static;
+  flex-shrink: 0;
+  transform: none;
 }
 .jb-card__favorite:hover {
-  background: #fff8e7;
-  border-color: #f1dfad;
-  color: #c58b16;
-  transform: translateY(-50%) scale(1.06);
+  transform: none !important;
+  border-color: #cbd5e1;
+  background-color: #f8fafc;
+  color: #059669;
 }
 .jb-card__favorite--saved { color: #c58b16; }
-.jb-card__favorite--saved:hover { background: #fff8e7; }
+.jb-card__favorite--saved:hover { background: #fff8e7; color: #c58b16; }
 .jb-card__favorite:focus-visible {
   outline: 3px solid rgba(197, 139, 22, 0.28);
   outline-offset: 2px;
@@ -7396,16 +7399,249 @@ body {
   justify-content: center;
   flex-shrink: 0;
   transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  transform: none;
+  position: static;
 }
 
 .jb-card__favorite:hover {
+  transform: none !important;
   background: #f8fafc;
   border-color: #cbd5e1;
-  color: #0f172a;
+  color: #059669;
 }
 
 .jb-card__favorite--saved {
   background: #fef2f2;
   border-color: #fecaca;
   color: #dc2626;
+}
+.jb-card__favorite--saved:hover { background: #fef2f2; color: #dc2626; }
+
+/* ==========================================================================
+   1. HOVER & TRANZIȚII GLOBALE PENTRU TOATE BUTOANELE DIN SITE
+   ========================================================================== */
+button,
+[role="button"],
+input[type="button"],
+input[type="submit"],
+a[class*="btn"],
+a[class*="button"],
+a.btn,
+a.button,
+a[href][style*="background-color"]:not([class*="jb-card"]):not([class*="emp-action"]),
+a[href][style*="backgroundColor"]:not([class*="jb-card"]):not([class*="emp-action"]) {
+  cursor: pointer;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease,
+    box-shadow 0.16s ease,
+    transform 0.14s ease,
+    filter 0.16s ease;
+}
+
+button:not(:disabled):hover,
+[role="button"]:not([aria-disabled="true"]):hover,
+input[type="button"]:not(:disabled):hover,
+input[type="submit"]:not(:disabled):hover,
+a[class*="btn"]:hover,
+a[class*="button"]:hover,
+a.btn:hover,
+a.button:hover,
+a[href][style*="background-color"]:not([class*="jb-card"]):not([class*="emp-action"]):hover,
+a[href][style*="backgroundColor"]:not([class*="jb-card"]):not([class*="emp-action"]):hover {
+  filter: brightness(0.94);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);
+}
+
+button:not(:disabled):active,
+[role="button"]:not([aria-disabled="true"]):active,
+a[class*="btn"]:active,
+a[class*="button"]:active,
+a.btn:active,
+a.button:active,
+a[href][style*="background-color"]:not([class*="jb-card"]):not([class*="emp-action"]):active,
+a[href][style*="backgroundColor"]:not([class*="jb-card"]):not([class*="emp-action"]):active {
+  transform: translateY(0) scale(0.985);
+  box-shadow: none;
+}
+
+button:disabled,
+[aria-disabled="true"] {
+  cursor: not-allowed !important;
+  transform: none !important;
+  filter: none !important;
+}
+
+/* Excepție pentru steluța de favorite din cardurile de joburi (fără salt pe verticală) */
+.jb-card__favorite:hover {
+  transform: none !important;
+  filter: none !important;
+  background-color: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06) !important;
+}
+
+/* ==========================================================================
+   2. BUTOANELE DE ACȚIUNE DIN TABELE (Review, Pause, Close, Edit, Duplicate)
+   ========================================================================== */
+.emp-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 11px;
+  border-radius: 6px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+
+.emp-action-btn--review {
+  background-color: #ffffff !important;
+  color: #111827 !important;
+  border: 1px solid #d1d5db !important;
+}
+
+.emp-action-btn--review:hover {
+  background-color: #f3f4f6 !important;
+  border-color: #9ca3af !important;
+  filter: none !important;
+}
+
+.emp-action-btn--pause {
+  background-color: transparent !important;
+  color: #374151 !important;
+  border: 1px solid transparent !important;
+}
+
+.emp-action-btn--pause:hover {
+  background-color: #f3f4f6 !important;
+  border-color: #e5e7eb !important;
+  color: #111827 !important;
+  filter: none !important;
+}
+
+.emp-action-btn--close {
+  background-color: transparent !important;
+  color: #dc2626 !important;
+  border: 1px solid transparent !important;
+}
+
+.emp-action-btn--close:hover {
+  background-color: #fef2f2 !important;
+  border-color: #fecaca !important;
+  color: #b91c1c !important;
+  filter: none !important;
+}
+
+/* ==========================================================================
+   DROPDOWN-URI (<select>) & CHECKBOX-URI: CURSOR POINTER + ANIMAȚIE LA HOVER
+   ========================================================================== */
+@keyframes zjobControlPulse {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.14);
+  }
+  100% {
+    transform: scale(1.06);
+  }
+}
+
+/* 1. Toate câmpurile dropdown (<select>) din site (CreateJobPage, JobBoard, Profil etc.) */
+select,
+.jb-select {
+  cursor: pointer !important;
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    background-color 0.18s ease,
+    transform 0.16s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+select:not(:disabled):hover,
+.jb-select:not(:disabled):hover {
+  border-color: #059669 !important;
+  background-color: #f8fafc !important;
+  box-shadow: 0 3px 10px rgba(5, 150, 105, 0.12), 0 0 0 3px rgba(5, 150, 105, 0.1) !important;
+  transform: translateY(-1px);
+}
+
+select:not(:disabled):focus,
+.jb-select:not(:disabled):focus {
+  border-color: #059669 !important;
+  box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.18) !important;
+  transform: translateY(0);
+}
+
+select:disabled,
+.jb-select:disabled {
+  cursor: not-allowed !important;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+/* 2. Toate checkbox-urile reale (input[type="checkbox"]) și label-urile lor */
+input[type="checkbox"] {
+  cursor: pointer !important;
+  accent-color: #059669;
+  border-radius: 4px;
+  transition:
+    transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.18s ease !important;
+}
+
+input[type="checkbox"]:not(:disabled):hover {
+  cursor: pointer !important;
+  transform: scale(1.12);
+  box-shadow: 0 0 0 4px rgba(5, 150, 105, 0.16);
+  animation: zjobControlPulse 0.28s ease forwards;
+}
+
+input[type="checkbox"]:not(:disabled):active {
+  transform: scale(0.94);
+}
+
+label:has(input[type="checkbox"]),
+label:has(select) {
+  cursor: pointer !important;
+}
+
+label:has(input[type="checkbox"]):hover input[type="checkbox"]:not(:disabled) {
+  transform: scale(1.12);
+  box-shadow: 0 0 0 4px rgba(5, 150, 105, 0.16);
+}
+
+/* Radio buttons - same treatment */
+input[type="radio"] {
+  cursor: pointer !important;
+  accent-color: #059669;
+  border-radius: 50%;
+  transition:
+    transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.18s ease !important;
+}
+
+input[type="radio"]:not(:disabled):hover {
+  cursor: pointer !important;
+  transform: scale(1.12);
+  box-shadow: 0 0 0 4px rgba(5, 150, 105, 0.16);
+  animation: zjobControlPulse 0.28s ease forwards;
+}
+
+input[type="radio"]:not(:disabled):active {
+  transform: scale(0.94);
+}
+
+label:has(input[type="radio"]) {
+  cursor: pointer !important;
+}
+
+label:has(input[type="radio"]):hover input[type="radio"]:not(:disabled) {
+  transform: scale(1.12);
+  box-shadow: 0 0 0 4px rgba(5, 150, 105, 0.16);
 }

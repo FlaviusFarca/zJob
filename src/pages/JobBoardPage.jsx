@@ -469,7 +469,19 @@ export default function JobBoardPage() {
 
         <div className="jb-field">
           <label className="jb-field__label" htmlFor="filter-country">{t('jobBoard.country')}{requiresCity ? ' *' : ''}</label>
-          <select id="filter-country" name="country" value={filters.country} onChange={handleCountryChange} className="jb-select" aria-required={requiresCity}>
+          <select
+            id="filter-country"
+            name="country"
+            value={filters.country}
+            onChange={handleCountryChange}
+            className="jb-select"
+            aria-required={requiresCity}
+            style={
+              requiresCity && !filters.country
+                ? { borderColor: '#059669', boxShadow: '0 0 0 3px rgba(5, 150, 105, 0.14)' }
+                : undefined
+            }
+          >
             <option value="">{requiresCity ? t('jobBoard.choose_country') : t('jobBoard.all_countries')}</option>
             {sortedCountries.map(country => (
               <option key={country} value={country}>{country}</option>
@@ -480,7 +492,21 @@ export default function JobBoardPage() {
 
         <div className={`jb-field ${!filters.country ? 'jb-field--dependent' : ''}`}>
           <label className="jb-field__label" htmlFor="filter-city">{t('jobBoard.city')}{requiresCity ? ' *' : ''}</label>
-          <select id="filter-city" name="city" value={filters.city} onChange={handleFilterChange} disabled={!filters.country} className="jb-select" aria-required={requiresCity} aria-describedby="city-filter-hint">
+          <select
+            id="filter-city"
+            name="city"
+            value={filters.city}
+            onChange={handleFilterChange}
+            disabled={!filters.country}
+            className="jb-select"
+            aria-required={requiresCity}
+            aria-describedby="city-filter-hint"
+            style={
+              requiresCity && filters.country && !filters.city
+                ? { borderColor: '#059669', boxShadow: '0 0 0 3px rgba(5, 150, 105, 0.14)' }
+                : undefined
+            }
+          >
             <option value="">{!filters.country ? t('jobBoard.choose_country_first') : requiresCity ? t('jobBoard.choose_city') : t('jobBoard.all_cities')}</option>
             {citiesForCountry.map(city => (
               <option key={city} value={city}>{city}</option>
@@ -567,7 +593,13 @@ export default function JobBoardPage() {
       {/* Main List */}
       <main className="jb-main">
         <h1 className="jb-main__title">{t('jobBoard.available_jobs')}</h1>
-        <p className="jb-main__subtitle" aria-live="polite">{loading ? t('jobBoard.loading_count') : t('jobBoard.result_count', { count: resultCount })}</p>
+        <p className="jb-main__subtitle" aria-live="polite">
+          {loading
+            ? t('jobBoard.loading_count')
+            : citySelectionMissing
+            ? t('jobBoard.city_required_hint')
+            : t('jobBoard.result_count', { count: resultCount })}
+        </p>
         {saveError && <p className="jb-filter-warning" role="alert">{saveError}</p>}
         {applyError && <p className="jb-filter-warning" role="alert">{applyError}</p>}
         {legacyModeWarning && !jobsError && <p className="jb-filter-warning">{t('jobBoard.hybrid_unavailable')}</p>}
@@ -582,6 +614,25 @@ export default function JobBoardPage() {
                 <span className="jb-card-skeleton__description" />
               </div>
             ))}
+          </div>
+        ) : citySelectionMissing ? (
+          <div
+            className="jb-empty"
+            style={{
+              border: '1.5px dashed #10b981',
+              backgroundColor: '#f0fdf4',
+            }}
+          >
+            <h3 style={{ color: '#065f46' }}>
+              {!filters.country
+                ? t('jobBoard.step_select_country_title')
+                : t('jobBoard.step_select_city_title', { country: filters.country })}
+            </h3>
+            <p style={{ color: '#047857', maxWidth: '460px', margin: '0 auto' }}>
+              {!filters.country
+                ? t('jobBoard.step_select_country_desc')
+                : t('jobBoard.step_select_city_desc')}
+            </p>
           </div>
         ) : jobsError ? (
           <div className="jb-empty" role="alert">
@@ -629,9 +680,9 @@ export default function JobBoardPage() {
                                 {t('jobBoardExtras.skill_match', { percent: skillMatch.percent })}
                               </span>
                             )}
-                            {profile?.role === 'candidat' && (appliedJobs.has(job.id) || viewedJobs.has(job.id)) && (
-                              <span className={`jb-card__history ${appliedJobs.has(job.id) ? 'jb-card__history--applied' : ''}`}>
-                                {appliedJobs.has(job.id) ? t('jobBoard.applied') : t('jobBoard.viewed')}
+                            {profile?.role === 'candidat' && !appliedJobs.has(job.id) && viewedJobs.has(job.id) && (
+                              <span className="jb-card__history">
+                                {t('jobBoard.viewed')}
                               </span>
                             )}
                           </div>
@@ -708,7 +759,17 @@ export default function JobBoardPage() {
                   </div>
                   </Link>
                 {(!profile || profile.role === 'candidat') && (
-                  <div className="jb-card__footer" style={{ display: 'flex', gap: '8px', padding: '16px 24px', borderTop: '1px solid var(--c-border)', background: 'var(--c-bg)' }}>
+                  <div
+                    className="jb-card__footer"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      padding: '16px 24px',
+                      borderTop: '1px solid var(--c-border)',
+                      background: 'var(--c-bg)',
+                    }}
+                  >
                     {profile && profile.role === 'candidat' && (() => {
                       const alreadyApplied = appliedJobs.has(job.id)
                       const isDisabled = applyingJobId === job.id || alreadyApplied
@@ -734,6 +795,7 @@ export default function JobBoardPage() {
                       aria-label={savedJobs.has(job.id) ? t('jobBoard.remove_favorite', { defaultValue: 'Remove from favorites' }) : t('jobBoard.add_favorite', { defaultValue: 'Save job' })}
                       aria-pressed={savedJobs.has(job.id)}
                       title={savedJobs.has(job.id) ? t('jobBoard.remove_favorite', { defaultValue: 'Remove from favorites' }) : t('jobBoard.add_favorite', { defaultValue: 'Save job' })}
+                      style={{ flexShrink: 0 }}
                     >
                       <FavoriteStar filled={savedJobs.has(job.id)} />
                     </button>
