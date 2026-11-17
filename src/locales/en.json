@@ -1037,5 +1037,54 @@
     "candidate_fallback": "Candidate",
     "error_load": "Could not load workspace data.",
     "retry": "Retry"
+  },
+  "triage": {
+    "back_to_jobs": "Back to listings",
+    "loading": "Loading applications...",
+    "filter_all": "All",
+    "status_noua": "New",
+    "status_vizualizata": "Viewed",
+    "status_interviu": "Interview",
+    "status_acceptata": "Accepted",
+    "status_respinsa": "Rejected",
+    "status_expirata": "Expired",
+    "rating_label": "Rating",
+    "notes_label": "Internal team notes",
+    "notes_placeholder": "Interview feedback, availability, salary expectations (visible only to your team)...",
+    "save_notes": "Save notes",
+    "notes_saved": "Saved",
+    "view_profile": "View full profile",
+    "empty_title": "No applications in this stage",
+    "empty_desc": "Candidates who apply to this role will appear here."
+  },
+  "companyTeam": {
+    "title": "Company team",
+    "subtitle": "Manage recruiters who can post jobs and review applicants.",
+    "invite_code": "Invite code",
+    "copy_code": "Copy",
+    "copied": "Copied",
+    "regenerate_code": "Regenerate code",
+    "role_admin": "Admin",
+    "role_recruiter": "Recruiter",
+    "remove_member": "Remove",
+    "confirm_remove": "Are you sure you want to remove this teammate?",
+    "you_badge": "You"
+  },
+  "companyPublic": {
+    "loading": "Loading company profile...",
+    "not_found": "Company not found.",
+    "verified_domain": "Verified domain",
+    "visit_website": "Visit website",
+    "about_title": "About the company",
+    "open_roles": "Open positions ({{count}})",
+    "no_open_roles": "There are currently no active listings for this company."
+  },
+  "cvExport": {
+    "download_pdf": "Download PDF / Print"
+  },
+  "jobBoardExtras": {
+    "only_with_salary": "Disclosed salary only",
+    "min_salary_placeholder": "Min salary (RON)",
+    "skill_match": "{{percent}}% match"
   }
 }

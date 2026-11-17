@@ -1040,5 +1040,54 @@
     "candidate_fallback": "Candidat",
     "error_load": "A apărut o eroare la încărcarea datelor.",
     "retry": "Reîncearcă"
+  },
+  "triage": {
+    "back_to_jobs": "Înapoi la anunțuri",
+    "loading": "Se încarcă aplicările...",
+    "filter_all": "Toate",
+    "status_noua": "Nouă",
+    "status_vizualizata": "Vizualizată",
+    "status_interviu": "Interviu",
+    "status_acceptata": "Acceptată",
+    "status_respinsa": "Respinsă",
+    "status_expirata": "Expirată",
+    "rating_label": "Evaluare",
+    "notes_label": "Note interne echipă",
+    "notes_placeholder": "Observații din interviu, disponibilitate, așteptări salariale (vizibile doar echipei)...",
+    "save_notes": "Salvează notele",
+    "notes_saved": "Salvat",
+    "view_profile": "Vezi profilul complet",
+    "empty_title": "Nicio aplicare în această categorie",
+    "empty_desc": "Candidații care aplică la acest anunț vor apărea aici."
+  },
+  "companyTeam": {
+    "title": "Echipa companiei",
+    "subtitle": "Gestionează recrutorii care pot publica joburi și evalua candidați.",
+    "invite_code": "Cod de invitație",
+    "copy_code": "Copiază",
+    "copied": "Copiat",
+    "regenerate_code": "Generează cod nou",
+    "role_admin": "Admin",
+    "role_recruiter": "Recrutor",
+    "remove_member": "Elimină",
+    "confirm_remove": "Sigur vrei să elimini acest membru din echipă?",
+    "you_badge": "Tu"
+  },
+  "companyPublic": {
+    "loading": "Se încarcă profilul companiei...",
+    "not_found": "Compania nu a fost găsită.",
+    "verified_domain": "Domeniu verificat",
+    "visit_website": "Vizitează website-ul",
+    "about_title": "Despre companie",
+    "open_roles": "Poziții deschise ({{count}})",
+    "no_open_roles": "Momentan nu există anunțuri active pentru această companie."
+  },
+  "cvExport": {
+    "download_pdf": "Descarcă PDF / Printează"
+  },
+  "jobBoardExtras": {
+    "only_with_salary": "Doar cu salariu afișat",
+    "min_salary_placeholder": "Salariu minim (RON)",
+    "skill_match": "{{percent}}% potrivire"
   }
 }

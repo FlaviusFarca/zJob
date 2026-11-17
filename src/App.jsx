@@ -31,6 +31,8 @@ const PublicProfilePage = lazy(() => import('./pages/PublicProfilePage'))
 const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage'))
 const CookiePolicyPage = lazy(() => import('./pages/CookiePolicyPage'))
 const TermsPage = lazy(() => import('./pages/TermsPage'))
+const CompanyPublicPage = lazy(() => import('./pages/CompanyPublicPage'))
+const EditJobPage = lazy(() => import('./pages/EditJobPage'))
 
 function PageLoader() {
   return (
@@ -95,6 +97,9 @@ export default function App() {
           <Route path="/job-board" element={<JobBoardPage />} />
           <Route path="/job-board/:id" element={<JobDetailPage />} />
           <Route path="/jobs/:id" element={<JobDetailPage />} />
+
+          {/* Company Public Page */}
+          <Route path="/companies/:id" element={<CompanyPublicPage />} />
 
           {/* Dashboard Routes (Angajator / Candidat) */}
           <Route 
@@ -198,6 +203,14 @@ export default function App() {
             element={
               <ProtectedRoute requiredRole="angajator">
                 <EmployerApplicationsPage />
+              </ProtectedRoute>
+            } 
+          />
+          <Route 
+            path="/dashboard/jobs/:id/edit" 
+            element={
+              <ProtectedRoute requiredRole="angajator">
+                <EditJobPage />
               </ProtectedRoute>
             } 
           />

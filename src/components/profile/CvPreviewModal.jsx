@@ -50,12 +50,37 @@ export default function CvPreviewModal({
       style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 200, overflowY: 'auto', padding: '40px 20px' }}
       onClick={onClose}
     >
+      <style>{`
+  @media print {
+    body * {
+      visibility: hidden !important;
+    }
+    #cv-preview-content,
+    #cv-preview-content * {
+      visibility: visible !important;
+    }
+    #cv-preview-content {
+      position: absolute !important;
+      left: 0 !important;
+      top: 0 !important;
+      width: 100% !important;
+      max-width: 100% !important;
+      margin: 0 !important;
+      padding: 20px 28px !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+    }
+    .cv-preview-no-print {
+      display: none !important;
+    }
+  }
+`}</style>
       <div
         style={{ background: '#fff', maxWidth: '720px', margin: '0 auto', borderRadius: '16px', padding: '48px', position: 'relative', fontFamily: 'Georgia, serif' }}
         id="cv-preview-content"
         onClick={(e) => e.stopPropagation()}
       >
-        <div style={{ position: 'absolute', top: '16px', right: '16px', display: 'flex', gap: '8px' }}>
+        <div className="cv-preview-no-print" style={{ position: 'absolute', top: '16px', right: '16px', display: 'flex', gap: '8px' }}>
           <button
             type="button"
             onClick={() => window.print()}
