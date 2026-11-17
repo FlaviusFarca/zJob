@@ -24,12 +24,15 @@ export default function DashboardPage() {
     setCompaniesLoading(true)
     try {
       const { data, error } = await supabase
-        .from('companies')
-        .select('*')
-        .eq('owner_id', profile.id)
+        .from('company_members')
+        .select('role, companies (*)')
+        .eq('user_id', profile.id)
 
       if (error) throw error
-      setCompanies(data || [])
+      const list = (data || [])
+        .map((m) => (m.companies ? { ...m.companies, memberRole: m.role } : null))
+        .filter(Boolean)
+      setCompanies(list)
     } catch (err) {
       console.error('Eroare la încărcarea firmelor:', err.message)
     } finally {

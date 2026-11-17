@@ -29,24 +29,39 @@ export default function EmployerDashboardView({ companies = [], loading: compani
     setLoading(true)
     setError(false)
     try {
+      const { data: memberRows, error: memErr } = await supabase
+        .from('company_members')
+        .select('company_id')
+        .eq('user_id', profile.id)
+
+      if (memErr) throw memErr
+
+      const companyIds = (memberRows || []).map((r) => r.company_id)
+      if (companyIds.length === 0) {
+        setJobs([])
+        setApplications([])
+        setLoading(false)
+        return
+      }
+
       const [jobsRes, appsRes] = await Promise.all([
         supabase
           .from('jobs')
           .select(`
             id, title, city, country, work_mode, is_remote, job_type, status, created_at,
-            companies!inner ( id, name, owner_id ),
+            companies ( id, name ),
             applications ( id, status )
           `)
-          .eq('companies.owner_id', profile.id)
+          .in('company_id', companyIds)
           .order('created_at', { ascending: false }),
         supabase
           .from('applications')
           .select(`
             id, status, created_at,
-            jobs!inner ( id, title, companies!inner ( name, owner_id ) ),
+            jobs!inner ( id, title, company_id, companies ( name ) ),
             profiles ( first_name, last_name )
           `)
-          .eq('jobs.companies.owner_id', profile.id)
+          .in('jobs.company_id', companyIds)
           .order('created_at', { ascending: false })
           .limit(6),
       ])

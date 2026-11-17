@@ -860,6 +860,11 @@
     "city_label": "Oraș",
     "select_city": "Alege orașul",
     "any_city": "Orice oraș",
+    "country_placeholder": "ex: România",
+    "country_remote_placeholder": "ex: România (sau lasă gol pentru oriunde)",
+    "city_placeholder": "ex: București, Cluj-Napoca...",
+    "city_remote_placeholder": "ex: Orice oraș",
+    "err_location_required": "Completează țara și orașul pentru joburile on-site sau hibride.",
     "salary_min_label": "Salariu minim lunar (RON)",
     "salary_max_label": "Salariu maxim lunar (RON)",
     "save_draft": "Salvează schița",
@@ -879,7 +884,19 @@
     "err_salary_range": "Salariul minim nu poate fi mai mare decât salariul maxim.",
     "err_publish": "Eroare la postarea jobului.",
     "err_draft_empty": "Nu există conținut de salvat ca schiță.",
-    "err_draft_save": "Nu s-a putut salva schița."
+    "err_draft_save": "Nu s-a putut salva schița.",
+    "switch_to_new_company": "Firmă nouă",
+    "switch_to_existing_company": "Alege o firmă existentă",
+    "authorization_checkbox": "Confirm că sunt reprezentant autorizat al acestei companii și am dreptul să public anunțuri de angajare în numele ei.",
+    "domain_verified_auto": "Domeniul {{domain}} coincide cu adresa ta de email — compania va fi verificată automat.",
+    "domain_unverified_hint": "Pentru verificare automată a domeniului {{domain}}, folosește o adresă de email @{{domain}}.",
+    "domain_match_notice": "Am găsit compania {{company}} asociată domeniului {{domain}}. Te poți alătura echipei.",
+    "join_team_btn": "Alătură-te firmei",
+    "join_specific_company": "Alătură-te {{company}}",
+    "joining": "Se conectează...",
+    "err_new_company_name": "Introdu numele companiei.",
+    "err_authorization_required": "Trebuie să confirmi că ești reprezentant autorizat al companiei.",
+    "err_join_domain": "Nu s-a putut realiza asocierea automată pe domeniu."
   },
   "addCompany": {
     "back_to_companies": "Înapoi la companiile mele",
@@ -949,7 +966,13 @@
     "status_rejected": "Respinsă",
     "security_title": "Securitate și setări cont",
     "security_subtitle": "Schimbă parola, gestionează sesiunile active pe alte dispozitive sau șterge contul.",
-    "open_settings": "Deschide setările contului"
+    "open_settings": "Deschide setările contului",
+    "invite_code_label": "Cod invitație colegi HR",
+    "join_with_code_title": "Ai primit un cod de invitație de la un coleg?",
+    "join_with_code_placeholder": "ex: A1B2C3D4",
+    "join_with_code_btn": "Alătură-te firmei",
+    "err_invalid_invite_code": "Codul de invitație este invalid.",
+    "joined_company_success": "Te-ai alăturat echipei {{company}}."
   },
   "companies": {
     "title": "Companiile mele",

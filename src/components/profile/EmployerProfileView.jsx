@@ -26,6 +26,9 @@ export default function EmployerProfileView() {
   const [companies, setCompanies] = useState([])
   const [loadingCompanies, setLoadingCompanies] = useState(true)
 
+  const [inviteInput, setInviteInput] = useState('')
+  const [joiningCode, setJoiningCode] = useState(false)
+
   useEffect(() => {
     if (!profile) return
     setFirstName(profile.first_name || '')
@@ -42,13 +45,15 @@ export default function EmployerProfileView() {
 
     async function fetchCompanies() {
       const { data } = await supabase
-        .from('companies')
-        .select('id, name, cui, address, status')
-        .eq('owner_id', profile.id)
-        .order('created_at', { ascending: false })
+        .from('company_members')
+        .select('role, companies ( id, name, cui, address, status, invite_code, is_domain_verified )')
+        .eq('user_id', profile.id)
 
       if (isMounted) {
-        setCompanies(data || [])
+        const mapped = (data || [])
+          .filter((row) => row.companies)
+          .map((row) => ({ ...row.companies, memberRole: row.role }))
+        setCompanies(mapped)
         setLoadingCompanies(false)
       }
     }
@@ -118,6 +123,35 @@ export default function EmployerProfileView() {
     navigate('/')
   }
 
+  const handleJoinByCode = async (e) => {
+    e.preventDefault()
+    if (!inviteInput.trim()) return
+    setJoiningCode(true)
+    setError('')
+    setMessage('')
+    try {
+      const { data, error: rpcErr } = await supabase.rpc('join_company_by_invite', {
+        p_invite_code: inviteInput.trim(),
+      })
+      if (rpcErr) throw rpcErr
+      if (!data?.ok) {
+        setError(t('employerProfile.err_invalid_invite_code'))
+      } else {
+        setMessage(t('employerProfile.joined_company_success', { company: data.company_name }))
+        setInviteInput('')
+        const { data: refreshed } = await supabase
+          .from('company_members')
+          .select('role, companies ( id, name, cui, address, status, invite_code, is_domain_verified )')
+          .eq('user_id', profile.id)
+        setCompanies((refreshed || []).filter((r) => r.companies).map((r) => ({ ...r.companies, memberRole: r.role })))
+      }
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setJoiningCode(false)
+    }
+  }
+
   const navItems = [
     { id: 'personal', label: t('employerProfile.nav_personal'), count: null },
     { id: 'companies', label: t('employerProfile.nav_companies'), count: companies.length || null },
@@ -136,7 +170,6 @@ export default function EmployerProfileView() {
 
   return (
     <div className="profile-page-layout">
-      {/* Meniu lateral angajator */}
       <aside className="profile-sidebar">
         <div className="profile-sidebar__identity">
           <div className="profile-sidebar__avatar">{getInitials()}</div>
@@ -176,7 +209,6 @@ export default function EmployerProfileView() {
         </div>
       </aside>
 
-      {/* Zona principală */}
       <main className="profile-content">
         {message && (
           <div className="auth-alert auth-alert--success" style={{ marginBottom: '20px' }}>
@@ -350,37 +382,71 @@ export default function EmployerProfileView() {
                       key={c.id}
                       style={{
                         display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: '16px',
+                        flexDirection: 'column',
+                        gap: '12px',
                         padding: '16px 18px',
                         border: '1px solid #e5e7eb',
                         borderRadius: '10px',
                         backgroundColor: '#ffffff',
                       }}
                     >
-                      <div>
-                        <div style={{ fontWeight: 600, fontSize: '0.95rem', color: '#111827' }}>{c.name}</div>
-                        <div style={{ fontSize: '0.8125rem', color: '#6b7280', marginTop: '2px' }}>
-                          CUI: {c.cui}{c.address ? ` · ${c.address}` : ''}
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap' }}>
+                        <div>
+                          <div style={{ fontWeight: 600, fontSize: '0.95rem', color: '#111827' }}>{c.name}</div>
+                          <div style={{ fontSize: '0.8125rem', color: '#6b7280', marginTop: '2px' }}>
+                            CUI: {c.cui}{c.address ? ` · ${c.address}` : ''}
+                          </div>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                          <span
+                            style={{
+                              fontSize: '0.75rem',
+                              fontWeight: 600,
+                              padding: '3px 10px',
+                              borderRadius: '999px',
+                              backgroundColor: badge.bg,
+                              color: badge.color,
+                              border: `1px solid ${badge.border}`,
+                            }}
+                          >
+                            {badge.label}
+                          </span>
+                          {c.memberRole === 'admin' && c.invite_code && (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.78rem', color: '#4b5563' }}>
+                              <span style={{ fontWeight: 600, color: '#111827' }}>{t('employerProfile.invite_code_label')}:</span>
+                              <code style={{ backgroundColor: '#f3f4f6', padding: '2px 6px', borderRadius: '4px', fontSize: '0.8rem' }}>
+                                {c.invite_code}
+                              </code>
+                            </div>
+                          )}
                         </div>
                       </div>
-                      <span
-                        style={{
-                          fontSize: '0.75rem',
-                          fontWeight: 600,
-                          padding: '3px 10px',
-                          borderRadius: '999px',
-                          backgroundColor: badge.bg,
-                          color: badge.color,
-                          border: `1px solid ${badge.border}`,
-                        }}
-                      >
-                        {badge.label}
-                      </span>
                     </div>
                   )
                 })}
+
+                <div style={{ marginTop: '8px', paddingTop: '16px', borderTop: '1px solid #e5e7eb' }}>
+                  <h3 style={{ fontSize: '0.875rem', fontWeight: 600, color: '#374151', margin: '0 0 10px' }}>
+                    {t('employerProfile.join_with_code_title')}
+                  </h3>
+                  <form onSubmit={handleJoinByCode} style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
+                    <input
+                      type="text"
+                      value={inviteInput}
+                      onChange={(e) => setInviteInput(e.target.value.toUpperCase())}
+                      placeholder={t('employerProfile.join_with_code_placeholder')}
+                      style={{ ...inputStyle, width: 'auto', minWidth: '160px', textTransform: 'uppercase' }}
+                      disabled={joiningCode}
+                    />
+                    <button
+                      type="submit"
+                      disabled={joiningCode || !inviteInput.trim()}
+                      style={{ ...primaryBtnStyle, border: 'none', cursor: 'pointer', padding: '9px 16px' }}
+                    >
+                      {joiningCode ? t('createJob.joining') : t('employerProfile.join_with_code_btn')}
+                    </button>
+                  </form>
+                </div>
 
                 <div style={{ marginTop: '8px' }}>
                   <Link
@@ -438,4 +504,17 @@ const inputStyle = {
   borderRadius: '8px',
   outline: 'none',
   boxSizing: 'border-box',
+}
+
+const primaryBtnStyle = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  backgroundColor: '#059669',
+  color: '#ffffff',
+  fontWeight: 600,
+  fontSize: '0.875rem',
+  padding: '10px 18px',
+  borderRadius: '8px',
+  textDecoration: 'none',
 }

@@ -4,22 +4,21 @@ import { useAuth } from '../lib/AuthProvider'
 import { supabase } from '../lib/supabaseClient'
 import { useTranslation } from 'react-i18next'
 import {
-  LOCATION_DATA,
   EXPERIENCE_LEVEL_OPTIONS,
   JOB_TYPE_OPTIONS,
   WORK_MODE_OPTIONS,
 } from '../lib/jobConstants'
 
 const DRAFT_KEY = 'zjob_draft_job'
-const APPROVED_STATUSES = new Set(['verified', 'approved'])
 
 export default function CreateJobPage() {
   const { profile } = useAuth()
   const { t } = useTranslation()
   const navigate = useNavigate()
 
-  const [verifiedCompanies, setVerifiedCompanies] = useState([])
-  const [pendingCompanies, setPendingCompanies] = useState([])
+  const [myCompanies, setMyCompanies] = useState([])
+  const [suggestedCompany, setSuggestedCompany] = useState(null)
+  const [joiningSuggested, setJoiningSuggested] = useState(false)
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
@@ -45,34 +44,43 @@ export default function CreateJobPage() {
     if (!profile?.id) return
     let isMounted = true
 
-    async function fetchCompanies() {
-      let query = supabase
-        .from('companies')
-        .select('id, name, status')
-        .order('created_at', { ascending: false })
+    async function loadCompanies() {
+      const [membersRes, domainMatchRes] = await Promise.all([
+        supabase
+          .from('company_members')
+          .select('role, companies ( id, name, status )')
+          .eq('user_id', profile.id),
+        supabase.rpc('find_company_by_email_domain'),
+      ])
 
-      if (profile.role !== 'admin') {
-        query = query.eq('owner_id', profile.id)
-      }
-
-      const { data, error: fetchError } = await query
       if (!isMounted) return
 
-      if (!fetchError && data) {
-        const verified = data.filter((c) => APPROVED_STATUSES.has(c.status))
-        const pending = data.filter((c) => c.status === 'pending')
-        setVerifiedCompanies(verified)
-        setPendingCompanies(pending)
-        if (verified.length > 0) {
-          setForm((f) => ({ ...f, company_id: f.company_id || verified[0].id }))
-        }
+      const list = (membersRes.data || [])
+        .map((m) => m.companies)
+        .filter(Boolean)
+
+      setMyCompanies(list)
+
+      if (list.length > 0) {
+        setForm((f) => ({
+          ...f,
+          company_id: list.some((c) => c.id === f.company_id) ? f.company_id : list[0].id,
+        }))
       }
+
+      if (
+        domainMatchRes.data &&
+        !list.some((c) => c.id === domainMatchRes.data.id)
+      ) {
+        setSuggestedCompany(domainMatchRes.data)
+      }
+
       setLoading(false)
     }
 
-    fetchCompanies()
+    loadCompanies()
     return () => { isMounted = false }
-  }, [profile?.id, profile?.role])
+  }, [profile?.id])
 
   useEffect(() => {
     try {
@@ -99,6 +107,28 @@ export default function CreateJobPage() {
     }
   }, [form])
 
+  const handleJoinSuggested = async () => {
+    if (!suggestedCompany) return
+    setJoiningSuggested(true)
+    setError('')
+    try {
+      const { data, error: rpcError } = await supabase.rpc('join_company_by_domain', {
+        p_company_id: suggestedCompany.id,
+      })
+      if (rpcError) throw rpcError
+      if (!data?.ok) throw new Error(t('createJob.err_join_domain'))
+
+      const joined = { id: suggestedCompany.id, name: suggestedCompany.name }
+      setMyCompanies((prev) => [joined, ...prev])
+      setForm((f) => ({ ...f, company_id: joined.id }))
+      setSuggestedCompany(null)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setJoiningSuggested(false)
+    }
+  }
+
   const handleChange = (e) => {
     const { name, value } = e.target
     setForm((f) => ({ ...f, [name]: value }))
@@ -120,6 +150,10 @@ export default function CreateJobPage() {
       setError(t('createJob.err_desc_required'))
       return
     }
+    if (form.work_mode !== 'remote' && (!form.country.trim() || !form.city.trim())) {
+      setError(t('createJob.err_location_required'))
+      return
+    }
     if (form.salary_min && form.salary_max && Number(form.salary_min) > Number(form.salary_max)) {
       setError(t('createJob.err_salary_range'))
       return
@@ -131,13 +165,14 @@ export default function CreateJobPage() {
         .from('jobs')
         .insert({
           company_id: form.company_id,
+          posted_by: profile.id,
           title: form.title.trim(),
           description: form.description.trim(),
           responsibilities: form.responsibilities.trim(),
           requirements: form.requirements.trim(),
           benefits: form.benefits.trim(),
-          country: form.country || null,
-          city: form.city || null,
+          country: form.country.trim() || null,
+          city: form.city.trim() || null,
           work_mode: form.work_mode,
           is_remote: form.work_mode === 'remote',
           experience_level: form.experience_level,
@@ -182,7 +217,7 @@ export default function CreateJobPage() {
 
   const handleClearDraft = () => {
     setForm({
-      company_id: verifiedCompanies[0]?.id || '',
+      company_id: myCompanies[0]?.id || '',
       title: '',
       description: '',
       responsibilities: '',
@@ -213,9 +248,7 @@ export default function CreateJobPage() {
     )
   }
 
-  if (verifiedCompanies.length === 0) {
-    const firstPending = pendingCompanies[0]
-
+  if (myCompanies.length === 0) {
     return (
       <div style={{ maxWidth: '640px', margin: '0 auto', padding: '48px 24px 80px' }}>
         <div style={{ marginBottom: '20px' }}>
@@ -239,52 +272,56 @@ export default function CreateJobPage() {
               fontWeight: 600,
               padding: '4px 10px',
               borderRadius: '999px',
-              backgroundColor: firstPending ? '#fffbeb' : '#f3f4f6',
-              color: firstPending ? '#b45309' : '#374151',
-              border: `1px solid ${firstPending ? '#fde68a' : '#e5e7eb'}`,
+              backgroundColor: '#f3f4f6',
+              color: '#374151',
+              border: '1px solid #e5e7eb',
               marginBottom: '14px',
             }}
           >
-            {firstPending ? t('createJob.badge_pending') : t('createJob.badge_required')}
+            {t('createJob.badge_required')}
           </div>
 
           <h1 style={{ fontSize: '1.375rem', fontWeight: 700, color: '#111827', margin: '0 0 8px', letterSpacing: '-0.01em' }}>
-            {firstPending
-              ? t('createJob.pending_title', { company: firstPending.name })
-              : t('createJob.required_title')}
+            {t('createJob.required_title')}
           </h1>
 
           <p style={{ fontSize: '0.9rem', color: '#4b5563', lineHeight: 1.6, margin: '0 0 24px' }}>
-            {firstPending ? t('createJob.pending_desc') : t('createJob.required_desc')}
+            {t('createJob.required_desc')}
           </p>
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
-            {firstPending ? (
-              <>
-                <Link to={`/dashboard/company/${firstPending.id}`} style={primaryBtnStyle}>
-                  {t('createJob.check_status')}
-                </Link>
-                <Link to="/dashboard/company/new" style={secondaryBtnStyle}>
-                  {t('createJob.register_another')}
-                </Link>
-              </>
-            ) : (
-              <Link to="/dashboard/company/new" style={primaryBtnStyle}>
-                + {t('createJob.register_company')}
-              </Link>
+            {suggestedCompany && (
+              <button
+                type="button"
+                disabled={joiningSuggested}
+                onClick={handleJoinSuggested}
+                style={{ ...primaryBtnStyle, border: 'none', cursor: 'pointer' }}
+              >
+                {joiningSuggested
+                  ? t('createJob.joining')
+                  : t('createJob.join_specific_company', { company: suggestedCompany.name })}
+              </button>
             )}
+            <Link
+              to="/dashboard/company/new"
+              style={suggestedCompany ? secondaryBtnStyle : primaryBtnStyle}
+            >
+              + {t('createJob.register_company')}
+            </Link>
           </div>
         </div>
       </div>
     )
   }
 
-  const selectedCompany = verifiedCompanies.find((c) => c.id === form.company_id)
+  const activeCompanyName =
+    myCompanies.find((c) => c.id === form.company_id)?.name || t('createJob.preview_company')
+
   const selectedWorkMode = WORK_MODE_OPTIONS.find((m) => m.value === form.work_mode)
   const selectedExpLevel = EXPERIENCE_LEVEL_OPTIONS.find((e) => e.value === form.experience_level)
   const selectedJobType = JOB_TYPE_OPTIONS.find((j) => j.value === form.job_type)
 
-  const previewLocation = [form.city, form.country].filter(Boolean).join(', ') ||
+  const previewLocation = [form.city.trim(), form.country.trim()].filter(Boolean).join(', ') ||
     (form.work_mode === 'remote' ? t('createJob.preview_remote') : t('createJob.preview_no_location'))
 
   const previewSalary = form.salary_min && form.salary_max
@@ -318,6 +355,38 @@ export default function CreateJobPage() {
         </div>
       </div>
 
+      {suggestedCompany && (
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
+            backgroundColor: '#ecfdf5',
+            border: '1px solid #a7f3d0',
+            borderRadius: '10px',
+            padding: '14px 18px',
+            marginBottom: '20px',
+          }}
+        >
+          <div style={{ fontSize: '0.875rem', color: '#065f46' }}>
+            {t('createJob.domain_match_notice', {
+              company: suggestedCompany.name,
+              domain: suggestedCompany.domain,
+            })}
+          </div>
+          <button
+            type="button"
+            disabled={joiningSuggested}
+            onClick={handleJoinSuggested}
+            style={{ ...primaryBtnStyle, border: 'none', cursor: 'pointer', padding: '7px 14px', fontSize: '0.8125rem' }}
+          >
+            {joiningSuggested ? t('createJob.joining') : t('createJob.join_team_btn')}
+          </button>
+        </div>
+      )}
+
       {error && (
         <div
           role="alert"
@@ -344,6 +413,7 @@ export default function CreateJobPage() {
         }}
       >
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          {/* Secțiunea 1: Companie & Rol */}
           <section style={cardStyle}>
             <h2 style={sectionTitleStyle}>{t('createJob.section_basics')}</h2>
 
@@ -359,7 +429,7 @@ export default function CreateJobPage() {
                 required
                 style={inputStyle}
               >
-                {verifiedCompanies.map((c) => (
+                {myCompanies.map((c) => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
               </select>
@@ -422,6 +492,7 @@ export default function CreateJobPage() {
             </div>
           </section>
 
+          {/* Secțiunea 2: Descrierea rolului */}
           <section style={cardStyle}>
             <h2 style={sectionTitleStyle}>{t('createJob.section_description')}</h2>
 
@@ -490,6 +561,7 @@ export default function CreateJobPage() {
             </div>
           </section>
 
+          {/* Secțiunea 3: Locație (introducere liberă) & compensație */}
           <section style={cardStyle}>
             <h2 style={sectionTitleStyle}>{t('createJob.section_location')}</h2>
 
@@ -506,7 +578,6 @@ export default function CreateJobPage() {
                         setForm((f) => ({
                           ...f,
                           work_mode: mode.value,
-                          ...(mode.value === 'remote' ? { country: '', city: '' } : { country: f.country || 'România' }),
                         }))
                       }
                       style={{
@@ -530,46 +601,48 @@ export default function CreateJobPage() {
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '16px' }}>
               <div>
                 <label style={labelStyle} htmlFor="job-country">
-                  {t('createJob.country_label')}
+                  {t('createJob.country_label')}{' '}
+                  {form.work_mode === 'remote' && (
+                    <span style={{ fontWeight: 400, color: '#9ca3af' }}>({t('createJob.optional')})</span>
+                  )}
                 </label>
-                <select
+                <input
                   id="job-country"
+                  type="text"
                   name="country"
                   value={form.country}
-                  onChange={(e) => setForm((f) => ({ ...f, country: e.target.value, city: '' }))}
+                  onChange={handleChange}
                   required={form.work_mode !== 'remote'}
+                  placeholder={
+                    form.work_mode === 'remote'
+                      ? t('createJob.country_remote_placeholder')
+                      : t('createJob.country_placeholder')
+                  }
                   style={inputStyle}
-                >
-                  <option value="">
-                    {form.work_mode === 'remote' ? t('createJob.anywhere_no_restriction') : t('createJob.select_country')}
-                  </option>
-                  {Object.keys(LOCATION_DATA).map((country) => (
-                    <option key={country} value={country}>{country}</option>
-                  ))}
-                </select>
+                />
               </div>
 
               <div>
                 <label style={labelStyle} htmlFor="job-city">
-                  {t('createJob.city_label')}
+                  {t('createJob.city_label')}{' '}
+                  {form.work_mode === 'remote' && (
+                    <span style={{ fontWeight: 400, color: '#9ca3af' }}>({t('createJob.optional')})</span>
+                  )}
                 </label>
-                <select
+                <input
                   id="job-city"
+                  type="text"
                   name="city"
                   value={form.city}
                   onChange={handleChange}
-                  disabled={!form.country}
                   required={form.work_mode !== 'remote'}
-                  style={{ ...inputStyle, backgroundColor: !form.country ? '#f9fafb' : '#ffffff' }}
-                >
-                  <option value="">
-                    {form.work_mode === 'remote' ? t('createJob.any_city') : t('createJob.select_city')}
-                  </option>
-                  {form.country &&
-                    LOCATION_DATA[form.country]?.map((city) => (
-                      <option key={city} value={city}>{city}</option>
-                    ))}
-                </select>
+                  placeholder={
+                    form.work_mode === 'remote'
+                      ? t('createJob.city_remote_placeholder')
+                      : t('createJob.city_placeholder')
+                  }
+                  style={inputStyle}
+                />
               </div>
             </div>
 
@@ -626,6 +699,7 @@ export default function CreateJobPage() {
           </div>
         </form>
 
+        {/* Live Preview Card */}
         <aside style={{ position: 'sticky', top: '24px' }}>
           <div style={{ fontSize: '0.75rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#6b7280', marginBottom: '10px' }}>
             {t('createJob.preview_heading')}
@@ -639,7 +713,7 @@ export default function CreateJobPage() {
             }}
           >
             <div style={{ fontSize: '0.8125rem', fontWeight: 600, color: '#059669', marginBottom: '4px' }}>
-              {selectedCompany?.name || t('createJob.preview_company')}
+              {activeCompanyName}
             </div>
             <div style={{ fontSize: '1.05rem', fontWeight: 700, color: '#111827', lineHeight: 1.35, marginBottom: '10px' }}>
               {form.title.trim() || t('createJob.preview_title')}

@@ -70,14 +70,31 @@ export default function EmployerJobsPage() {
       setLoading(true)
       setError('')
       try {
+        // First get all company IDs the user is a member of
+        const { data: memberRows, error: memErr } = await supabase
+          .from('company_members')
+          .select('company_id')
+          .eq('user_id', profile.id)
+
+        if (memErr) throw memErr
+
+        const companyIds = (memberRows || []).map((r) => r.company_id)
+        if (companyIds.length === 0) {
+          if (isMounted) {
+            setJobs([])
+            setLoading(false)
+          }
+          return
+        }
+
         const { data, error: fetchError } = await supabase
           .from('jobs')
           .select(`
             *,
-            companies!inner ( id, name, owner_id ),
+            companies ( id, name ),
             applications ( count )
           `)
-          .eq('companies.owner_id', profile.id)
+          .in('company_id', companyIds)
           .order('created_at', { ascending: false })
 
         if (fetchError) throw fetchError

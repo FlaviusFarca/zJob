@@ -857,6 +857,11 @@
     "city_label": "City",
     "select_city": "Select city",
     "any_city": "Any city",
+    "country_placeholder": "e.g. Romania",
+    "country_remote_placeholder": "e.g. Romania (or leave blank for anywhere)",
+    "city_placeholder": "e.g. Bucharest, Cluj-Napoca...",
+    "city_remote_placeholder": "e.g. Any city",
+    "err_location_required": "Please enter the country and city for on-site or hybrid roles.",
     "salary_min_label": "Min monthly salary (RON)",
     "salary_max_label": "Max monthly salary (RON)",
     "save_draft": "Save draft",
@@ -876,7 +881,19 @@
     "err_salary_range": "Minimum salary cannot exceed maximum salary.",
     "err_publish": "Failed to publish job.",
     "err_draft_empty": "Nothing to save as draft.",
-    "err_draft_save": "Could not save draft."
+    "err_draft_save": "Could not save draft.",
+    "switch_to_new_company": "New company",
+    "switch_to_existing_company": "Choose existing company",
+    "authorization_checkbox": "I confirm that I am an authorized representative of this company and permitted to post jobs on its behalf.",
+    "domain_verified_auto": "Domain {{domain}} matches your email address — company will be verified automatically.",
+    "domain_unverified_hint": "To auto-verify {{domain}}, use an @{{domain}} email address.",
+    "domain_match_notice": "We found {{company}} matching your {{domain}} email domain. You can join the team.",
+    "join_team_btn": "Join company",
+    "join_specific_company": "Join {{company}}",
+    "joining": "Joining...",
+    "err_new_company_name": "Please enter the company name.",
+    "err_authorization_required": "Please confirm you are authorized to post for this company.",
+    "err_join_domain": "Could not join company via email domain."
   },
   "addCompany": {
     "back_to_companies": "Back to my companies",
@@ -946,7 +963,13 @@
     "status_rejected": "Rejected",
     "security_title": "Security & account settings",
     "security_subtitle": "Update your password, revoke other active sessions, or manage your account.",
-    "open_settings": "Open account settings"
+    "open_settings": "Open account settings",
+    "invite_code_label": "HR teammate invite code",
+    "join_with_code_title": "Received an invite code from a teammate?",
+    "join_with_code_placeholder": "e.g. A1B2C3D4",
+    "join_with_code_btn": "Join company",
+    "err_invalid_invite_code": "Invalid invite code.",
+    "joined_company_success": "You joined {{company}}."
   },
   "companies": {
     "title": "My companies",
