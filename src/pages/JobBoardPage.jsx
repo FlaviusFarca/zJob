@@ -702,8 +702,7 @@ export default function JobBoardPage() {
                                   navigate(`/companies/${job.company_id}`)
                                 }
                               }}
-                              className="jb-card__company"
-                              style={{ cursor: 'pointer', textDecoration: 'underline', textUnderlineOffset: '2px' }}
+                              className="jb-card__company jb-card__company--link"
                             >
                               {job.companies?.name}
                             </span>

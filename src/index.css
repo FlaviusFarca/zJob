@@ -7645,3 +7645,251 @@ label:has(input[type="radio"]):hover input[type="radio"]:not(:disabled) {
   transform: scale(1.12);
   box-shadow: 0 0 0 4px rgba(5, 150, 105, 0.16);
 }
+
+/* ==========================================================================
+   HOME PAGE: LATEST OPEN POSITIONS (ALINIERE EXACTĂ & RÂNDURI UNIFORME)
+   ========================================================================== */
+.home-latest {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 44px 0 52px;
+  border-top: 1px solid #e5e7eb;
+  box-sizing: border-box;
+}
+
+.home-latest__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.home-latest__heading {
+  font-size: 1.45rem;
+  font-weight: 700;
+  color: #111827;
+  margin: 4px 0 0;
+  letter-spacing: -0.02em;
+}
+
+.home-latest__browse {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #059669;
+  text-decoration: none;
+}
+
+.home-latest__browse:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.home-latest__list {
+  background-color: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.home-latest__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 18px 24px;
+  min-height: 76px;
+  box-sizing: border-box;
+  text-decoration: none;
+  background-color: #ffffff;
+  border-bottom: 1px solid #f3f4f6;
+  transition: background-color 0.15s ease;
+}
+
+.home-latest__row:last-child {
+  border-bottom: none;
+}
+
+.home-latest__row:hover {
+  background-color: #f9fafb;
+}
+
+.home-latest__row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.home-latest__title-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.home-latest__title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #111827;
+  margin: 0;
+}
+
+.home-latest__company {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #059669;
+  background-color: #ecfdf5;
+  padding: 2px 9px;
+  border-radius: 999px;
+}
+
+.home-latest__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8125rem;
+  color: #6b7280;
+}
+
+.home-latest__row-right {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-shrink: 0;
+}
+
+.home-latest__salary {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #6b7280;
+  white-space: nowrap;
+}
+
+.home-latest__salary--disclosed {
+  color: #047857;
+}
+
+.home-latest__cta {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #059669;
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .home-latest__row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 16px 18px;
+  }
+
+  .home-latest__row-right {
+    width: 100%;
+    justify-content: space-between;
+    padding-top: 8px;
+    border-top: 1px solid #f3f4f6;
+  }
+}
+
+/* ==========================================================================
+   1. HOVER & ANIMAȚIE TACTILĂ PE NUMELE COMPANIEI (JOB BOARD)
+   ========================================================================== */
+@keyframes companyTactilePress {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+  45% {
+    transform: translateY(1.5px) scale(0.97);
+  }
+  100% {
+    transform: translateY(0.5px) scale(0.985);
+  }
+}
+
+.jb-card__company--link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  color: #059669;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: rgba(5, 150, 105, 0.35);
+  text-underline-offset: 3px;
+  padding: 2px 7px;
+  margin-left: -7px;
+  border-radius: 6px;
+  transition:
+    color 0.16s ease,
+    background-color 0.16s ease,
+    text-decoration-color 0.16s ease,
+    transform 0.16s ease;
+}
+
+.jb-card__company--link:hover,
+.jb-card__company--link:focus-visible {
+  color: #064e3b;
+  background-color: #ecfdf5;
+  text-decoration-color: #064e3b;
+  animation: companyTactilePress 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  outline: none;
+}
+
+.jb-card__company--link:active {
+  transform: translateY(2px) scale(0.96);
+  background-color: #d1fae5;
+}
+
+/* ==========================================================================
+   2. STIL GALBEN PENTRU STELUȚA DE FAVORITE (CA ÎN SAVED JOBS)
+   ========================================================================== */
+.jb-card__favorite {
+  position: static;
+  flex-shrink: 0;
+  transform: none !important;
+  background-color: #ffffff !important;
+  border: 1px solid #d1d5db !important;
+  color: #64748b !important;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease !important;
+}
+
+.jb-card__favorite:hover {
+  transform: none !important;
+  filter: none !important;
+  background-color: #fffbeb !important;
+  border-color: #fcd34d !important;
+  color: #f59e0b !important;
+}
+
+.jb-card__favorite--saved {
+  background-color: #fef3c7 !important;
+  border-color: #fcd34d !important;
+  color: #f59e0b !important;
+}
+
+.jb-card__favorite--saved svg {
+  fill: #f59e0b !important;
+  stroke: #f59e0b !important;
+}
+
+.jb-card__favorite--saved:hover {
+  transform: none !important;
+  filter: none !important;
+  background-color: #fde68a !important;
+  border-color: #f59e0b !important;
+  color: #d97706 !important;
+}
+
+.jb-card__favorite--saved:hover svg {
+  fill: #d97706 !important;
+  stroke: #d97706 !important;
+}
