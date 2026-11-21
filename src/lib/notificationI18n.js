@@ -67,6 +67,21 @@ export function localizeNotification(notification, lang = 'ro') {
     }
   }
 
+  // 5b. Mesaj nou de la candidat
+  if (rawTitle === 'Mesaj nou de la candidat') {
+    return { title: 'New message from candidate', message: rawMessage }
+  }
+
+  // 5c. Mesaj nou de la angajator
+  if (rawTitle === 'Mesaj nou de la angajator') {
+    return { title: 'New message from employer', message: rawMessage }
+  }
+
+  // 5d. Detalii interviu trimise
+  if (rawTitle === 'Detalii interviu trimise') {
+    return { title: 'Interview details sent', message: rawMessage }
+  }
+
   // 6. Aplicare expirată -> Application expired
   if (rawTitle === 'Aplicare expirată') {
     const match = rawMessage.match(/pentru\s+„(.+?)”/)

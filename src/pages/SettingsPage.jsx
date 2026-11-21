@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../lib/AuthProvider'
 import { supabase } from '../lib/supabaseClient'
+import EmailNotificationSettings from '../components/EmailNotificationSettings'
 
 function getPasswordStrength(pwd) {
   if (!pwd) return { score: 0, key: '' }
@@ -540,6 +541,16 @@ export default function SettingsPage() {
                     </p>
                   )}
                 </form>
+              </div>
+            </section>
+
+            <section className="settings-row">
+              <div className="settings-row__meta">
+                <h2 className="settings-row__title">Email notifications</h2>
+                <p className="settings-row__desc">Control which zJob email notifications you receive.</p>
+              </div>
+              <div className="settings-row__body">
+                <EmailNotificationSettings />
               </div>
             </section>
 

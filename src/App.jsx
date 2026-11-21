@@ -28,6 +28,7 @@ const SettingsPage = lazy(() => import('./pages/SettingsPage'))
 const JobAlertsPage = lazy(() => import('./pages/JobAlertsPage'))
 const SavedJobsPage = lazy(() => import('./pages/SavedJobsPage'))
 const PublicProfilePage = lazy(() => import('./pages/PublicProfilePage'))
+const CandidatePublicProfilePage = lazy(() => import('./pages/CandidatePublicProfilePage'))
 const PrivacyPolicyPage = lazy(() => import('./pages/PrivacyPolicyPage'))
 const CookiePolicyPage = lazy(() => import('./pages/CookiePolicyPage'))
 const TermsPage = lazy(() => import('./pages/TermsPage'))
@@ -89,6 +90,7 @@ export default function App() {
           <Route path="/auth" element={<AuthPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/p/:username" element={<PublicProfilePage />} />
+          <Route path="/candidates/:id" element={<CandidatePublicProfilePage />} />
           <Route path="/confidentialitate" element={<PrivacyPolicyPage />} />
           <Route path="/cookie-uri" element={<CookiePolicyPage />} />
           <Route path="/termeni" element={<TermsPage />} />

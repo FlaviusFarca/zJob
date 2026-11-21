@@ -5,6 +5,8 @@ import { useAuth } from '../lib/AuthProvider'
 import { useTranslation } from 'react-i18next'
 import { getEducationLevelLabel } from '../lib/profileHelpers'
 import { calculateJobSkillMatch } from '../lib/skillMatch'
+import { exportApplicantsToCsv } from '../lib/exportApplicantsCsv'
+import EducationFilterDropdown, { matchesSelectedEducation } from '../components/EducationFilterDropdown'
 
 const DECISION_STAGES = ['interviu', 'acceptata', 'respinsa']
 const ALL_STAGES = ['noua', 'vizualizata', 'interviu', 'acceptata', 'respinsa']
@@ -77,7 +79,7 @@ export default function EmployerApplicationsPage() {
   const [searchQuery, setSearchQuery] = useState('')
   const [minMatchFilter, setMinMatchFilter] = useState(0)
   const [experienceFilter, setExperienceFilter] = useState('all')
-  const [educationFilter, setEducationFilter] = useState('all')
+  const [educationFilters, setEducationFilters] = useState([])
   const [availabilityFilter, setAvailabilityFilter] = useState('all')
   const [languageFilter, setLanguageFilter] = useState('all')
   const [cityFilter, setCityFilter] = useState('all')
@@ -99,6 +101,8 @@ export default function EmployerApplicationsPage() {
   const [notesDrafts, setNotesDrafts] = useState({})
   const [savingNotesId, setSavingNotesId] = useState(null)
   const [savedNotesId, setSavedNotesId] = useState(null)
+  const [rejectionDraftFor, setRejectionDraftFor] = useState(null)
+  const [rejectionReason, setRejectionReason] = useState('')
 
   useEffect(() => {
     if (!jobId || !profile?.id) return
@@ -121,7 +125,7 @@ export default function EmployerApplicationsPage() {
             profiles (
               id, first_name, last_name, username, city, country, phone,
               availability, about_me, skills, work_experience, education,
-              languages, linkedin_url, github_url, portfolio_url
+              languages, linkedin_url, github_url, portfolio_url, is_public
             )
           `)
           .eq('job_id', jobId)
@@ -241,10 +245,9 @@ export default function EmployerApplicationsPage() {
         if (!hasLang) return false
       }
 
-      if (educationFilter !== 'all') {
+      if (educationFilters.length > 0) {
         const eduList = Array.isArray(cand.education) ? cand.education : []
-        const hasLevel = eduList.some((e) => (e.level || '').toLowerCase().includes(educationFilter))
-        if (!hasLevel) return false
+        if (!matchesSelectedEducation(eduList, educationFilters)) return false
       }
 
       if (onlyWithLinks && !cand.linkedin_url && !cand.github_url && !cand.portfolio_url) {
@@ -294,7 +297,7 @@ export default function EmployerApplicationsPage() {
     statusFilter,
     minMatchFilter,
     experienceFilter,
-    educationFilter,
+    educationFilters,
     availabilityFilter,
     languageFilter,
     cityFilter,
@@ -307,7 +310,7 @@ export default function EmployerApplicationsPage() {
   const activeAdvancedFiltersCount =
     Number(minMatchFilter > 0) +
     Number(experienceFilter !== 'all') +
-    Number(educationFilter !== 'all') +
+    Number(educationFilters.length > 0) +
     Number(availabilityFilter !== 'all') +
     Number(languageFilter !== 'all') +
     Number(cityFilter !== 'all') +
@@ -320,7 +323,7 @@ export default function EmployerApplicationsPage() {
     setSearchQuery('')
     setMinMatchFilter(0)
     setExperienceFilter('all')
-    setEducationFilter('all')
+    setEducationFilters([])
     setAvailabilityFilter('all')
     setLanguageFilter('all')
     setCityFilter('all')
@@ -328,16 +331,22 @@ export default function EmployerApplicationsPage() {
     setOnlyWithCoverLetter(false)
   }
 
-  const handleUpdateStatus = async (appId, nextStatus) => {
+  const handleUpdateStatus = async (appId, nextStatus, extra = {}) => {
     setApplications((prev) =>
-      prev.map((a) => (a.id === appId ? { ...a, status: nextStatus } : a))
+      prev.map((a) => (a.id === appId ? { ...a, status: nextStatus, ...extra } : a))
     )
     const { error: updErr } = await supabase
       .from('applications')
-      .update({ status: nextStatus })
+      .update({ status: nextStatus, ...extra })
       .eq('id', appId)
 
     if (updErr) setError(updErr.message)
+  }
+
+  const handleRejectionConfirm = async (appId) => {
+    await handleUpdateStatus(appId, 'respinsa', { rejection_reason: rejectionReason || null })
+    setRejectionDraftFor(null)
+    setRejectionReason('')
   }
 
   // Click pe "See more": deschide profilul și setează automat statusul 'vizualizata' dacă era 'noua'
@@ -455,32 +464,16 @@ export default function EmployerApplicationsPage() {
           <Link to="/jobs" style={{ fontSize: '0.85rem', color: '#6b7280', textDecoration: 'none', display: 'inline-block', marginBottom: '6px' }}>
             ← {t('triage.back_to_jobs', { defaultValue: 'Back to listings' })}
           </Link>
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px' }}>
-            <h1 style={{ fontSize: '1.45rem', fontWeight: 700, color: '#111827', margin: 0, letterSpacing: '-0.02em' }}>
-              {job?.title || t('employerApplications.page_title', { defaultValue: 'Job applications' })}
-            </h1>
-            <span
-              style={{
-                fontSize: '0.78rem',
-                fontWeight: 600,
-                padding: '3px 10px',
-                borderRadius: '999px',
-                backgroundColor: '#ecfdf5',
-                color: '#047857',
-                border: '1px solid #a7f3d0',
-              }}
-            >
-              {t('employerApplications.applicants_count', {
-                count: atsStats.total,
-                defaultValue: `${atsStats.total} applicants`,
-              })}
+          <h1 style={{ fontSize: '1.35rem', fontWeight: 700, color: '#111827', margin: 0 }}>
+            {job?.title || t('employerApplications.page_title', { defaultValue: 'Job applications' })}
+          </h1>
+          <p style={{ fontSize: '0.85rem', color: '#6b7280', marginTop: '4px' }}>
+            {[job?.companies?.name, [job?.city, job?.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}
+            {job ? ' · ' : ''}
+            <span style={{ fontWeight: 600, color: '#047857' }}>
+              {applications.length === 1 ? '1 applicant' : `${applications.length} applicants`}
             </span>
-          </div>
-          {job && (
-            <p style={{ fontSize: '0.84rem', color: '#6b7280', margin: '4px 0 0' }}>
-              {[job.companies?.name, [job.city, job.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}
-            </p>
-          )}
+          </p>
         </div>
 
         {job && (
@@ -639,6 +632,15 @@ export default function EmployerApplicationsPage() {
               <option value="exp_desc">{t('ats.sort_experience', { defaultValue: 'Sort: Highest experience' })}</option>
               <option value="oldest">{t('employerApplications.sort_oldest', { defaultValue: 'Sort: Oldest first' })}</option>
             </select>
+
+            <button
+              type="button"
+              disabled={filteredApplications.length === 0}
+              onClick={() => exportApplicantsToCsv(filteredApplications, job?.title)}
+              style={compactSelectStyle}
+            >
+              ↓ Export CSV ({filteredApplications.length})
+            </button>
           </div>
         </div>
 
@@ -683,17 +685,7 @@ export default function EmployerApplicationsPage() {
             <option value="senior">{t('jobBoard.senior', { defaultValue: 'Senior' })}</option>
           </select>
 
-          <select
-            value={educationFilter}
-            onChange={(e) => setEducationFilter(e.target.value)}
-            aria-label={t('employerApplications.education_filter', { defaultValue: 'Education level' })}
-            style={compactSelectStyle}
-          >
-            <option value="all">{t('employerApplications.edu_any', { defaultValue: 'Education: Any' })}</option>
-            <option value="bachelor">{t('employerApplications.edu_bachelor', { defaultValue: "Bachelor's" })}</option>
-            <option value="master">{t('employerApplications.edu_master', { defaultValue: "Master's" })}</option>
-            <option value="phd">{t('employerApplications.edu_phd', { defaultValue: 'PhD' })}</option>
-          </select>
+          <EducationFilterDropdown selected={educationFilters} onChange={setEducationFilters} />
 
           <select
             value={availabilityFilter}
@@ -777,6 +769,7 @@ export default function EmployerApplicationsPage() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
           {filteredApplications.map((app) => {
             const cand = app.profiles || {}
+            const isPublicProfile = Boolean(cand.is_public)
             const fullName =
               [cand.first_name, cand.last_name].filter(Boolean).join(' ') ||
               cand.username ||
@@ -869,8 +862,37 @@ export default function EmployerApplicationsPage() {
 
                     <div style={{ minWidth: 0 }}>
                       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }}>
-                        <span style={{ fontSize: '0.95rem', fontWeight: 700, color: '#111827' }}>
-                          {fullName}
+                        {isPublicProfile ? (
+                          <Link
+                            to={`/candidates/${cand.id}`}
+                            style={{
+                              fontWeight: 700,
+                              fontSize: '0.95rem',
+                              color: '#111827',
+                              textDecoration: 'none',
+                              borderBottom: '1px dashed #059669',
+                            }}
+                            title="View full public profile"
+                          >
+                            {fullName} ↗
+                          </Link>
+                        ) : (
+                          <span style={{ fontWeight: 700, fontSize: '0.95rem', color: '#111827' }}>
+                            {fullName}
+                          </span>
+                        )}
+
+                        <span
+                          style={{
+                            fontSize: '0.7rem',
+                            fontWeight: 600,
+                            padding: '2px 7px',
+                            borderRadius: '999px',
+                            backgroundColor: isPublicProfile ? '#ecfdf5' : '#f3f4f6',
+                            color: isPublicProfile ? '#047857' : '#6b7280',
+                          }}
+                        >
+                          {isPublicProfile ? 'Public profile' : 'Private profile'}
                         </span>
 
                         <span
@@ -962,7 +984,14 @@ export default function EmployerApplicationsPage() {
                           <button
                             key={st}
                             type="button"
-                            onClick={() => handleUpdateStatus(app.id, st)}
+                            onClick={() => {
+                              if (st === 'respinsa') {
+                                setRejectionDraftFor(app.id)
+                                setRejectionReason('')
+                              } else {
+                                handleUpdateStatus(app.id, st)
+                              }
+                            }}
                             style={{
                               padding: '4px 10px',
                               borderRadius: '6px',
@@ -979,6 +1008,28 @@ export default function EmployerApplicationsPage() {
                         )
                       })}
                     </div>
+
+                    {rejectionDraftFor === app.id && (
+                      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px', width: '100%' }}>
+                        <select
+                          value={rejectionReason}
+                          onChange={(e) => setRejectionReason(e.target.value)}
+                          style={{ ...compactSelectStyle, fontSize: '0.75rem', padding: '4px 8px' }}
+                        >
+                          <option value="">{t('ats.rejection_reason_placeholder', { defaultValue: 'Select reason (optional)...' })}</option>
+                          <option value="position_filled">{t('ats.rejection_position_filled', { defaultValue: 'Position filled' })}</option>
+                          <option value="experience_mismatch">{t('ats.rejection_experience_mismatch', { defaultValue: 'Experience mismatch' })}</option>
+                          <option value="tech_stack_mismatch">{t('ats.rejection_tech_stack_mismatch', { defaultValue: 'Tech stack mismatch' })}</option>
+                          <option value="other">{t('ats.rejection_other', { defaultValue: 'Other' })}</option>
+                        </select>
+                        <button type="button" onClick={() => handleRejectionConfirm(app.id)} style={{ padding: '4px 10px', borderRadius: '6px', border: 'none', backgroundColor: '#dc2626', color: '#fff', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer' }}>
+                          {t('ats.confirm_reject', { defaultValue: 'Confirm' })}
+                        </button>
+                        <button type="button" onClick={() => { setRejectionDraftFor(null); setRejectionReason('') }} style={{ padding: '4px 10px', borderRadius: '6px', border: '1px solid #d1d5db', backgroundColor: '#fff', fontSize: '0.75rem', cursor: 'pointer' }}>
+                          {t('common.cancel', { defaultValue: 'Cancel' })}
+                        </button>
+                      </div>
+                    )}
 
                     <button
                       type="button"
@@ -1015,8 +1066,25 @@ export default function EmployerApplicationsPage() {
                     }}
                   >
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '0.83rem' }}>
-                      {cand.about_me && (
-                        <p style={{ margin: 0, color: '#374151', lineHeight: 1.55 }}>{cand.about_me}</p>
+                      {isPublicProfile ? (
+                        <>
+                          {cand.about_me && (
+                            <p style={{ margin: 0, color: '#374151', lineHeight: 1.55 }}>{cand.about_me}</p>
+                          )}
+                        </>
+                      ) : (
+                        <div
+                          style={{
+                            padding: '10px 12px',
+                            borderRadius: '8px',
+                            backgroundColor: '#f9fafb',
+                            border: '1px solid #e5e7eb',
+                            fontSize: '0.8rem',
+                            color: '#6b7280',
+                          }}
+                        >
+                          This candidate has a private profile. Only details submitted with this application are visible.
+                        </div>
                       )}
 
                       {app.cover_letter && (
@@ -1026,93 +1094,97 @@ export default function EmployerApplicationsPage() {
                         </div>
                       )}
 
-                      {skills.length > 0 && (
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
-                          {skills.map((skill, idx) => {
-                            const isMatched = matchedSet.has(skill.toLowerCase())
-                            return (
-                              <span
-                                key={idx}
-                                style={{
-                                  fontSize: '0.73rem',
-                                  fontWeight: isMatched ? 600 : 500,
-                                  padding: '2px 8px',
-                                  borderRadius: '5px',
-                                  backgroundColor: isMatched ? '#ecfdf5' : '#f3f4f6',
-                                  color: isMatched ? '#047857' : '#1f2937',
-                                  border: isMatched ? '1px solid #a7f3d0' : '1px solid transparent',
-                                }}
-                              >
-                                {isMatched ? `✓ ${skill}` : skill}
-                              </span>
-                            )
-                          })}
-                        </div>
-                      )}
+                      {isPublicProfile && (
+                        <>
+                          {skills.length > 0 && (
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
+                              {skills.map((skill, idx) => {
+                                const isMatched = matchedSet.has(skill.toLowerCase())
+                                return (
+                                  <span
+                                    key={idx}
+                                    style={{
+                                      fontSize: '0.73rem',
+                                      fontWeight: isMatched ? 600 : 500,
+                                      padding: '2px 8px',
+                                      borderRadius: '5px',
+                                      backgroundColor: isMatched ? '#ecfdf5' : '#f3f4f6',
+                                      color: isMatched ? '#047857' : '#1f2937',
+                                      border: isMatched ? '1px solid #a7f3d0' : '1px solid transparent',
+                                    }}
+                                  >
+                                    {isMatched ? `✓ ${skill}` : skill}
+                                  </span>
+                                )
+                              })}
+                            </div>
+                          )}
 
-                      {experience.length > 0 && (
-                        <div>
-                          <div style={{ ...microLabelStyle, marginBottom: '4px' }}>
-                            {t('profile.nav.experience', { defaultValue: 'Work experience' })}
-                          </div>
-                          {experience.map((exp, idx) => (
-                            <div key={idx} style={{ marginBottom: '6px' }}>
-                              <div style={{ fontWeight: 600, color: '#111827' }}>
-                                {exp.role} · <span style={{ color: '#4b5563', fontWeight: 500 }}>{exp.company}</span>
+                          {experience.length > 0 && (
+                            <div>
+                              <div style={{ ...microLabelStyle, marginBottom: '4px' }}>
+                                {t('profile.nav.experience', { defaultValue: 'Work experience' })}
                               </div>
-                              {exp.description && (
-                                <p style={{ margin: '2px 0 0', color: '#6b7280', fontSize: '0.8rem' }}>{exp.description}</p>
-                              )}
+                              {experience.map((exp, idx) => (
+                                <div key={idx} style={{ marginBottom: '6px' }}>
+                                  <div style={{ fontWeight: 600, color: '#111827' }}>
+                                    {exp.role} · <span style={{ color: '#4b5563', fontWeight: 500 }}>{exp.company}</span>
+                                  </div>
+                                  {exp.description && (
+                                    <p style={{ margin: '2px 0 0', color: '#6b7280', fontSize: '0.8rem' }}>{exp.description}</p>
+                                  )}
+                                </div>
+                              ))}
                             </div>
-                          ))}
-                        </div>
-                      )}
+                          )}
 
-                      {education.length > 0 && (
-                        <div>
-                          <div style={{ ...microLabelStyle, marginBottom: '3px' }}>
-                            {t('profile.nav.education', { defaultValue: 'Education' })}
+                          {education.length > 0 && (
+                            <div>
+                              <div style={{ ...microLabelStyle, marginBottom: '3px' }}>
+                                {t('profile.nav.education', { defaultValue: 'Education' })}
+                              </div>
+                              {education.map((edu, idx) => (
+                                <div key={idx} style={{ color: '#374151' }}>
+                                  <strong>{edu.degree || edu.school}</strong>
+                                  {edu.degree && edu.school ? ` · ${edu.school}` : ''}
+                                  {(edu.start_year || edu.end_year) ? ` (${edu.start_year || '?'} – ${edu.end_year || '?'})` : ''}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+
+                          {languages.length > 0 && (
+                            <div style={{ color: '#374151' }}>
+                              <span style={microLabelStyle}>{t('profile.languages', { defaultValue: 'Languages' })}: </span>
+                              {languages.map((l) => `${l.language} (${l.level})`).join(', ')}
+                            </div>
+                          )}
+
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', paddingTop: '4px' }}>
+                            {cand.phone && <span style={{ color: '#374151' }}>{cand.phone}</span>}
+                            {cand.username && (
+                              <Link to={`/p/${cand.username}`} target="_blank" style={{ color: '#059669', fontWeight: 600, textDecoration: 'none' }}>
+                                {t('triage.view_profile', { defaultValue: 'View full profile' })} ↗
+                              </Link>
+                            )}
+                            {cand.linkedin_url && (
+                              <a href={cand.linkedin_url} target="_blank" rel="noopener noreferrer" style={{ color: '#059669', fontWeight: 600 }}>
+                                LinkedIn ↗
+                              </a>
+                            )}
+                            {cand.github_url && (
+                              <a href={cand.github_url} target="_blank" rel="noopener noreferrer" style={{ color: '#059669', fontWeight: 600 }}>
+                                GitHub ↗
+                              </a>
+                            )}
+                            {cand.portfolio_url && (
+                              <a href={cand.portfolio_url} target="_blank" rel="noopener noreferrer" style={{ color: '#059669', fontWeight: 600 }}>
+                                {t('profile.portfolio', { defaultValue: 'Portfolio' })} ↗
+                              </a>
+                            )}
                           </div>
-                          {education.map((edu, idx) => (
-                            <div key={idx} style={{ color: '#374151' }}>
-                              <strong>{edu.degree || edu.school}</strong>
-                              {edu.degree && edu.school ? ` · ${edu.school}` : ''}
-                              {(edu.start_year || edu.end_year) ? ` (${edu.start_year || '?'} – ${edu.end_year || '?'})` : ''}
-                            </div>
-                          ))}
-                        </div>
+                        </>
                       )}
-
-                      {languages.length > 0 && (
-                        <div style={{ color: '#374151' }}>
-                          <span style={microLabelStyle}>{t('profile.languages', { defaultValue: 'Languages' })}: </span>
-                          {languages.map((l) => `${l.language} (${l.level})`).join(', ')}
-                        </div>
-                      )}
-
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', paddingTop: '4px' }}>
-                        {cand.phone && <span style={{ color: '#374151' }}>{cand.phone}</span>}
-                        {cand.username && (
-                          <Link to={`/p/${cand.username}`} target="_blank" style={{ color: '#059669', fontWeight: 600, textDecoration: 'none' }}>
-                            {t('triage.view_profile', { defaultValue: 'View full profile' })} ↗
-                          </Link>
-                        )}
-                        {cand.linkedin_url && (
-                          <a href={cand.linkedin_url} target="_blank" rel="noopener noreferrer" style={{ color: '#059669', fontWeight: 600 }}>
-                            LinkedIn ↗
-                          </a>
-                        )}
-                        {cand.github_url && (
-                          <a href={cand.github_url} target="_blank" rel="noopener noreferrer" style={{ color: '#059669', fontWeight: 600 }}>
-                            GitHub ↗
-                          </a>
-                        )}
-                        {cand.portfolio_url && (
-                          <a href={cand.portfolio_url} target="_blank" rel="noopener noreferrer" style={{ color: '#059669', fontWeight: 600 }}>
-                            {t('profile.portfolio', { defaultValue: 'Portfolio' })} ↗
-                          </a>
-                        )}
-                      </div>
                     </div>
 
                     {/* Note interne echipă */}

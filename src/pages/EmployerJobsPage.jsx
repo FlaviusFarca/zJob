@@ -91,6 +91,7 @@ export default function EmployerJobsPage() {
           .from('jobs')
           .select(`
             *,
+            views_count,
             companies ( id, name ),
             applications ( count )
           `)
@@ -371,6 +372,8 @@ export default function EmployerJobsPage() {
                 {filteredJobs.map((job, idx) => {
                   const badge = statusMeta(job.status)
                   const appCount = job.applications?.[0]?.count ?? 0
+                  const viewsCount = job.views_count ?? 0
+                  const conversion = viewsCount > 0 ? ((appCount / viewsCount) * 100).toFixed(1) : null
                   const isBusy = submittingJob === job.id
 
                   return (
@@ -402,26 +405,14 @@ export default function EmployerJobsPage() {
                         {job.companies?.name || '—'}
                       </td>
 
-                      <td style={tdStyle}>
-                        <Link
-                          to={`/dashboard/jobs/${job.id}/applications`}
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                            fontSize: '0.8125rem',
-                            fontWeight: 600,
-                            color: appCount > 0 ? '#047857' : '#6b7280',
-                            backgroundColor: appCount > 0 ? '#ecfdf5' : '#f3f4f6',
-                            padding: '4px 10px',
-                            borderRadius: '999px',
-                            textDecoration: 'none',
-                          }}
-                        >
-                          <span>{appCount}</span>
-                          <span>{isEn ? (appCount === 1 ? 'applicant' : 'applicants') : (appCount === 1 ? 'aplicant' : 'aplicanți')}</span>
-                        </Link>
-                      </td>
+      <td style={{ padding: '14px 16px' }}>
+        <div style={{ fontWeight: 600, fontSize: '0.88rem', color: '#111827' }}>
+          {appCount === 1 ? '1 applicant' : `${appCount} applicants`}
+        </div>
+        <div style={{ fontSize: '0.78rem', color: '#6b7280', marginTop: '2px' }}>
+          {viewsCount} views
+        </div>
+      </td>
 
                       <td style={{ ...tdStyle, fontSize: '0.8125rem', color: '#6b7280', whiteSpace: 'nowrap' }}>
                         {formatDate(job.created_at)}

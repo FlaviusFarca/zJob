@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabaseClient'
 import { isDigitalProfileComplete } from '../lib/profileValidation'
 import FavoriteStar from '../components/FavoriteStar'
 import ApplyJobModal from '../components/ApplyJobModal'
+import { useDocumentMeta } from '../lib/useDocumentMeta'
 import { useTranslation } from 'react-i18next'
 
 export default function JobDetailPage() {
@@ -25,25 +26,10 @@ export default function JobDetailPage() {
   const hasDigitalCv = isDigitalProfileComplete(profile)
   const isJobInactive = job && job.status !== 'activ'
 
-  useEffect(() => {
-    if (!job) return undefined
-    const previousTitle = document.title
-    const descriptionTag = document.querySelector('meta[name="description"]')
-    const previousDescription = descriptionTag?.getAttribute('content')
-    document.title = `${job.title} — ${job.companies?.name || 'zJob'}`
-    if (descriptionTag) {
-      descriptionTag.setAttribute(
-        'content',
-        (job.description || job.title).replace(/\s+/g, ' ').slice(0, 160)
-      )
-    }
-    return () => {
-      document.title = previousTitle
-      if (descriptionTag && previousDescription !== null) {
-        descriptionTag.setAttribute('content', previousDescription)
-      }
-    }
-  }, [job])
+  useDocumentMeta({
+    title: job ? `${job.title} — ${job.companies?.name || 'zJob'}` : undefined,
+    description: job ? (job.description || job.title || '').replace(/\s+/g, ' ').slice(0, 155) : undefined,
+  })
 
   useEffect(() => {
     async function fetchJob() {
@@ -55,6 +41,11 @@ export default function JobDetailPage() {
 
       if (!error && data) {
         setJob(data)
+        const viewKey = `zjob:viewed_job:${id}`
+        if (!sessionStorage.getItem(viewKey)) {
+          sessionStorage.setItem(viewKey, '1')
+          supabase.rpc('increment_job_views', { p_job_id: id })
+        }
         if (profile?.role === 'candidat') {
           try {
             const viewedKey = `jobusor:viewed-jobs:${profile.id}`
