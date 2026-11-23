@@ -16,16 +16,29 @@ export function AuthProvider({ children }) {
   const [profile, setProfile] = useState(null)
   const [profileError, setProfileError] = useState(null)
   const [loading, setLoading] = useState(true)
+
   const profileUserIdRef = useRef(null)
   const profileRequestRef = useRef(0)
   const profilePromiseRef = useRef(null)
   const navigate = useNavigate()
 
+  const resetProfileState = useCallback(() => {
+    profileUserIdRef.current = null
+    profileRequestRef.current += 1
+    profilePromiseRef.current = null
+    setProfile(null)
+    setProfileError(null)
+  }, [])
+
   const fetchProfile = useCallback((userId, force = false) => {
     if (!supabase || !userId) return Promise.resolve()
-    if (!force && profileUserIdRef.current === userId) return profilePromiseRef.current || Promise.resolve()
+    if (!force && profileUserIdRef.current === userId && profilePromiseRef.current) {
+      return profilePromiseRef.current
+    }
+
     profileUserIdRef.current = userId
     const requestId = ++profileRequestRef.current
+
     const request = supabase
       .from('profiles')
       .select('*')
@@ -36,7 +49,7 @@ export function AuthProvider({ children }) {
 
         if (error) {
           console.error('Error fetching profile:', error.message)
-          setProfileError(error.message)
+          setProfileError('PROFILE_FETCH_FAILED')
           setProfile(null)
           profileUserIdRef.current = null
           profilePromiseRef.current = null
@@ -45,6 +58,15 @@ export function AuthProvider({ children }) {
           setProfile(data)
         }
       })
+      .catch((err) => {
+        if (requestId !== profileRequestRef.current) return
+        console.error('Network error fetching profile:', err)
+        setProfileError('PROFILE_NETWORK_ERROR')
+        setProfile(null)
+        profileUserIdRef.current = null
+        profilePromiseRef.current = null
+      })
+
     profilePromiseRef.current = request
     return request
   }, [])
@@ -55,7 +77,6 @@ export function AuthProvider({ children }) {
       return
     }
 
-    /* Get the initial session */
     supabase.auth.getSession().then(({ data: { session } }) => {
       const currentUser = session?.user ?? null
       setUser(currentUser)
@@ -66,26 +87,30 @@ export function AuthProvider({ children }) {
       }
     })
 
-    /* Listen for auth changes */
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
       const currentUser = session?.user ?? null
-      if (event === 'TOKEN_REFRESHED' && profileUserIdRef.current === currentUser?.id) return
       setUser(currentUser)
+
+      if (event === 'TOKEN_REFRESHED' && profileUserIdRef.current === currentUser?.id) {
+        return
+      }
+
       if (currentUser) {
+        const needsProfileFetch = event === 'USER_UPDATED' || profileUserIdRef.current !== currentUser.id
+        if (needsProfileFetch) {
+          setLoading(true)
+        }
         fetchProfile(currentUser.id, event === 'USER_UPDATED').finally(() => setLoading(false))
       } else {
-        profileUserIdRef.current = null
-        profileRequestRef.current += 1
-        profilePromiseRef.current = null
-        setProfile(null)
+        resetProfileState()
         setLoading(false)
       }
     })
 
     return () => subscription.unsubscribe()
-  }, [fetchProfile])
+  }, [fetchProfile, resetProfileState])
 
   const refreshProfile = useCallback(() => {
     if (!user?.id) return Promise.resolve()
@@ -93,14 +118,19 @@ export function AuthProvider({ children }) {
   }, [fetchProfile, user?.id])
 
   const signOut = useCallback(async () => {
-    if (!supabase) return
-    await supabase.auth.signOut()
-    setUser(null)
-    setProfile(null)
-    navigate('/')
-  }, [navigate])
+    try {
+      if (supabase) {
+        await supabase.auth.signOut()
+      }
+    } catch (err) {
+      console.error('Error signing out:', err)
+    } finally {
+      setUser(null)
+      resetProfileState()
+      navigate('/')
+    }
+  }, [navigate, resetProfileState])
 
-  /* Memoize context value to prevent unnecessary re-renders of all consumers */
   const contextValue = useMemo(
     () => ({ user, profile, profileError, loading, signOut, refreshProfile }),
     [user, profile, profileError, loading, signOut, refreshProfile]

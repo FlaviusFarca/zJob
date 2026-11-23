@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useState, useCallback, lazy, Suspense } from 'react'
+import { Navigate, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../lib/AuthProvider'
 import { supabase } from '../lib/supabaseClient'
-import CandidateDashboardView from '../components/dashboard/CandidateDashboardView'
-import EmployerDashboardView from '../components/dashboard/EmployerDashboardView'
-import AdminDashboardView from '../components/dashboard/AdminDashboardView'
+import { ROLES } from '../lib/constants'
+
+const CandidateDashboardView = lazy(() => import('../components/dashboard/CandidateDashboardView'))
+const EmployerDashboardView = lazy(() => import('../components/dashboard/EmployerDashboardView'))
+const AdminDashboardView = lazy(() => import('../components/dashboard/AdminDashboardView'))
 
 export default function DashboardPage() {
   const { t } = useTranslation()
@@ -14,31 +16,47 @@ export default function DashboardPage() {
 
   const [companies, setCompanies] = useState([])
   const [companiesLoading, setCompaniesLoading] = useState(false)
+  const [companiesError, setCompaniesError] = useState(false)
+  const [retryKey, setRetryKey] = useState(0)
 
-  useEffect(() => {
-    if (loading || !profile || profile.role !== 'angajator') return
-    fetchCompanies()
-  }, [loading, profile?.id, profile?.role])
-
-  async function fetchCompanies() {
+  const fetchCompanies = useCallback(async (signal) => {
+    if (!profile?.id) return
     setCompaniesLoading(true)
+    setCompaniesError(false)
+
     try {
       const { data, error } = await supabase
         .from('company_members')
-        .select('role, companies (*)')
+        .select('role, companies (id, name, cui, status, website, domain, is_domain_verified)')
         .eq('user_id', profile.id)
+        .abortSignal(signal)
 
       if (error) throw error
+
       const list = (data || [])
         .map((m) => (m.companies ? { ...m.companies, memberRole: m.role } : null))
         .filter(Boolean)
-      setCompanies(list)
-    } catch (err) {
-      console.error('Eroare la încărcarea firmelor:', err.message)
+
+      if (!signal.aborted) {
+        setCompanies(list)
+      }
+    } catch {
+      if (!signal.aborted) {
+        setCompaniesError(true)
+      }
     } finally {
-      setCompaniesLoading(false)
+      if (!signal.aborted) {
+        setCompaniesLoading(false)
+      }
     }
-  }
+  }, [profile?.id])
+
+  useEffect(() => {
+    if (loading || profile?.role !== ROLES.employer) return
+    const controller = new AbortController()
+    fetchCompanies(controller.signal)
+    return () => controller.abort()
+  }, [loading, profile?.role, fetchCompanies, retryKey])
 
   async function handleSignOut() {
     await signOut()
@@ -48,7 +66,7 @@ export default function DashboardPage() {
   if (loading) {
     return (
       <div className="dash-layout">
-        <div className="page-loader">
+        <div className="page-loader" role="status" aria-label={t('common.loading', 'Se încarcă...')}>
           <div className="page-loader__spinner" />
         </div>
       </div>
@@ -56,40 +74,78 @@ export default function DashboardPage() {
   }
 
   if (!user) {
-    return (
-      <div className="dash-layout">
-        <div className="dash-loading">{t('dashboard.not_authenticated', 'Nu ești autentificat.')}</div>
-      </div>
-    )
+    return <Navigate to="/login" replace />
   }
 
-  if (!profile) {
+  if (profileError || !profile) {
     return (
       <div className="dash-layout">
-        <div className="dash-state dash-state--centered">
-          <h2>{t('dashboard.profile_missing_title', 'Eroare: Profilul nu a fost găsit')}</h2>
-          <p>{t('dashboard.profile_missing_desc', 'Contul tău există, dar profilul asociat din baza de date lipsește.')}</p>
-          {profileError && (
-            <div className="dash-state__error" role="alert">
-              <strong>Eroare Supabase:</strong> {profileError}
-            </div>
-          )}
-          <button type="button" onClick={handleSignOut} className="dash-state__button">
-            {t('nav.sign_out', 'Deconectare')}
-          </button>
+        <div className="dash-state dash-state--centered" role="alert">
+          <h2>
+            {profileError
+              ? t('dashboard.profile_load_failed_title', 'Nu am putut încărca profilul')
+              : t('dashboard.profile_missing_title', 'Profilul nu a fost găsit')}
+          </h2>
+          <p>
+            {profileError
+              ? t('dashboard.profile_load_failed', 'A apărut o eroare de conexiune la preluarea datelor. Încearcă din nou.')
+              : t('dashboard.profile_missing_desc', 'Contul tău există, dar profilul asociat din baza de date lipsește.')}
+          </p>
+          <div className="dash-state__actions">
+            {profileError && (
+              <button type="button" onClick={() => window.location.reload()} className="dash-state__button">
+                {t('common.retry', 'Reîncearcă')}
+              </button>
+            )}
+            <button type="button" onClick={handleSignOut} className="dash-state__button">
+              {t('nav.sign_out', 'Deconectare')}
+            </button>
+          </div>
         </div>
       </div>
     )
   }
 
+  const renderDashboardByRole = () => {
+    switch (profile.role) {
+      case ROLES.candidate:
+        return <CandidateDashboardView />
+      case ROLES.employer:
+        return (
+          <EmployerDashboardView
+            companies={companies}
+            loading={companiesLoading}
+            error={companiesError ? t('dashboard.companies_load_error', 'Nu am putut încărca firmele asociate.') : null}
+            onRetry={() => setRetryKey((k) => k + 1)}
+          />
+        )
+      case ROLES.admin:
+        return <AdminDashboardView />
+      default:
+        return (
+          <div className="dash-state dash-state--centered">
+            <h2>{t('dashboard.unknown_role_title', 'Rol neconfigurat')}</h2>
+            <p>{t('dashboard.unknown_role_desc', 'Contul tău nu are un rol valid asociat.')}</p>
+            <button type="button" onClick={handleSignOut} className="dash-state__button">
+              {t('nav.sign_out', 'Deconectare')}
+            </button>
+          </div>
+        )
+    }
+  }
+
   return (
     <div className="dash-layout dash-layout--workspace">
       <main className="dash-main dash-main--workspace">
-        {profile.role === 'candidat' && <CandidateDashboardView />}
-        {profile.role === 'angajator' && (
-          <EmployerDashboardView companies={companies} loading={companiesLoading} />
-        )}
-        {profile.role === 'admin' && <AdminDashboardView />}
+        <Suspense
+          fallback={
+            <div className="page-loader" role="status" aria-label={t('common.loading', 'Se încarcă...')}>
+              <div className="page-loader__spinner" />
+            </div>
+          }
+        >
+          {renderDashboardByRole()}
+        </Suspense>
       </main>
     </div>
   )

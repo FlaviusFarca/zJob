@@ -1,24 +1,26 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../lib/AuthProvider'
 import { supabase } from '../../lib/supabaseClient'
 import { useTranslation } from 'react-i18next'
+import { JOB_STATUS, APPLICATION_STATUS, DASHBOARD_LIMITS, viewedJobsKey } from '../../lib/constants'
 import DashboardIcon from './DashboardIcon'
 import StatCard from './StatCard'
 import RecentApplications from './RecentApplications'
 import ProfileChecklist from './ProfileChecklist'
 import RecommendedJobs from './RecommendedJobs'
 
-const EMPTY_STATS = { applications: 0, viewed: 0, saved: 0 }
+const JOB_COLUMNS = 'id, title, companies(name), city, country, is_remote, work_mode, experience_level, job_type, salary_min, salary_max'
 
-function capitalizeName(name) {
-  if (!name) return 'Candidat'
-  return name.charAt(0).toLocaleUpperCase('ro-RO') + name.slice(1)
+function capitalizeName(name, locale, fallback) {
+  if (!name) return fallback
+  return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1)
 }
 
 function readViewedJobs(profileId) {
+  if (!profileId) return new Set()
   try {
-    return new Set(JSON.parse(localStorage.getItem(`jobusor:viewed-jobs:${profileId}`) || '[]'))
+    return new Set(JSON.parse(localStorage.getItem(viewedJobsKey(profileId)) || '[]'))
   } catch {
     return new Set()
   }
@@ -26,98 +28,179 @@ function readViewedJobs(profileId) {
 
 export default function CandidateDashboardView() {
   const { profile } = useAuth()
-  const { t } = useTranslation()
-  const [stats, setStats] = useState(EMPTY_STATS)
+  const { t, i18n } = useTranslation()
+  const profileId = profile?.id
+  const experienceLevel = profile?.experience_level
+
+  const [counts, setCounts] = useState({ applications: 0, viewed: 0 })
   const [applications, setApplications] = useState([])
   const [recommendedJobs, setRecommendedJobs] = useState([])
   const [savedJobs, setSavedJobs] = useState(new Set())
-  const [viewedJobs, setViewedJobs] = useState(() => readViewedJobs(profile?.id))
-  const [loading, setLoading] = useState(true)
+  const [viewedJobs, setViewedJobs] = useState(() => readViewedJobs(profileId))
+
+  const [statsLoading, setStatsLoading] = useState(true)
+  const [applicationsLoading, setApplicationsLoading] = useState(true)
+  const [jobsLoading, setJobsLoading] = useState(true)
+
   const [statsError, setStatsError] = useState(false)
   const [applicationsError, setApplicationsError] = useState(false)
   const [jobsError, setJobsError] = useState(false)
 
-  const fetchDashboardData = useCallback(async () => {
-    if (!profile?.id) return
-    setLoading(true)
-    setStatsError(false)
-    setApplicationsError(false)
-    setJobsError(false)
-    try {
-      const applicationsQuery = supabase
-        .from('applications')
-        .select('id, status, created_at, jobs(id, title, companies(name))')
-        .eq('candidate_id', profile.id)
-        .order('created_at', { ascending: false })
-        .limit(5)
+  const pendingSaveRef = useRef(new Set())
+  const controllersRef = useRef({ all: null, stats: null, applications: null, jobs: null })
 
+  const stats = { ...counts, saved: savedJobs.size }
+
+  const loadSection = useCallback(async (section = 'all') => {
+    if (!profileId) return
+
+    if (section === 'all') {
+      Object.values(controllersRef.current).forEach((c) => c?.abort())
+    } else {
+      controllersRef.current[section]?.abort()
+    }
+
+    const controller = new AbortController()
+    controllersRef.current[section] = controller
+    const { signal } = controller
+
+    const loadStats = section === 'all' || section === 'stats'
+    const loadApps = section === 'all' || section === 'applications'
+    const loadJobs = section === 'all' || section === 'jobs'
+
+    if (loadStats) {
+      setStatsLoading(true)
+      setStatsError(false)
+    }
+    if (loadApps) {
+      setApplicationsLoading(true)
+      setApplicationsError(false)
+    }
+    if (loadJobs) {
+      setJobsLoading(true)
+      setJobsError(false)
+    }
+
+    try {
       let jobsQuery = supabase
         .from('jobs')
-        .select('id, title, companies(name), city, country, is_remote, work_mode, experience_level, job_type, salary_min, salary_max')
-        .eq('status', 'activ')
+        .select(JOB_COLUMNS)
+        .eq('status', JOB_STATUS.active)
         .order('created_at', { ascending: false })
-        .limit(6)
-      if (profile.experience_level) jobsQuery = jobsQuery.eq('experience_level', profile.experience_level)
+        .limit(DASHBOARD_LIMITS.jobs * 2)
+        .abortSignal(signal)
 
-      const [totalResult, viewedResult, savedCountResult, applicationListResult, savedListResult, jobsResult] = await Promise.all([
-        supabase.from('applications').select('id', { count: 'exact', head: true }).eq('candidate_id', profile.id),
-        supabase.from('applications').select('id', { count: 'exact', head: true }).eq('candidate_id', profile.id).in('status', ['vizualizata', 'acceptata']),
-        supabase.from('saved_jobs').select('id', { count: 'exact', head: true }).eq('candidate_id', profile.id),
-        applicationsQuery,
-        supabase.from('saved_jobs').select('job_id').eq('candidate_id', profile.id),
-        jobsQuery,
+      if (experienceLevel) {
+        jobsQuery = jobsQuery.eq('experience_level', experienceLevel)
+      }
+
+      const [allApps, recentApps, saved, jobs] = await Promise.all([
+        loadStats || loadJobs
+          ? supabase.from('applications').select('job_id, status').eq('candidate_id', profileId).abortSignal(signal)
+          : Promise.resolve(null),
+        loadApps
+          ? supabase
+              .from('applications')
+              .select('id, status, created_at, jobs(id, title, companies(name))')
+              .eq('candidate_id', profileId)
+              .order('created_at', { ascending: false })
+              .limit(DASHBOARD_LIMITS.applications)
+              .abortSignal(signal)
+          : Promise.resolve(null),
+        loadStats
+          ? supabase.from('saved_jobs').select('job_id').eq('candidate_id', profileId).abortSignal(signal)
+          : Promise.resolve(null),
+        loadJobs ? jobsQuery : Promise.resolve(null),
       ])
 
-      setStats({
-        applications: totalResult.count || 0,
-        viewed: viewedResult.count || 0,
-        saved: savedCountResult.count || 0,
-      })
-      setStatsError(Boolean(totalResult.error || viewedResult.error || savedCountResult.error || savedListResult.error))
-      if (applicationListResult.error) setApplicationsError(true)
-      else setApplications(applicationListResult.data || [])
-      if (jobsResult.error) setJobsError(true)
-      else setRecommendedJobs(jobsResult.data || [])
-      setSavedJobs(new Set((savedListResult.data || []).map(item => item.job_id)))
-      setViewedJobs(readViewedJobs(profile.id))
-    } catch (error) {
-      console.error('Nu s-au putut încărca datele dashboardului:', error)
-      setStatsError(true)
-      setApplicationsError(true)
-      setJobsError(true)
+      if (signal.aborted) return
+
+      if (loadStats && allApps && saved) {
+        const hasError = Boolean(allApps.error || saved.error)
+        setStatsError(hasError)
+        if (!allApps.error) {
+          const appRows = allApps.data || []
+          setCounts({
+            applications: appRows.length,
+            viewed: appRows.filter(
+              (a) => a.status === APPLICATION_STATUS.viewed || a.status === APPLICATION_STATUS.accepted
+            ).length,
+          })
+        }
+        if (!saved.error) {
+          setSavedJobs(new Set((saved.data || []).map((item) => item.job_id)))
+        }
+      }
+
+      if (loadApps && recentApps) {
+        setApplicationsError(Boolean(recentApps.error))
+        if (!recentApps.error) {
+          setApplications(recentApps.data || [])
+        }
+      }
+
+      if (loadJobs && jobs) {
+        setJobsError(Boolean(jobs.error))
+        if (!jobs.error) {
+          const appliedIds = new Set((allApps?.data || []).map((a) => a.job_id))
+          setRecommendedJobs(
+            (jobs.data || []).filter((j) => !appliedIds.has(j.id)).slice(0, DASHBOARD_LIMITS.jobs)
+          )
+        }
+      }
+
+      if (section === 'all') {
+        setViewedJobs(readViewedJobs(profileId))
+      }
+    } catch {
+      if (signal.aborted) return
+      if (loadStats) setStatsError(true)
+      if (loadApps) setApplicationsError(true)
+      if (loadJobs) setJobsError(true)
     } finally {
-      setLoading(false)
+      if (!signal.aborted) {
+        if (loadStats) setStatsLoading(false)
+        if (loadApps) setApplicationsLoading(false)
+        if (loadJobs) setJobsLoading(false)
+      }
     }
-  }, [profile])
+  }, [profileId, experienceLevel])
 
   useEffect(() => {
-    fetchDashboardData()
-  }, [fetchDashboardData])
+    loadSection('all')
+    const controllers = controllersRef.current
+    return () => Object.values(controllers).forEach((c) => c?.abort())
+  }, [loadSection])
 
   const toggleSavedJob = async (event, jobId) => {
     event.preventDefault()
     event.stopPropagation()
-    const wasSaved = savedJobs.has(jobId)
-    setSavedJobs(current => {
-      const next = new Set(current)
-      if (wasSaved) next.delete(jobId)
-      else next.add(jobId)
-      return next
-    })
-    setStats(current => ({ ...current, saved: Math.max(0, current.saved + (wasSaved ? -1 : 1)) }))
+    if (!profileId || pendingSaveRef.current.has(jobId)) return
 
-    const result = wasSaved
-      ? await supabase.from('saved_jobs').delete().match({ candidate_id: profile.id, job_id: jobId })
-      : await supabase.from('saved_jobs').insert({ candidate_id: profile.id, job_id: jobId })
-    if (result.error) {
-      setSavedJobs(current => {
+    pendingSaveRef.current.add(jobId)
+    const wasSaved = savedJobs.has(jobId)
+
+    const updateSet = (shouldSave) =>
+      setSavedJobs((current) => {
         const next = new Set(current)
-        if (wasSaved) next.add(jobId)
+        if (shouldSave) next.add(jobId)
         else next.delete(jobId)
         return next
       })
-      setStats(current => ({ ...current, saved: Math.max(0, current.saved + (wasSaved ? 1 : -1)) }))
+
+    updateSet(!wasSaved)
+
+    const result = wasSaved
+      ? await supabase.from('saved_jobs').delete().match({ candidate_id: profileId, job_id: jobId })
+      : await supabase
+          .from('saved_jobs')
+          .upsert({ candidate_id: profileId, job_id: jobId }, { onConflict: 'candidate_id,job_id', ignoreDuplicates: true })
+
+    if (result.error) {
+      updateSet(wasSaved)
     }
+
+    pendingSaveRef.current.delete(jobId)
   }
 
   return (
@@ -125,7 +208,11 @@ export default function CandidateDashboardView() {
       <header className="candidate-dashboard__welcome">
         <div>
           <p className="candidate-dashboard__eyebrow">{t('dashboard.candidate.eyebrow')}</p>
-          <h1>{t('dashboard.candidate.welcome', { name: capitalizeName(profile?.first_name) })}</h1>
+          <h1>
+            {t('dashboard.candidate.welcome', {
+              name: capitalizeName(profile?.first_name, i18n.language, t('dashboard.candidate.default_name', 'Candidat')),
+            })}
+          </h1>
           <p className="candidate-dashboard__subtitle">{t('dashboard.candidate.subtitle')}</p>
         </div>
         <Link to="/jobs" className="candidate-dashboard__search-button">
@@ -135,23 +222,49 @@ export default function CandidateDashboardView() {
       </header>
 
       <section className="candidate-dashboard__stats" aria-label={t('dashboard.stats.aria_label', 'Statistici')}>
-        <StatCard label={t('dashboard.stats.applications_submitted')} value={stats.applications} icon="applications" tone="blue" loading={loading} actionLabel={t('dashboard.view_all')} actionTo="/applications" />
-        <StatCard label={t('dashboard.stats.applications_viewed')} value={stats.viewed} icon="eye" tone="violet" loading={loading} actionLabel={t('dashboard.view_all')} actionTo="/applications" />
-        <StatCard label={t('dashboard.stats.jobs_saved')} value={stats.saved} icon="saved" tone="green" loading={loading} actionLabel={t('dashboard.view_all')} actionTo="/saved-jobs" />
+        <StatCard
+          label={t('dashboard.stats.applications_submitted')}
+          value={stats.applications}
+          icon="applications"
+          tone="blue"
+          loading={statsLoading}
+          actionLabel={t('dashboard.view_all')}
+          actionTo="/applications"
+        />
+        <StatCard
+          label={t('dashboard.stats.applications_viewed')}
+          value={stats.viewed}
+          icon="eye"
+          tone="violet"
+          loading={statsLoading}
+          actionLabel={t('dashboard.view_all')}
+          actionTo="/applications"
+        />
+        <StatCard
+          label={t('dashboard.stats.jobs_saved')}
+          value={stats.saved}
+          icon="saved"
+          tone="green"
+          loading={statsLoading}
+          actionLabel={t('dashboard.view_all')}
+          actionTo="/saved-jobs"
+        />
       </section>
       {statsError && (
         <div className="dashboard-inline-error" role="alert">
           <span>{t('dashboard.stats.error_load')}</span>
-          <button type="button" onClick={fetchDashboardData}>{t('dashboard.stats.retry')}</button>
+          <button type="button" onClick={() => loadSection('stats')}>
+            {t('dashboard.stats.retry')}
+          </button>
         </div>
       )}
 
       <div className="candidate-dashboard__main-grid">
         <RecentApplications
           applications={applications}
-          loading={loading}
+          loading={applicationsLoading}
           error={applicationsError}
-          onRetry={fetchDashboardData}
+          onRetry={() => loadSection('applications')}
         />
         <ProfileChecklist profile={profile} />
       </div>
@@ -161,9 +274,9 @@ export default function CandidateDashboardView() {
         viewedJobs={viewedJobs}
         savedJobs={savedJobs}
         onToggleSave={toggleSavedJob}
-        loading={loading}
+        loading={jobsLoading}
         error={jobsError}
-        onRetry={fetchDashboardData}
+        onRetry={() => loadSection('jobs')}
       />
     </div>
   )

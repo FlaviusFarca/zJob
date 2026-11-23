@@ -4,7 +4,12 @@ import { useAuth } from '../../lib/AuthProvider'
 import { supabase } from '../../lib/supabaseClient'
 import { useTranslation } from 'react-i18next'
 
-export default function EmployerDashboardView({ companies = [], loading: companiesLoading = false }) {
+export default function EmployerDashboardView({
+  companies = [],
+  loading: companiesLoading = false,
+  error: companiesError = null,
+  onRetry,
+}) {
   const { user, profile } = useAuth()
   const { t, i18n } = useTranslation()
   const isEn = i18n.resolvedLanguage?.startsWith('en')
@@ -188,6 +193,44 @@ export default function EmployerDashboardView({ companies = [], loading: compani
           <strong style={statValueStyle}>{companiesLoading ? '—' : companies.length}</strong>
         </div>
       </section>
+
+      {companiesError && (
+        <div
+          role="alert"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            backgroundColor: '#fef2f2',
+            border: '1px solid #fecaca',
+            color: '#991b1b',
+            padding: '12px 16px',
+            borderRadius: '8px',
+            fontSize: '0.875rem',
+            marginBottom: '20px',
+          }}
+        >
+          <span>{companiesError}</span>
+          {onRetry && (
+            <button
+              type="button"
+              onClick={onRetry}
+              style={{
+                backgroundColor: '#ffffff',
+                border: '1px solid #fca5a5',
+                color: '#991b1b',
+                borderRadius: '6px',
+                padding: '4px 10px',
+                fontSize: '0.8125rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              {t('employerDashboard.retry')}
+            </button>
+          )}
+        </div>
+      )}
 
       {error && (
         <div

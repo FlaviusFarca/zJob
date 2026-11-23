@@ -175,9 +175,49 @@ body {
 .auth-input:hover { border-color: #9ca3af; }
 .auth-input:focus { border-color: #059669; background: #fff; box-shadow: 0 0 0 3px rgba(5,150,105,0.12); }
 .auth-password-wrap { position: relative; display: flex; align-items: center; }
-.auth-input--password { padding-right: 44px; }
-.auth-password-toggle { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: none; background: transparent; color: #64748b; cursor: pointer; border-radius: 6px; }
-.auth-password-toggle:hover { color: #0f172a; background: #f1f5f9; }
+.auth-input--password { padding-right: 48px; }
+.auth-password-toggle {
+  position: absolute;
+  right: 8px;
+  top: 0;
+  bottom: 0;
+  margin-block: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+  border-radius: 8px;
+  transform: scale(1);
+  transition:
+    color 0.18s ease,
+    background-color 0.18s ease,
+    transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+button.auth-password-toggle:not(:disabled):hover {
+  color: #059669;
+  background-color: rgba(5, 150, 105, 0.08);
+  filter: none;
+  box-shadow: none;
+  transform: scale(1.06);
+}
+
+button.auth-password-toggle:not(:disabled):active {
+  color: #047857;
+  background-color: rgba(5, 150, 105, 0.14);
+  transform: scale(0.95);
+}
+
+.auth-password-toggle:focus-visible {
+  outline: 2px solid rgba(5, 150, 105, 0.35);
+  outline-offset: 1px;
+}
 .auth-step-indicator { margin: 0 0 16px; }
 .auth-step-indicator__label { display: block; font-size: 12px; font-weight: 600; color: #64748b; margin-bottom: 8px; }
 .auth-step-indicator__bars { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
