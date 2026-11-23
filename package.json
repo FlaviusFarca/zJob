@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@hcaptcha/react-hcaptcha": "^2.2.0",
     "@supabase/supabase-js": "^2.39.0",
     "i18next": "^26.3.1",
     "i18next-browser-languagedetector": "^8.2.1",

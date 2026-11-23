@@ -216,6 +216,40 @@ body {
 .auth-switch { text-align: center; font-size: 14px; color: #64748b; margin-top: 24px; }
 .auth-switch__link { color: #059669; font-weight: 600; background: none; border: none; cursor: pointer; font-family: inherit; font-size: inherit; padding: 0; }
 .auth-switch__link:hover { color: #047857; text-decoration: underline; }
+.auth-shell--loading {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 60vh;
+}
+
+.auth-loading-text {
+  color: #6b7280;
+  font-size: 0.9rem;
+}
+
+.auth-form__row--end {
+  justify-content: flex-end;
+}
+
+.auth-captcha {
+  display: flex;
+  justify-content: center;
+  margin: 12px 0;
+}
+
+.auth-gdpr {
+  font-size: 0.76rem;
+  color: #6b7280;
+  text-align: center;
+  margin-top: 10px;
+  line-height: 1.5;
+}
+
+.auth-gdpr__link {
+  color: #059669;
+  text-decoration: underline;
+}
 @media (max-width: 640px) {
   .auth-page { padding: 16px; align-items: flex-start; }
   .auth-card__topbar { padding: 16px 20px 12px; }
