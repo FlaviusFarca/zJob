@@ -34,6 +34,8 @@ function Navbar() {
         {!user && (
           <nav className="dash-topbar__menu">
             <NavLink to="/job-board" className="public-nav-link">{t('nav.jobs')}</NavLink>
+            <NavLink to="/companies" className="public-nav-link">{t('nav.companies', { defaultValue: 'Companies' })}</NavLink>
+            <NavLink to="/dashboard" className="public-nav-link">{t('nav.for_employers', { defaultValue: 'For employers' })}</NavLink>
           </nav>
         )}
 

@@ -1,0 +1,461 @@
+/* ==========================================================================
+   zJob — HOMEPAGE (fișier consolidat)
+   Înlocuiește TOATE regulile .home-* din index.css (vezi instrucțiunile).
+   Importă-l în HomePage.jsx:  import './home.css'
+   ========================================================================== */
+
+.home-page {
+  --home-green: #059669;
+  --home-green-dark: #047857;
+  --home-green-deep: #0f3d2e;
+  --home-green-tint: #ecfdf5;
+  --home-ink: #0f172a;
+  --home-text: #475569;
+  --home-muted: #64748b;
+  --home-line: #e2e8f0;
+  --space-section: 72px;
+
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 32px 72px;
+  color: var(--home-ink);
+}
+
+/* ── Hero ────────────────────────────────────────────────── */
+.home-hero {
+  padding: 56px 0 56px;
+  border-bottom: 1px solid var(--home-line);
+}
+.home-hero__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+  gap: 56px;
+  align-items: center;
+}
+.home-hero__copy { min-width: 0; }
+
+/* Specificitate mărită (0,2,1) ca să bată orice h1 / tracking global */
+.home-page h1.home-hero__title {
+  margin: 0 0 20px;
+  max-width: 18ch;
+  color: var(--home-ink);
+  font-family: 'DM Sans', 'Inter', system-ui, sans-serif;
+  font-size: clamp(34px, 4.6vw, 54px);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.005em;
+  word-spacing: 0.1em;
+  font-kerning: normal;
+  text-wrap: balance;
+}
+.home-hero__description {
+  max-width: 52ch;
+  margin: 0 0 28px;
+  color: var(--home-text);
+  font-size: 17px;
+  line-height: 1.65;
+}
+
+/* Search */
+.home-search {
+  display: flex;
+  width: min(100%, 560px);
+  gap: 8px;
+  padding: 6px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+}
+.home-search input {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  padding: 0 14px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--home-ink);
+  font: inherit;
+  font-size: 15px;
+}
+.home-search input:focus-visible {
+  outline: 2px solid var(--home-green);
+  outline-offset: 1px;
+  border-radius: 8px;
+}
+.home-search button {
+  min-height: 46px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--home-green);
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.home-search button:hover { background: var(--home-green-dark); }
+
+/* Chips */
+.home-hero__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.home-chip {
+  padding: 6px 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 999px;
+  background: #fff;
+  color: #374151;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+.home-chip:hover { border-color: var(--home-green); background: var(--home-green-tint); color: #065f46; }
+.home-chip:focus-visible { outline: 2px solid var(--home-green); outline-offset: 2px; }
+
+
+
+/* Card preview */
+.home-hero__aside { min-width: 0; }
+.home-preview-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 400px;
+  margin-left: auto;
+  padding: 24px;
+  border: 1px solid var(--home-line);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 12px 30px -10px rgba(15, 23, 42, 0.12);
+}
+.home-preview-card__title {
+  color: var(--home-ink);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+.home-preview-card__title-link { color: inherit; text-decoration: none; }
+.home-preview-card__title-link:hover .home-preview-card__title { color: var(--home-green-dark); }
+.home-preview-card__company { margin: 0; color: #334155; font-size: 14px; font-weight: 500; }
+.home-preview-card__company-link {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: #a7f3d0;
+  text-underline-offset: 3px;
+}
+.home-preview-card__company-link:hover { color: var(--home-green-dark); }
+.home-preview-card__meta { margin: 0; color: var(--home-muted); font-size: 13px; }
+.home-preview-card__tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.home-tag {
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: #f1f5f9;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 500;
+}
+.home-preview-card__footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid #f1f5f9;
+}
+.home-preview-card__salary { color: var(--home-green); font-size: 13px; font-weight: 700; }
+.home-preview-card__salary--muted { color: var(--home-muted); font-weight: 500; }
+.home-preview-card__apply {
+  color: var(--home-green-dark);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.home-preview-card__apply:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* ── Latest open positions ───────────────────────────────── */
+.home-page .home-latest { max-width: none; margin: 0; padding: 64px 0 var(--space-section); border-top: 0; }
+.home-page .home-latest__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.home-page .home-latest__heading {
+  margin: 0;
+  color: var(--home-ink);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+.home-page .home-latest__browse {
+  color: var(--home-green);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.home-page .home-latest__browse:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.home-page .home-latest__list {
+  overflow: hidden;
+  border: 1px solid var(--home-line);
+  border-radius: 14px;
+  background: #fff;
+}
+.home-page .home-latest__row {
+  position: relative; /* ancora pentru linkul întins peste tot rândul */
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 100px;
+  padding: 16px 24px;
+  border-bottom: 1px solid #f1f5f9;
+  background: #fff;
+  transition: background-color 0.15s ease;
+}
+.home-page .home-latest__row:last-child { border-bottom: 0; }
+.home-page .home-latest__row:hover { background: #f8fafc; }
+
+.home-page .home-latest__row-main { display: flex; flex-direction: row; align-items: center; gap: 14px; min-width: 0; flex: 1; }
+.home-page .home-latest__logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.home-page .home-latest__logo--0 { background: #ecfdf5; color: #047857; }
+.home-page .home-latest__logo--1 { background: #eff6ff; color: #1d4ed8; }
+.home-page .home-latest__logo--2 { background: #fdf4ff; color: #a21caf; }
+.home-page .home-latest__logo--3 { background: #fffbeb; color: #b45309; }
+.home-page .home-latest__logo--4 { background: #fff1f2; color: #be123c; }
+
+.home-page .home-latest__info { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.home-page .home-latest__title {
+  margin: 0;
+  overflow: hidden;
+  color: var(--home-ink);
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* linkul titlului acoperă tot rândul; compania stă deasupra lui și rămâne clickabilă */
+.home-page .home-latest__title-link { color: inherit; text-decoration: none; }
+.home-page .home-latest__title-link::after { content: ''; position: absolute; inset: 0; }
+.home-page .home-latest__title-link:focus-visible { outline: none; }
+.home-page .home-latest__title-link:focus-visible::after { outline: 2px solid var(--home-green); outline-offset: -2px; }
+.home-page .home-latest__row:hover .home-latest__title-link { color: var(--home-green-dark); }
+
+.home-page .home-latest__company-line { display: flex; align-items: center; gap: 6px; }
+.home-page .home-latest__company { padding: 0; border-radius: 0; background: none; color: #334155; font-size: 14px; font-weight: 500; }
+.home-page a.home-latest__company { position: relative; z-index: 1; text-decoration: none; }
+.home-page a.home-latest__company:hover { color: var(--home-green-dark); text-decoration: underline; text-underline-offset: 3px; }
+.home-page a.home-latest__company:focus-visible { outline: 2px solid var(--home-green); outline-offset: 2px; border-radius: 3px; }
+.home-page .home-latest__verified {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--home-green);
+  color: #fff;
+}
+.home-page .home-latest__verified svg { width: 9px; height: 9px; }
+.home-page .home-latest__meta { display: block; color: var(--home-muted); font-size: 13px; }
+
+.home-page .home-latest__row-right { display: flex; align-items: center; gap: 16px; flex-shrink: 0; }
+.home-page .home-latest__salary { color: var(--home-muted); font-size: 14px; font-weight: 500; white-space: nowrap; }
+.home-page .home-latest__salary--disclosed { color: var(--home-green-dark); font-weight: 700; }
+.home-page .home-latest__chevron { display: inline-flex; color: #94a3b8; transition: color 0.15s, transform 0.15s; }
+.home-page .home-latest__row:hover .home-latest__chevron { color: var(--home-green); transform: translateX(3px); }
+
+/* ── Stabilitate layout (CLS): rezervăm spațiul înainte să vină datele ── */
+.home-page .home-preview-card { min-height: 232px; }
+.home-page .home-preview-card__footer { margin-top: auto; }
+.home-page .home-preview-card--loading { visibility: hidden; }
+.home-page .home-skel { display: block; border-radius: 6px; background: #eef2f6; }
+.home-page .home-skel--title { width: 38%; height: 16px; margin-bottom: 4px; }
+.home-page .home-skel--company { width: 18%; height: 13px; margin-bottom: 4px; }
+.home-page .home-skel--meta { width: 30%; height: 12px; }
+.home-page .home-latest__logo--skeleton { background: #eef2f6; }
+
+/* ── Audience ────────────────────────────────────────────── */
+.home-audience {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  padding: 0 0 var(--space-section);
+}
+.home-audience__card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 36px;
+  border: 1px solid var(--home-line);
+  border-radius: 16px;
+}
+.home-audience .home-audience__card h2 {
+  margin: 0 0 10px;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+.home-audience .home-audience__card p {
+  max-width: 46ch;
+  margin: 0 0 24px;
+  font-size: 15px;
+  line-height: 1.65;
+}
+.home-audience__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  padding: 11px 18px;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+/* Candidat: alb */
+.home-audience .home-audience__card--candidate { background: #fff; }
+.home-audience .home-audience__card--candidate h2 { color: var(--home-ink); }
+.home-audience .home-audience__card--candidate p { color: var(--home-muted); }
+.home-audience .home-audience__card--candidate .home-audience__link {
+  border: 1px solid var(--home-green);
+  color: var(--home-green);
+  background: #fff;
+}
+.home-audience .home-audience__card--candidate .home-audience__link:hover {
+  background: var(--home-green-tint);
+}
+
+/* Angajator: verde închis (culoarea logo-ului), text alb lizibil */
+.home-audience .home-audience__card--employer {
+  background: var(--home-green-deep);
+  border-color: var(--home-green-deep);
+}
+.home-audience .home-audience__card--employer h2 { color: #fff; }
+.home-audience .home-audience__card--employer p { color: rgba(255, 255, 255, 0.82); }
+.home-audience .home-audience__card--employer .home-audience__link,
+.home-audience .home-audience__card--employer .home-audience__link--light {
+  border: 1px solid #fff;
+  background: #fff;
+  color: var(--home-green-deep);
+}
+.home-audience .home-audience__card--employer .home-audience__link:hover {
+  background: #d1fae5;
+  border-color: #d1fae5;
+}
+
+/* ── Footer ──────────────────────────────────────────────── */
+.home-footer { padding: 48px 0 24px; border-top: 1px solid var(--home-line); }
+.home-footer__content {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+}
+.home-footer__logo,
+.auth-topbar__logo-text {
+  font-family: 'Sora', sans-serif;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+.home-footer__logo { color: var(--home-ink); }
+.auth-topbar__logo-text {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: #173d2c;
+  color: #fff;
+  text-decoration: none;
+}
+.home-footer__tagline { margin: 4px 0 0; color: var(--home-muted); font-size: 13px; }
+.home-footer__legal { margin-top: 16px; }
+.home-footer__legal-line { margin: 2px 0; color: var(--home-muted); font-size: 12px; }
+.home-footer__links { display: flex; flex-wrap: wrap; align-items: center; gap: 20px; }
+.home-footer__links a { color: var(--home-text); font-size: 14px; font-weight: 500; text-decoration: none; }
+.home-footer__links a:hover { color: var(--home-green); }
+.home-footer__cookie-settings {
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--home-muted);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.2;
+  cursor: pointer;
+}
+.home-footer__cookie-settings:hover { border-color: var(--home-green); color: var(--home-green); }
+.home-footer__bottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 32px;
+  padding-top: 20px;
+  border-top: 1px solid #f1f5f9;
+  color: #94a3b8;
+  font-size: 12px;
+}
+.home-footer__bottom-link { color: var(--home-muted); text-decoration: underline; }
+.home-footer__bottom-link:hover { color: var(--home-green); }
+
+/* ── Responsive ──────────────────────────────────────────── */
+@media (max-width: 900px) {
+  .home-hero__grid { grid-template-columns: 1fr; gap: 32px; }
+  .home-page h1.home-hero__title { max-width: 100%; }
+  .home-preview-card { max-width: none; margin-left: 0; }
+}
+@media (max-width: 800px) {
+  .home-page { --space-section: 48px; padding: 0 18px 44px; }
+  .home-hero { padding: 36px 0 40px; }
+  .home-page .home-latest { padding: 40px 0 var(--space-section); }
+  .home-audience { grid-template-columns: 1fr; gap: 16px; }
+  .home-audience__card { padding: 26px; }
+  .home-footer__content { flex-direction: column; }
+  .home-page .home-latest__row { flex-direction: column; align-items: flex-start; gap: 12px; padding: 16px 18px; }
+  .home-page .home-latest__title { white-space: normal; }
+  .home-page .home-latest__row-right {
+    justify-content: space-between;
+    width: 100%;
+    padding-top: 12px;
+    border-top: 1px solid #f1f5f9;
+  }
+}
+@media (max-width: 520px) {
+  .home-search { flex-direction: column; }
+  .home-search button { width: 100%; }
+}

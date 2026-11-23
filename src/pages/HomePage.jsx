@@ -1,3 +1,4 @@
+﻿import './home.css'
 import { useState, useEffect, useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -10,7 +11,9 @@ const FALLBACK_JOB = {
   title: 'Frontend Developer (React)',
   company: 'TechVision Studio SRL',
   isVerified: true,
-  location: 'București • Hybrid',
+  location: 'București',
+  modeLabel: 'Hybrid',
+  jobType: 'Full-time',
   tags: ['React', 'TypeScript', 'Tailwind'],
   salary: '7.000 - 10.000 RON',
   postedAt: { ro: 'Recent', en: 'Recently' },
@@ -23,6 +26,17 @@ const QUICK_CHIPS = [
   { label: 'Frontend', to: '/job-board?search=Frontend' },
   { label: 'Cluj-Napoca', to: '/job-board?search=Cluj-Napoca' },
 ]
+
+// În producție ascundem strict joburile de test; în dev le păstrăm ca fallback.
+const IS_PROD = import.meta.env.PROD
+const isTestJob = (job) => /\[test|\(test data\)/i.test(`${job.title || ''} ${job.companies?.name || ''}`)
+
+// 0..4 – culoare stabilă pentru logo-ul companiei, în funcție de nume
+function companyTone(name = '') {
+  let hash = 0
+  for (let i = 0; i < name.length; i += 1) hash = (hash * 31 + name.charCodeAt(i)) >>> 0
+  return hash % 5
+}
 
 function formatRelativeTime(dateString, language = 'ro') {
   if (!dateString) return language === 'en' ? 'Recently' : 'Recent'
@@ -57,7 +71,7 @@ function formatJobCardData(job, language, t) {
         : t('jobBoard.on_site', { defaultValue: 'On-site' })
 
   const cityPart = [job.city, job.country].filter(Boolean).join(', ')
-  const location = [cityPart, modeLabel].filter(Boolean).join(' • ')
+  const location = cityPart || (job.work_mode === 'remote' || job.is_remote ? (language === 'en' ? 'Anywhere' : 'Oriunde') : '')
 
   const salary =
     job.salary_min && job.salary_max
@@ -68,25 +82,39 @@ function formatJobCardData(job, language, t) {
           ? `${t('jobBoard.up_to', { defaultValue: 'Up to' })} ${Number(job.salary_max).toLocaleString(locale)} RON`
           : null
 
+  const company = job.companies?.name || job.company_name || (language === 'en' ? 'Verified company' : 'Companie verificată')
+
   return {
     id: job.id,
     companyId: job.company_id || job.companies?.id || null,
     title: job.title,
-    company:
-      job.companies?.name ||
-      job.company_name ||
-      (language === 'en' ? 'Verified company' : 'Companie verificată'),
+    company,
+    companyInitial: (company || 'C').trim().charAt(0).toUpperCase(),
+    companyTone: companyTone(company),
     isVerified: Boolean(job.companies?.is_domain_verified),
     location,
+    modeLabel,
     jobType: job.job_type ? job.job_type.charAt(0).toUpperCase() + job.job_type.slice(1) : '',
-    tags: Array.isArray(job.tags)
-      ? job.tags.slice(0, 3)
-      : Array.isArray(job.skills)
-        ? job.skills.slice(0, 3)
-        : [],
+    tags: Array.isArray(job.tags) ? job.tags.slice(0, 3) : Array.isArray(job.skills) ? job.skills.slice(0, 3) : [],
     salary,
     postedAt: formatRelativeTime(job.created_at, language),
   }
+}
+
+function IconCheck() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M20 6 9 17l-5-5" />
+    </svg>
+  )
+}
+
+function IconChevron() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="m9 6 6 6-6 6" />
+    </svg>
+  )
 }
 
 export default function HomePage() {
@@ -95,7 +123,9 @@ export default function HomePage() {
   const navigate = useNavigate()
   const [search, setSearch] = useState('')
   const [rawJobs, setRawJobs] = useState([])
+  const [loading, setLoading] = useState(true)
   const [featuredIndex, setFeaturedIndex] = useState(0)
+  const [jobCount, setJobCount] = useState(0)
   const language = i18n.resolvedLanguage?.startsWith('en') ? 'en' : 'ro'
 
   useEffect(() => {
@@ -107,26 +137,32 @@ export default function HomePage() {
         .select('id, title, city, country, work_mode, is_remote, job_type, salary_min, salary_max, created_at, company_id, companies ( id, name, is_domain_verified )')
         .eq('status', 'activ')
         .order('created_at', { ascending: false })
-        .limit(12)
+        .limit(14)
 
       if (error) {
         console.error('Eroare Supabase la preluarea joburilor:', error.message)
+        if (isMounted) setLoading(false)
         return
       }
 
       if (jobs?.length && isMounted) {
-        // Dacă există anunțuri reale (fără [TEST]), le prioritizăm
-        const nonTestJobs = jobs.filter((j) => !/\[test/i.test(j.title || ''))
-        const pool = nonTestJobs.length > 0 ? nonTestJobs : jobs
+        const realJobs = jobs.filter((j) => !isTestJob(j))
+        // producție: doar joburi reale; dev: dacă nu există, arătăm și testele
+        const pool = IS_PROD ? realJobs : realJobs.length > 0 ? realJobs : jobs
         setRawJobs(pool)
         setFeaturedIndex(Math.floor(Math.random() * Math.min(pool.length, 5)))
       }
+      if (isMounted) setLoading(false)
+    }
+
+    async function loadJobCount() {
+      const { count } = await supabase.from('jobs').select('id', { count: 'exact', head: true }).eq('status', 'activ')
+      if (isMounted) setJobCount(count || 0)
     }
 
     loadJobs()
-    return () => {
-      isMounted = false
-    }
+    loadJobCount()
+    return () => { isMounted = false }
   }, [])
 
   const featuredJob = useMemo(() => {
@@ -140,9 +176,12 @@ export default function HomePage() {
     return formatJobCardData(raw, language, t)
   }, [rawJobs, featuredIndex, language, t])
 
+  // Lista exclude jobul din hero (ca să nu apară de două ori), dacă mai sunt suficiente
   const latestJobs = useMemo(() => {
-    return rawJobs.slice(0, 6).map((job) => formatJobCardData(job, language, t))
-  }, [rawJobs, language, t])
+    const others = rawJobs.filter((_, index) => index !== featuredIndex)
+    const source = others.length >= 3 ? others : rawJobs
+    return source.slice(0, 5).map((job) => formatJobCardData(job, language, t))
+  }, [rawJobs, featuredIndex, language, t])
 
   const submitSearch = (event) => {
     event.preventDefault()
@@ -152,58 +191,16 @@ export default function HomePage() {
 
   const accountHref = user ? '/job-board' : '/auth?mode=register'
   const jobDetailsHref = featuredJob?.id ? `/job-board/${featuredJob.id}` : '/job-board'
+  const noSalaryLabel = language === 'en' ? 'Salary not disclosed' : 'Salariu nedeclarat'
+  const verifiedLabel = language === 'en' ? 'Verified company' : 'Companie verificată'
 
   return (
     <main className="home-page">
       <section className="home-hero">
-        <div className="home-hero__inner">
+        <div className="home-hero__inner home-hero__grid">
           <div className="home-hero__copy">
-            <span className="home-eyebrow">{t('home.eyebrow')}</span>
-            <div className="home-hero__title-row">
-              <h1 className="home-hero__title">{t('home.title')}</h1>
-
-              <div className="home-preview-card home-preview-card--inline">
-                <div className="home-preview-card__header">
-                  <span className="home-preview-card__badge">{t('home.visual_badge')}</span>
-                  <span className="home-preview-card__time">{featuredJob.postedAt}</span>
-                </div>
-                <Link to={jobDetailsHref} className="home-preview-card__title-link">
-                  <strong className="home-preview-card__title">{featuredJob.title}</strong>
-                </Link>
-                <p className="home-preview-card__company">
-                  {featuredJob.companyId ? (
-                    <Link
-                      to={`/companies/${featuredJob.companyId}`}
-                      style={{ color: 'inherit', fontWeight: 600, textDecoration: 'underline', textUnderlineOffset: '2px' }}
-                    >
-                      {featuredJob.company}
-                    </Link>
-                  ) : (
-                    featuredJob.company
-                  )}
-                  {featuredJob.location ? ` • ${featuredJob.location}` : ''}
-                </p>
-
-                {featuredJob.tags.length > 0 && (
-                  <div className="home-preview-card__tags">
-                    {featuredJob.tags.map((tag) => (
-                      <span key={tag} className="home-tag">{tag}</span>
-                    ))}
-                  </div>
-                )}
-
-                <div className="home-preview-card__footer">
-                  <span className="home-preview-card__salary">
-                    {featuredJob.salary || (language === 'en' ? 'Competitive salary' : 'Salariu competitiv')}
-                  </span>
-                  <Link to={jobDetailsHref} className="home-preview-card__apply">
-                    {t('home.apply_to_job')} <span aria-hidden="true">→</span>
-                  </Link>
-                </div>
-              </div>
-            </div>
-
-            <p>{t('home.description')}</p>
+            <h1 className="home-hero__title">{t('home.title')}</h1>
+            <p className="home-hero__description">{t('home.description')}</p>
 
             <form className="home-search" onSubmit={submitSearch} role="search">
               <label className="sr-only" htmlFor="home-job-search">{t('home.search_label')}</label>
@@ -217,122 +214,138 @@ export default function HomePage() {
               <button type="submit">{t('home.search_button')}</button>
             </form>
 
-            {/* Chip-uri rapide de căutare */}
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', marginTop: '12px' }}>
+            <div className="home-hero__chips" aria-label={language === 'en' ? 'Quick searches' : 'Căutări rapide'}>
               {QUICK_CHIPS.map((chip) => (
-                <Link
-                  key={chip.to}
-                  to={chip.to}
-                  style={{
-                    fontSize: '0.78rem',
-                    fontWeight: 600,
-                    padding: '4px 11px',
-                    borderRadius: '999px',
-                    backgroundColor: '#ffffff',
-                    border: '1px solid #d1d5db',
-                    color: '#374151',
-                    textDecoration: 'none',
-                  }}
-                >
+                <Link key={chip.to} to={chip.to} className="home-chip">
                   {chip.label || t(chip.labelKey, { defaultValue: chip.fallback })}
                 </Link>
               ))}
             </div>
 
-            <div className="home-hero__links">
-              <Link to="/job-board">{t('home.browse_jobs')} <span aria-hidden="true">→</span></Link>
-              <span>{t('home.no_account_needed')}</span>
-            </div>
           </div>
+
+          <aside className="home-hero__aside" aria-label={language === 'en' ? 'Featured job' : 'Job recomandat'}>
+            <div className={`home-preview-card${loading ? ' home-preview-card--loading' : ''}`}>
+              {featuredJob.id ? (
+                <Link to={jobDetailsHref} className="home-preview-card__title-link">
+                  <strong className="home-preview-card__title">{featuredJob.title}</strong>
+                </Link>
+              ) : (
+                <strong className="home-preview-card__title">{featuredJob.title}</strong>
+              )}
+              <p className="home-preview-card__company">
+                {featuredJob.companyId ? (
+                  <Link to={`/companies/${featuredJob.companyId}`} className="home-preview-card__company-link">
+                    {featuredJob.company}
+                  </Link>
+                ) : (
+                  featuredJob.company
+                )}
+              </p>
+              <p className="home-preview-card__meta">
+                {[featuredJob.location, featuredJob.modeLabel, featuredJob.jobType, featuredJob.postedAt].filter(Boolean).join(' · ')}
+              </p>
+
+              {featuredJob.tags.length > 0 && (
+                <div className="home-preview-card__tags">
+                  {featuredJob.tags.map((tag) => (
+                    <span key={tag} className="home-tag">{tag}</span>
+                  ))}
+                </div>
+              )}
+
+              <div className="home-preview-card__footer">
+                <span className={`home-preview-card__salary ${featuredJob.salary ? '' : 'home-preview-card__salary--muted'}`}>
+                  {featuredJob.salary || noSalaryLabel}
+                </span>
+                <Link to={jobDetailsHref} className="home-preview-card__apply">
+                  {t('home.apply_to_job')} <span aria-hidden="true">→</span>
+                </Link>
+              </div>
+            </div>
+          </aside>
         </div>
       </section>
 
-      <section className="home-value-props" aria-label={t('home.value_one_title')}>
-        <div className="home-value-prop">
-          <span className="home-value-prop__number">1</span>
-          <h3>{t('home.value_one_title')}</h3>
-          <p>{t('home.value_one_copy')}</p>
-        </div>
-        <div className="home-value-prop">
-          <span className="home-value-prop__number">2</span>
-          <h3>{t('home.value_two_title')}</h3>
-          <p>{t('home.value_two_copy')}</p>
-        </div>
-        <div className="home-value-prop">
-          <span className="home-value-prop__number">3</span>
-          <h3>{t('home.value_three_title')}</h3>
-          <p>{t('home.value_three_copy')}</p>
-        </div>
-      </section>
-
-      {/* Secțiune: Ultimele joburi publicate */}
-      {latestJobs.length > 0 && (
+      {(loading || latestJobs.length > 0) && (
         <section className="home-latest" aria-labelledby="home-latest-heading">
           <div className="home-latest__header">
             <div>
-              <span className="home-eyebrow">
-                {t('home.latest_eyebrow', { defaultValue: 'Fresh opportunities' })}
-              </span>
               <h2 id="home-latest-heading" className="home-latest__heading">
                 {t('home.latest_title', { defaultValue: 'Latest open positions' })}
               </h2>
             </div>
-
             <Link to="/job-board" className="home-latest__browse">
-              {t('home.browse_jobs')} <span aria-hidden="true">→</span>
+              {t('home.browse_jobs')}{jobCount > 0 ? ` (${jobCount})` : ''} <span aria-hidden="true">→</span>
             </Link>
           </div>
 
-          <div className="home-latest__list">
-            {latestJobs.slice(0, 5).map((item) => (
-              <Link
-                key={item.id}
-                to={`/job-board/${item.id}`}
-                className="home-latest__row"
-              >
+          <div className="home-latest__list" aria-busy={loading}>
+            {loading && Array.from({ length: 5 }, (_, index) => (
+              <div key={index} className="home-latest__row" aria-hidden="true">
                 <div className="home-latest__row-main">
-                  <div className="home-latest__title-group">
-                    <h3 className="home-latest__title">{item.title}</h3>
-                    <span className="home-latest__company">{item.company}</span>
-                  </div>
-
-                  <div className="home-latest__meta">
-                    {item.location && <span>{item.location}</span>}
-                    {item.jobType && <span>• {item.jobType}</span>}
-                    <span>• {item.postedAt}</span>
+                  <span className="home-latest__logo home-latest__logo--skeleton" />
+                  <div className="home-latest__info">
+                    <span className="home-skel home-skel--title" />
+                    <span className="home-skel home-skel--company" />
+                    <span className="home-skel home-skel--meta" />
                   </div>
                 </div>
-
+              </div>
+            ))}
+            {!loading && latestJobs.map((item) => (
+              <article key={item.id || `${item.title}-${item.company}`} className="home-latest__row">
+                <div className="home-latest__row-main">
+                  <span className={`home-latest__logo home-latest__logo--${item.companyTone}`} aria-hidden="true">
+                    {item.companyInitial}
+                  </span>
+                  <div className="home-latest__info">
+                    <h3 className="home-latest__title">
+                      {item.id ? (
+                        <Link to={`/job-board/${item.id}`} className="home-latest__title-link">{item.title}</Link>
+                      ) : (
+                        item.title
+                      )}
+                    </h3>
+                    <div className="home-latest__company-line">
+                      {item.companyId ? (
+                        <Link to={`/companies/${item.companyId}`} className="home-latest__company">{item.company}</Link>
+                      ) : (
+                        <span className="home-latest__company">{item.company}</span>
+                      )}
+                      {item.isVerified && (
+                        <span className="home-latest__verified" title={verifiedLabel} aria-label={verifiedLabel}>
+                          <IconCheck />
+                        </span>
+                      )}
+                    </div>
+                    <div className="home-latest__meta">
+                      {[item.location, item.modeLabel, item.jobType, item.postedAt].filter(Boolean).join(' · ')}
+                    </div>
+                  </div>
+                </div>
                 <div className="home-latest__row-right">
-                  <span
-                    className={`home-latest__salary ${
-                      item.salary ? 'home-latest__salary--disclosed' : ''
-                    }`}
-                  >
-                    {item.salary || (language === 'en' ? 'Competitive salary' : 'Salariu competitiv')}
+                  <span className={`home-latest__salary ${item.salary ? 'home-latest__salary--disclosed' : ''}`}>
+                    {item.salary || noSalaryLabel}
                   </span>
-                  <span className="home-latest__cta">
-                    {t('home.apply_to_job')} <span aria-hidden="true">→</span>
-                  </span>
+                  <span className="home-latest__chevron"><IconChevron /></span>
                 </div>
-              </Link>
+              </article>
             ))}
           </div>
         </section>
       )}
 
       <section className="home-audience">
-        <div className="home-audience__card">
-          <span className="home-eyebrow">{t('home.candidate_eyebrow')}</span>
+        <div className="home-audience__card home-audience__card--candidate">
           <h2>{t('home.candidate_title')}</h2>
           <p>{t('home.candidate_copy')}</p>
           <Link className="home-audience__link" to={accountHref}>{t('home.candidate_cta')} <span aria-hidden="true">→</span></Link>
         </div>
-        <div className="home-audience__card">
-          <span className="home-eyebrow">{t('home.employer_eyebrow')}</span>
+        <div className="home-audience__card home-audience__card--employer">
           <h2>{t('home.employer_title')}</h2>
           <p>{t('home.employer_copy')}</p>
-          <Link className="home-audience__link" to={user ? '/dashboard' : '/auth?mode=register&role=angajator'}>{t('home.employer_cta')} <span aria-hidden="true">→</span></Link>
+          <Link className="home-audience__link home-audience__link--light" to={user ? '/dashboard' : '/auth?mode=register&role=angajator'}>{t('home.employer_cta')} <span aria-hidden="true">→</span></Link>
         </div>
       </section>
 
