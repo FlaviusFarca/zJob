@@ -3,14 +3,14 @@ import { useTranslation } from 'react-i18next'
 import JobCard from './JobCard'
 import EmptyState from './EmptyState'
 
-export default function RecommendedJobs({ jobs = [], viewedJobs, savedJobs, onToggleSave, loading, error, onRetry }) {
+export default function RecommendedJobs({ jobs = [], viewedJobs, savedJobs, onToggleSave, loading, error, onRetry, jobsLink = '/job-board' }) {
   const { t } = useTranslation()
 
   return (
     <section className="dashboard-panel dashboard-recommended" aria-labelledby="recommended-jobs-title">
       <div className="dashboard-panel__header">
         <h2 id="recommended-jobs-title">{t('dashboard.recommendedJobs.title')}</h2>
-        <Link to="/job-board" className="dashboard-text-link">{t('dashboard.view_all')} <span aria-hidden="true">→</span></Link>
+        <Link to={jobsLink} className="dashboard-text-link">{t('dashboard.view_all')} <span aria-hidden="true">→</span></Link>
       </div>
       {error ? (
         <div className="dashboard-inline-error" role="alert">
@@ -26,7 +26,7 @@ export default function RecommendedJobs({ jobs = [], viewedJobs, savedJobs, onTo
           title={t('dashboard.recommendedJobs.empty_title')}
           description={t('dashboard.recommendedJobs.empty_desc')}
           actionLabel={t('dashboard.recommendedJobs.empty_action')}
-          actionTo="/job-board"
+          actionTo={jobsLink}
           icon="briefcase"
         />
       ) : (

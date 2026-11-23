@@ -50,7 +50,10 @@ export default function JobCard({ job, viewed = false, saved = false, onToggleSa
       <Link to={`/job-board/${job.id}`} className="dashboard-job-card__link" aria-label={`${job.title}, ${company}`}>
         <div className="dashboard-job-card__topline">
           <span className="dashboard-company-avatar dashboard-company-avatar--large">{initials(company)}</span>
-          <span className="dashboard-job-card__match">{t('dashboard.jobCard.match')}</span>
+          {(() => {
+            const reason = job.matchReasons?.find((r) => r !== 'remote')
+            return reason ? <span className="dashboard-job-card__match">{t(`dashboard.match.${reason}`)}</span> : null
+          })()}
         </div>
         <h3 className="dashboard-job-card__title">
           {job.title}

@@ -57,6 +57,8 @@ export default function ProfileChecklist({ profile }) {
       </div>
 
       {steps.length > 0 ? (
+        <>
+        <p className="dashboard-checklist__benefit">{t('dashboard.checklist.benefit')}</p>
         <ul className="dashboard-checklist">
           {steps.map((step) => (
             <li key={step.key}>
@@ -70,6 +72,7 @@ export default function ProfileChecklist({ profile }) {
             </li>
           ))}
         </ul>
+        </>
       ) : (
         <p className="dashboard-checklist__done">{t('profile.score_complete')}</p>
       )}

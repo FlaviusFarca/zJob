@@ -16,6 +16,14 @@ function applicationStatus(application, t) {
   return { label: t('dashboard.recentApplications.status_sent'), tone: 'sent' }
 }
 
+function formatDate(value, locale) {
+  const date = new Date(value)
+  const diffDays = Math.round((date - Date.now()) / 86400000) || 0
+  if (diffDays > -7) return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(diffDays, 'day')
+  const sameYear = date.getFullYear() === new Date().getFullYear()
+  return date.toLocaleDateString(locale, { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) })
+}
+
 export default function RecentApplications({ applications = [], loading, error, onRetry }) {
   const { t, i18n } = useTranslation()
   const locale = i18n.resolvedLanguage?.startsWith('en') ? 'en-US' : 'ro-RO'
@@ -71,7 +79,9 @@ export default function RecentApplications({ applications = [], loading, error, 
                     </td>
                     <td data-label={t('dashboard.recentApplications.col_role')}><Link className="dashboard-role-link" to={`/job-board/${job.id}`}>{job.title}</Link></td>
                     <td data-label={t('dashboard.recentApplications.col_status')}><span className={`dashboard-status dashboard-status--${status.tone}`}>{status.label}</span></td>
-                    <td data-label={t('dashboard.recentApplications.col_date')} className="dashboard-date-cell">{new Date(application.created_at).toLocaleDateString(locale, { day: 'numeric', month: 'short' })}</td>
+                    <td data-label={t('dashboard.recentApplications.col_date')} className="dashboard-date-cell">
+  <time dateTime={application.created_at} title={new Date(application.created_at).toLocaleString(locale)}>{formatDate(application.created_at, locale)}</time>
+</td>
                   </tr>
                 )
               })}

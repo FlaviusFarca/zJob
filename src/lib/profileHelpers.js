@@ -107,7 +107,7 @@ export function calculateProfileCompleteness(data, t) {
       key: 'name',
       points: 10,
       section: 'personal',
-      label: t('profile.step_name', { defaultValue: 'Adaugă numele și prenumele' }),
+      label: t('profile.completeness.name', { defaultValue: 'Adaugă numele și prenumele' }),
     })
   }
 
@@ -118,7 +118,7 @@ export function calculateProfileCompleteness(data, t) {
       key: 'location',
       points: 10,
       section: 'personal',
-      label: t('profile.step_location', { defaultValue: 'Completează orașul și disponibilitatea' }),
+      label: t('profile.completeness.location', { defaultValue: 'Completează orașul și disponibilitatea' }),
     })
   }
 
@@ -129,7 +129,7 @@ export function calculateProfileCompleteness(data, t) {
       key: 'about',
       points: 20,
       section: 'personal',
-      label: t('profile.step_about', { defaultValue: 'Scrie o descriere „Despre mine” (min. 50 caractere)' }),
+      label: t('profile.completeness.about', { defaultValue: 'Scrie o descriere „Despre mine” (min. 50 caractere)' }),
     })
   }
 
@@ -140,7 +140,7 @@ export function calculateProfileCompleteness(data, t) {
       key: 'experience',
       points: 20,
       section: 'experience',
-      label: t('profile.step_experience', { defaultValue: 'Adaugă experiența profesională' }),
+      label: t('profile.completeness.experience', { defaultValue: 'Adaugă experiența profesională' }),
     })
   }
 
@@ -151,7 +151,7 @@ export function calculateProfileCompleteness(data, t) {
       key: 'education',
       points: 10,
       section: 'education',
-      label: t('profile.step_education', { defaultValue: 'Adaugă studiile sau formarea' }),
+      label: t('profile.completeness.education', { defaultValue: 'Adaugă studiile sau formarea' }),
     })
   }
 
@@ -162,7 +162,7 @@ export function calculateProfileCompleteness(data, t) {
       key: 'skills',
       points: 15,
       section: 'skills',
-      label: t('profile.step_skills', { defaultValue: 'Adaugă cel puțin 3 abilități' }),
+      label: t('profile.completeness.skills', { defaultValue: 'Adaugă cel puțin 3 abilități' }),
     })
   }
 
@@ -173,7 +173,7 @@ export function calculateProfileCompleteness(data, t) {
       key: 'languages',
       points: 5,
       section: 'skills',
-      label: t('profile.step_languages', { defaultValue: 'Menționează limbile cunoscute' }),
+      label: t('profile.completeness.languages', { defaultValue: 'Menționează limbile cunoscute' }),
     })
   }
 
@@ -189,7 +189,7 @@ export function calculateProfileCompleteness(data, t) {
       key: 'extras',
       points: 10,
       section: 'projects',
-      label: t('profile.step_extras', { defaultValue: 'Adaugă un proiect, o certificare sau LinkedIn' }),
+      label: t('profile.completeness.extras', { defaultValue: 'Adaugă un proiect, o certificare sau LinkedIn' }),
     })
   }
 

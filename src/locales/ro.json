@@ -249,7 +249,8 @@
       "eyebrow": "SPAȚIUL TĂU DE LUCRU",
       "welcome": "Bun venit, {{name}}",
       "subtitle": "Aici poți urmări performanța aplicațiilor tale.",
-      "search_jobs": "Caută joburi"
+      "search_jobs": "Caută joburi",
+      "search_jobs_matched": "Găsește joburi potrivite pentru tine"
     },
     "today_is": "Astăzi este",
     "total_companies": "Total Firme",
@@ -292,6 +293,14 @@
       "view_all": "Vezi toate →",
       "no_companies": "Nicio firmă înregistrată încă."
     },
+    "match": {
+      "level": "Potrivit nivelului tău",
+      "city": "În orașul tău",
+      "remote": "Remote"
+    },
+    "savedJobs": {
+      "title": "Joburi salvate"
+    },
     "checklist": {
       "title": "Completează-ți profilul",
       "profile_completed": "Profil completat",
@@ -299,7 +308,8 @@
       "skills": "Adaugă competențe",
       "cv": "Încarcă CV-ul",
       "photo": "Adaugă o fotografie",
-      "complete_profile": "Completează profilul"
+      "complete_profile": "Completează profilul",
+      "benefit": "Un profil complet crește șansele să fii contactat de recrutatori cu oportunități potrivite."
     },
     "onboarding": {
       "profile": "Completează profilul",
@@ -343,7 +353,6 @@
       "empty_action": "Explorează joburile"
     },
     "jobCard": {
-      "match": "Potrivire pe nivel",
       "viewed": "Văzut",
       "work_mode_hybrid": "Hibrid",
       "work_mode_remote": "Remote",
@@ -365,12 +374,16 @@
       "salary_from": "De la {{min}} RON",
       "salary_to": "Până la {{max}} RON",
       "salary_unspecified": "Salariu nespecificat",
-      "save_title": "Salvează jobul",
-      "unsave_title": "Elimină din joburile salvate",
-      "save_aria": "Salvează {{title}}",
-      "unsave_aria": "Elimină {{title}} din joburile salvate"
-    }
-  },
+      "save_aria": "Salvează jobul {{title}}",
+      "unsave_aria": "Anulează salvarea jobului {{title}}",
+      "save_title": "Salvează pentru mai târziu",
+      "unsave_title": "Elimină din salvate",
+      "match": {
+        "level": "Potrivit nivelului tău",
+        "city": "În orașul tău",
+        "remote": "Remote"
+      }
+    },
   "profile": {
     "loading": "Se încarcă profilul...",
     "nav_label": "Secțiuni profil",
@@ -388,6 +401,16 @@
     "score_complete": "Profil complet!",
     "score_partial": "Profil parțial",
     "score_incomplete": "Profil incomplet",
+    "completeness": {
+      "name": "Adaugă numele și prenumele",
+      "location": "Completează orașul și disponibilitatea",
+      "about": "Scrie o descriere „Despre mine” (min. 50 caractere)",
+      "experience": "Adaugă experiența profesională",
+      "education": "Adaugă studiile sau formarea",
+      "skills": "Adaugă cel puțin 3 abilități",
+      "languages": "Menționează limbile cunoscute",
+      "extras": "Adaugă un proiect, o certificare sau LinkedIn"
+    },
     "preview_cv": "Previzualizează CV-ul",
     "saving": "Se salvează...",
     "save_profile": "Salvează profilul",
@@ -1147,5 +1170,6 @@
     "dismiss_label": "Elimină cardul candidatului",
     "dismiss_enabled_tip": "Arhivează candidatul finalizat din listă",
     "dismiss_disabled_tip": "Disponibil doar după ce setezi statusul Accepted sau Rejected"
+  }
 }
 }

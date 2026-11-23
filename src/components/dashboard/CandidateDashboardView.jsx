@@ -9,6 +9,7 @@ import StatCard from './StatCard'
 import RecentApplications from './RecentApplications'
 import ProfileChecklist from './ProfileChecklist'
 import RecommendedJobs from './RecommendedJobs'
+import SavedJobsPanel from './SavedJobsPanel'
 
 const JOB_COLUMNS = 'id, title, companies(name), city, country, is_remote, work_mode, experience_level, job_type, salary_min, salary_max'
 
@@ -26,16 +27,24 @@ function readViewedJobs(profileId) {
   }
 }
 
+const normalize = (value) => value?.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase()
+
+const MATCH_WEIGHTS = { level: 3, city: 2, remote: 1 }
+
 export default function CandidateDashboardView() {
   const { profile } = useAuth()
   const { t, i18n } = useTranslation()
   const profileId = profile?.id
   const experienceLevel = profile?.experience_level
+  const profileCity = profile?.city
+  const jobsLink = experienceLevel ? `/job-board?experience_level=${encodeURIComponent(experienceLevel)}` : '/job-board'
+  const searchLabel = experienceLevel ? t('dashboard.candidate.search_jobs_matched') : t('dashboard.candidate.search_jobs')
 
   const [counts, setCounts] = useState({ applications: 0, viewed: 0 })
   const [applications, setApplications] = useState([])
   const [recommendedJobs, setRecommendedJobs] = useState([])
   const [savedJobs, setSavedJobs] = useState(new Set())
+  const [savedRows, setSavedRows] = useState([])
   const [viewedJobs, setViewedJobs] = useState(() => readViewedJobs(profileId))
 
   const [statsLoading, setStatsLoading] = useState(true)
@@ -87,12 +96,8 @@ export default function CandidateDashboardView() {
         .select(JOB_COLUMNS)
         .eq('status', JOB_STATUS.active)
         .order('created_at', { ascending: false })
-        .limit(DASHBOARD_LIMITS.jobs * 2)
+        .limit(DASHBOARD_LIMITS.jobs * 5)
         .abortSignal(signal)
-
-      if (experienceLevel) {
-        jobsQuery = jobsQuery.eq('experience_level', experienceLevel)
-      }
 
       const [allApps, recentApps, saved, jobs] = await Promise.all([
         loadStats || loadJobs
@@ -101,14 +106,14 @@ export default function CandidateDashboardView() {
         loadApps
           ? supabase
               .from('applications')
-              .select('id, status, created_at, jobs(id, title, companies(name))')
+              .select('id, status, created_at, jobs(id, title, companies(name)), interviews(status)')
               .eq('candidate_id', profileId)
               .order('created_at', { ascending: false })
               .limit(DASHBOARD_LIMITS.applications)
               .abortSignal(signal)
           : Promise.resolve(null),
-        loadStats
-          ? supabase.from('saved_jobs').select('job_id').eq('candidate_id', profileId).abortSignal(signal)
+        loadStats || loadJobs
+          ? supabase.from('saved_jobs').select('job_id, jobs(id, title, companies(name))').eq('candidate_id', profileId).abortSignal(signal)
           : Promise.resolve(null),
         loadJobs ? jobsQuery : Promise.resolve(null),
       ])
@@ -129,6 +134,7 @@ export default function CandidateDashboardView() {
         }
         if (!saved.error) {
           setSavedJobs(new Set((saved.data || []).map((item) => item.job_id)))
+          setSavedRows(saved.data || [])
         }
       }
 
@@ -143,9 +149,21 @@ export default function CandidateDashboardView() {
         setJobsError(Boolean(jobs.error))
         if (!jobs.error) {
           const appliedIds = new Set((allApps?.data || []).map((a) => a.job_id))
-          setRecommendedJobs(
-            (jobs.data || []).filter((j) => !appliedIds.has(j.id)).slice(0, DASHBOARD_LIMITS.jobs)
-          )
+          const savedIds = new Set((saved?.data || []).map((s) => s.job_id))
+          const cityKey = normalize(profileCity)
+          const enriched = (jobs.data || [])
+            .filter((j) => !appliedIds.has(j.id) && !savedIds.has(j.id))
+            .map((job) => {
+              const reasons = []
+              if (experienceLevel && job.experience_level === experienceLevel) reasons.push('level')
+              if (cityKey && normalize(job.city) === cityKey) reasons.push('city')
+              if (job.work_mode === 'remote' || job.is_remote) reasons.push('remote')
+              const matchScore = reasons.reduce((sum, r) => sum + MATCH_WEIGHTS[r], 0)
+              return { ...job, matchReasons: reasons, matchScore }
+            })
+            .sort((a, b) => b.matchScore - a.matchScore)
+          const relevant = enriched.filter((j) => j.matchReasons.some((r) => r !== 'remote'))
+          setRecommendedJobs((relevant.length ? relevant : enriched).slice(0, DASHBOARD_LIMITS.jobs))
         }
       }
 
@@ -164,7 +182,7 @@ export default function CandidateDashboardView() {
         if (loadJobs) setJobsLoading(false)
       }
     }
-  }, [profileId, experienceLevel])
+  }, [profileId, experienceLevel, profileCity])
 
   useEffect(() => {
     loadSection('all')
@@ -203,6 +221,8 @@ export default function CandidateDashboardView() {
     pendingSaveRef.current.delete(jobId)
   }
 
+  const savedPreview = savedRows.filter((r) => r.jobs && savedJobs.has(r.job_id)).slice(0, 2)
+
   return (
     <div className="candidate-dashboard">
       <header className="candidate-dashboard__welcome">
@@ -215,9 +235,9 @@ export default function CandidateDashboardView() {
           </h1>
           <p className="candidate-dashboard__subtitle">{t('dashboard.candidate.subtitle')}</p>
         </div>
-        <Link to="/jobs" className="candidate-dashboard__search-button">
+        <Link to={jobsLink} className="candidate-dashboard__search-button">
           <DashboardIcon name="search" size={17} />
-          {t('dashboard.candidate.search_jobs')}
+          {searchLabel}
         </Link>
       </header>
 
@@ -259,16 +279,6 @@ export default function CandidateDashboardView() {
         </div>
       )}
 
-      <div className="candidate-dashboard__main-grid">
-        <RecentApplications
-          applications={applications}
-          loading={applicationsLoading}
-          error={applicationsError}
-          onRetry={() => loadSection('applications')}
-        />
-        <ProfileChecklist profile={profile} />
-      </div>
-
       <RecommendedJobs
         jobs={recommendedJobs}
         viewedJobs={viewedJobs}
@@ -277,7 +287,21 @@ export default function CandidateDashboardView() {
         loading={jobsLoading}
         error={jobsError}
         onRetry={() => loadSection('jobs')}
+        jobsLink={jobsLink}
       />
+
+      <div className="candidate-dashboard__main-grid">
+        <RecentApplications
+          applications={applications}
+          loading={applicationsLoading}
+          error={applicationsError}
+          onRetry={() => loadSection('applications')}
+        />
+        <div className="candidate-dashboard__side">
+          <ProfileChecklist profile={profile} />
+          <SavedJobsPanel items={savedPreview} loading={statsLoading} />
+        </div>
+      </div>
     </div>
   )
 }

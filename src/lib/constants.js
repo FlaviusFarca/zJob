@@ -15,7 +15,7 @@ export const APPLICATION_STATUS = {
 
 export const DASHBOARD_LIMITS = {
   applications: 5,
-  jobs: 6,
+  jobs: 3,
 }
 
 export const viewedJobsKey = (profileId) => `jobusor:viewed-jobs:${profileId}`

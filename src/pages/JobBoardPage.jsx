@@ -5,7 +5,7 @@ import { useAuth } from '../lib/AuthProvider'
 import FavoriteStar from '../components/FavoriteStar'
 import { useTranslation } from 'react-i18next'
 import { FILTERS_STORAGE_KEY, readCachedJobCount, readSavedJobFilters, saveCachedJobCount } from '../lib/jobBoardCache'
-import { isDigitalProfileComplete } from '../lib/profileValidation'
+import { EXPERIENCE_LEVEL_OPTIONS } from '../lib/jobConstants'
 import { calculateJobSkillMatch } from '../lib/skillMatch'
 
 const RETURN_SCROLL_KEY = 'jobusor:job-board-return-scroll'
@@ -120,7 +120,8 @@ export default function JobBoardPage() {
     if (searchParams.has('city')) next.city = searchParams.get('city') || ''
     if (searchParams.has('onlyWithSalary')) next.onlyWithSalary = searchParams.get('onlyWithSalary') === 'true'
     if (searchParams.has('minSalary')) next.minSalary = searchParams.get('minSalary') || ''
-    const exp = searchParams.getAll('experience_level').flatMap(v => v.split(',')).map(v => v.trim()).filter(Boolean)
+    const allowedExp = EXPERIENCE_LEVEL_OPTIONS.map(o => o.value)
+    const exp = searchParams.getAll('experience_level').flatMap(v => v.split(',')).map(v => v.trim()).filter(v => allowedExp.includes(v))
     if (exp.length) next.experience_level = exp
     const wm = searchParams.getAll('work_mode').flatMap(v => v.split(',')).map(v => v.trim()).filter(Boolean)
     if (searchParams.get('remote') === '1' && !wm.includes('remote')) wm.push('remote')
@@ -138,8 +139,18 @@ export default function JobBoardPage() {
 
   useEffect(() => {
     sessionStorage.setItem(FILTERS_STORAGE_KEY, JSON.stringify(filters))
-  }, [filters])
-
+    const params = new URLSearchParams()
+    if (filters.search) params.set('search', filters.search)
+    if (filters.country) params.set('country', filters.country)
+    if (filters.city) params.set('city', filters.city)
+    if (filters.onlyWithSalary) params.set('onlyWithSalary', 'true')
+    if (filters.minSalary) params.set('minSalary', filters.minSalary)
+    filters.experience_level.forEach(v => params.append('experience_level', v))
+    filters.work_modes.forEach(v => params.append('work_mode', v))
+    filters.job_type.forEach(v => params.append('job_type', v))
+    const qs = params.toString()
+    navigate(qs ? `?${qs}` : '', { replace: true })
+  }, [filters, navigate])
   useEffect(() => {
     if (profile?.role !== 'candidat') {
       setAppliedJobs(new Set())

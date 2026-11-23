@@ -248,7 +248,8 @@
       "eyebrow": "YOUR WORKSPACE",
       "welcome": "Welcome, {{name}}",
       "subtitle": "Here you can track your applications' performance.",
-      "search_jobs": "Search jobs"
+      "search_jobs": "Search jobs",
+      "search_jobs_matched": "Find jobs that match you"
     },
     "today_is": "Today is",
     "total_companies": "Total Companies",
@@ -291,6 +292,14 @@
       "view_all": "View all →",
       "no_companies": "No companies registered yet."
     },
+    "match": {
+      "level": "Matches your level",
+      "city": "In your city",
+      "remote": "Remote"
+    },
+    "savedJobs": {
+      "title": "Saved jobs"
+    },
     "checklist": {
       "title": "Complete Your Profile",
       "profile_completed": "Profile Completed",
@@ -298,7 +307,8 @@
       "skills": "Add skills",
       "cv": "Upload CV",
       "photo": "Add a photo",
-      "complete_profile": "Complete profile"
+      "complete_profile": "Complete profile",
+      "benefit": "A complete profile increases your chances of being contacted by recruiters with relevant opportunities."
     },
     "onboarding": {
       "profile": "Complete your profile",
@@ -342,7 +352,6 @@
       "empty_action": "Explore jobs"
     },
     "jobCard": {
-      "match": "Level match",
       "viewed": "Viewed",
       "work_mode_hybrid": "Hybrid",
       "work_mode_remote": "Remote",
@@ -364,12 +373,16 @@
       "salary_from": "From {{min}} RON",
       "salary_to": "Up to {{max}} RON",
       "salary_unspecified": "Salary not specified",
-      "save_title": "Save job",
-      "unsave_title": "Remove from saved jobs",
-      "save_aria": "Save {{title}}",
-      "unsave_aria": "Remove {{title}} from saved jobs"
-    }
-  },
+      "save_aria": "Save job {{title}}",
+      "unsave_aria": "Unsave job {{title}}",
+      "save_title": "Save for later",
+      "unsave_title": "Remove from saved",
+      "match": {
+        "level": "Matches your level",
+        "city": "In your city",
+        "remote": "Remote"
+      }
+    },
   "profile": {
     "loading": "Loading profile...",
     "nav_label": "Profile sections",
@@ -387,6 +400,16 @@
     "score_complete": "Complete profile!",
     "score_partial": "Partially complete",
     "score_incomplete": "Incomplete profile",
+    "completeness": {
+      "name": "Add your first and last name",
+      "location": "Add your city and availability",
+      "about": "Write an \"About me\" summary (min. 50 chars)",
+      "experience": "Add your work experience",
+      "education": "Add your education",
+      "skills": "Add at least 3 skills",
+      "languages": "Add languages you speak",
+      "extras": "Add a project, certification, or LinkedIn"
+    },
     "preview_cv": "Preview CV",
     "saving": "Saving...",
     "save_profile": "Save profile",
@@ -1145,4 +1168,5 @@
    "dismiss_enabled_tip": "Remove resolved candidate from list",
    "dismiss_disabled_tip": "Available only after setting status to Accepted or Rejected"
   }
+}
 }
