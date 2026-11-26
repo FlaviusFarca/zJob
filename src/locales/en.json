@@ -249,7 +249,9 @@
       "welcome": "Welcome, {{name}}",
       "subtitle": "Here you can track your applications' performance.",
       "search_jobs": "Search jobs",
-      "search_jobs_matched": "Find jobs that match you"
+      "search_jobs_matched": "Find jobs that match you",
+      "subtitle_viewed_one": "{{count}} application viewed by an employer",
+      "subtitle_viewed_other": "{{count}} applications viewed by employers"
     },
     "today_is": "Today is",
     "total_companies": "Total Companies",
@@ -298,7 +300,8 @@
       "remote": "Remote"
     },
     "savedJobs": {
-      "title": "Saved jobs"
+      "title": "Saved jobs",
+      "remove": "Remove from saved"
     },
     "checklist": {
       "title": "Complete Your Profile",

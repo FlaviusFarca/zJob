@@ -32,6 +32,29 @@ export default function ProfileChecklist({ profile }) {
   const tone = progress < 50 ? 'amber' : progress < 100 ? 'emerald' : 'green'
   const steps = missingSteps.slice(0, 4)
 
+  if (progress >= 80 && steps.length > 0) {
+    const next = steps[0]
+    return (
+      <section className="dashboard-panel dashboard-profile-checklist dashboard-profile-checklist--compact" aria-labelledby="profile-checklist-title">
+        <div className="dashboard-profile-compact__row">
+          <h2 id="profile-checklist-title">{t('dashboard.checklist.title')}</h2>
+          <strong className={`dashboard-profile-progress__value dashboard-profile-progress__value--${tone}`}>{progress}%</strong>
+        </div>
+        <div
+          className="dashboard-progress-track"
+          role="progressbar"
+          aria-label={t('dashboard.checklist.profile_completed')}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={progress}
+        >
+          <span className={`dashboard-progress-track__fill dashboard-progress-track__fill--${tone}`} style={{ width: `${progress}%` }} />
+        </div>
+        <Link to={`/profile#${next.section}`} className="dashboard-profile-compact__next">{next.label}</Link>
+      </section>
+    )
+  }
+
   return (
     <section className="dashboard-panel dashboard-profile-checklist" aria-labelledby="profile-checklist-title">
       <div className="dashboard-panel__header">
@@ -76,12 +99,6 @@ export default function ProfileChecklist({ profile }) {
       ) : (
         <p className="dashboard-checklist__done">{t('profile.score_complete')}</p>
       )}
-
-      <div className="dashboard-checklist__footer">
-        <Link to="/profile" className="dashboard-checklist__cta">
-          {t('dashboard.checklist.complete_profile')} <span aria-hidden="true">→</span>
-        </Link>
-      </div>
     </section>
   )
 }

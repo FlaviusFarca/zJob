@@ -19,7 +19,7 @@ function applicationStatus(application, t) {
 function formatDate(value, locale) {
   const date = new Date(value)
   const diffDays = Math.round((date - Date.now()) / 86400000) || 0
-  if (diffDays > -7) return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(diffDays, 'day')
+  if (diffDays > -2) return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(diffDays, 'day')
   const sameYear = date.getFullYear() === new Date().getFullYear()
   return date.toLocaleDateString(locale, { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) })
 }

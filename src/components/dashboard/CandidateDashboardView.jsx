@@ -113,7 +113,7 @@ export default function CandidateDashboardView() {
               .abortSignal(signal)
           : Promise.resolve(null),
         loadStats || loadJobs
-          ? supabase.from('saved_jobs').select('job_id, jobs(id, title, companies(name))').eq('candidate_id', profileId).abortSignal(signal)
+          ? supabase.from('saved_jobs').select('job_id, jobs(id, title, city, companies(name))').eq('candidate_id', profileId).abortSignal(signal)
           : Promise.resolve(null),
         loadJobs ? jobsQuery : Promise.resolve(null),
       ])
@@ -227,13 +227,16 @@ export default function CandidateDashboardView() {
     <div className="candidate-dashboard">
       <header className="candidate-dashboard__welcome">
         <div>
-          <p className="candidate-dashboard__eyebrow">{t('dashboard.candidate.eyebrow')}</p>
           <h1>
             {t('dashboard.candidate.welcome', {
               name: capitalizeName(profile?.first_name, i18n.language, t('dashboard.candidate.default_name', 'Candidat')),
             })}
           </h1>
-          <p className="candidate-dashboard__subtitle">{t('dashboard.candidate.subtitle')}</p>
+          <p className="candidate-dashboard__subtitle">
+            {!statsLoading && (stats.viewed > 0
+              ? t('dashboard.candidate.subtitle_viewed', { count: stats.viewed })
+              : t('dashboard.candidate.subtitle'))}
+          </p>
         </div>
         <Link to={jobsLink} className="candidate-dashboard__search-button">
           <DashboardIcon name="search" size={17} />
@@ -245,28 +248,19 @@ export default function CandidateDashboardView() {
         <StatCard
           label={t('dashboard.stats.applications_submitted')}
           value={stats.applications}
-          icon="applications"
-          tone="blue"
           loading={statsLoading}
-          actionLabel={t('dashboard.view_all')}
           actionTo="/applications"
         />
         <StatCard
           label={t('dashboard.stats.applications_viewed')}
           value={stats.viewed}
-          icon="eye"
-          tone="violet"
           loading={statsLoading}
-          actionLabel={t('dashboard.view_all')}
           actionTo="/applications"
         />
         <StatCard
           label={t('dashboard.stats.jobs_saved')}
           value={stats.saved}
-          icon="saved"
-          tone="green"
           loading={statsLoading}
-          actionLabel={t('dashboard.view_all')}
           actionTo="/saved-jobs"
         />
       </section>
@@ -279,6 +273,19 @@ export default function CandidateDashboardView() {
         </div>
       )}
 
+      <div className="candidate-dashboard__main-grid">
+        <RecentApplications
+          applications={applications}
+          loading={applicationsLoading}
+          error={applicationsError}
+          onRetry={() => loadSection('applications')}
+        />
+        <div className="candidate-dashboard__side">
+          <SavedJobsPanel items={savedPreview} loading={statsLoading} onUnsave={toggleSavedJob} />
+          <ProfileChecklist profile={profile} />
+        </div>
+      </div>
+
       <RecommendedJobs
         jobs={recommendedJobs}
         viewedJobs={viewedJobs}
@@ -289,19 +296,6 @@ export default function CandidateDashboardView() {
         onRetry={() => loadSection('jobs')}
         jobsLink={jobsLink}
       />
-
-      <div className="candidate-dashboard__main-grid">
-        <RecentApplications
-          applications={applications}
-          loading={applicationsLoading}
-          error={applicationsError}
-          onRetry={() => loadSection('applications')}
-        />
-        <div className="candidate-dashboard__side">
-          <ProfileChecklist profile={profile} />
-          <SavedJobsPanel items={savedPreview} loading={statsLoading} />
-        </div>
-      </div>
     </div>
   )
 }

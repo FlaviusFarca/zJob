@@ -43,32 +43,31 @@ export default function JobCard({ job, viewed = false, saved = false, onToggleSa
       : t('dashboard.jobCard.work_mode_onsite')
   const location = [job.city, job.country].filter(Boolean).join(', ') || (isRemote ? t('dashboard.jobCard.location_anywhere') : t('dashboard.jobCard.location_unspecified'))
   const level = LEVEL_KEYS[job.experience_level] ? t(LEVEL_KEYS[job.experience_level]) : (job.experience_level || t('dashboard.jobCard.level_unspecified'))
+  const matchReason = job.matchReasons?.find((r) => r !== 'remote')
   const jobType = JOB_TYPE_KEYS[job.job_type] ? t(JOB_TYPE_KEYS[job.job_type]) : (job.job_type || t('dashboard.jobCard.type_unspecified'))
 
   return (
-    <article className="dashboard-job-card">
+    <article className={`dashboard-job-card ${viewed ? 'dashboard-job-card--viewed' : ''}`}>
       <Link to={`/job-board/${job.id}`} className="dashboard-job-card__link" aria-label={`${job.title}, ${company}`}>
         <div className="dashboard-job-card__topline">
           <span className="dashboard-company-avatar dashboard-company-avatar--large">{initials(company)}</span>
-          {(() => {
-            const reason = job.matchReasons?.find((r) => r !== 'remote')
-            return reason ? <span className="dashboard-job-card__match">{t(`dashboard.match.${reason}`)}</span> : null
-          })()}
         </div>
         <h3 className="dashboard-job-card__title">
           {job.title}
           {viewed && <span className="dashboard-job-card__viewed"><DashboardIcon name="eye" size={14} /> {t('dashboard.jobCard.viewed')}</span>}
         </h3>
-        <p className="dashboard-job-card__company">{company}</p>
+        <p className="dashboard-job-card__company">{company}<span className="dashboard-job-card__type">{jobType}</span></p>
         <div className="dashboard-job-card__meta">
           <span className="dashboard-job-card__mode">{workMode}</span>
           <span>{location}</span>
           <span>{level}</span>
-          <span>{jobType}</span>
         </div>
-        {salary
-          ? <strong className="dashboard-job-card__salary">{salary}</strong>
-          : <span className="dashboard-job-card__salary dashboard-job-card__salary--muted">{t('dashboard.jobCard.salary_unspecified')}</span>}
+        <div className="dashboard-job-card__footer">
+          {salary
+            ? <strong className="dashboard-job-card__salary">{salary}</strong>
+            : <span className="dashboard-job-card__salary dashboard-job-card__salary--muted">{t('dashboard.jobCard.salary_unspecified')}</span>}
+          {matchReason && <span className="dashboard-job-card__match">{t(`dashboard.match.${matchReason}`)}</span>}
+        </div>
       </Link>
       <button
         type="button"

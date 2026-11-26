@@ -250,7 +250,10 @@
       "welcome": "Bun venit, {{name}}",
       "subtitle": "Aici poți urmări performanța aplicațiilor tale.",
       "search_jobs": "Caută joburi",
-      "search_jobs_matched": "Găsește joburi potrivite pentru tine"
+      "search_jobs_matched": "Găsește joburi potrivite pentru tine",
+      "subtitle_viewed_one": "{{count}} aplicație vizualizată de un angajator",
+      "subtitle_viewed_few": "{{count}} aplicații vizualizate de angajatori",
+      "subtitle_viewed_other": "{{count}} de aplicații vizualizate de angajatori"
     },
     "today_is": "Astăzi este",
     "total_companies": "Total Firme",
@@ -299,7 +302,8 @@
       "remote": "Remote"
     },
     "savedJobs": {
-      "title": "Joburi salvate"
+      "title": "Joburi salvate",
+      "remove": "Elimină din salvate"
     },
     "checklist": {
       "title": "Completează-ți profilul",

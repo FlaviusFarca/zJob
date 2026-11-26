@@ -7,7 +7,7 @@ export default function RecommendedJobs({ jobs = [], viewedJobs, savedJobs, onTo
   const { t } = useTranslation()
 
   return (
-    <section className="dashboard-panel dashboard-recommended" aria-labelledby="recommended-jobs-title">
+    <section className="dashboard-recommended" aria-labelledby="recommended-jobs-title">
       <div className="dashboard-panel__header">
         <h2 id="recommended-jobs-title">{t('dashboard.recommendedJobs.title')}</h2>
         <Link to={jobsLink} className="dashboard-text-link">{t('dashboard.view_all')} <span aria-hidden="true">→</span></Link>
