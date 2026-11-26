@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../lib/AuthProvider'
 import { supabase } from '../lib/supabaseClient'
@@ -13,241 +13,504 @@ const APPLICATION_SELECT = `
   application_timeline(id, status, created_at)
 `
 
-const STATUS_STYLES = {
-  noua: { color: '#1d4ed8', bg: '#eff6ff', border: '#bfdbfe' },
-  vizualizata: { color: '#0369a1', bg: '#f0f9ff', border: '#bae6fd' },
-  acceptata: { color: '#15803d', bg: '#f0fdf4', border: '#bbf7d0' },
-  respinsa: { color: '#b91c1c', bg: '#fef2f2', border: '#fecaca' },
-  expirata: { color: '#64748b', bg: '#f1f5f9', border: '#cbd5e1' },
+const ONGOING_STATUSES = ['noua', 'vizualizata']
+const COMPLETED_STATUSES = ['acceptata', 'respinsa', 'expirata']
+
+function normalizeApplication(app) {
+  return {
+    ...app,
+    interviews: [...(app.interviews || [])].sort(
+      (a, b) => new Date(a.scheduled_at || a.created_at) - new Date(b.scheduled_at || b.created_at)
+    ),
+    application_timeline: [...(app.application_timeline || [])].sort(
+      (a, b) => new Date(a.created_at) - new Date(b.created_at)
+    ),
+  }
 }
 
 function getCompanyInitials(name) {
   if (!name) return '?'
-  const words = name.trim().split(/\s+/)
+  const cleaned = name
+    .replace(/\b(s\.?r\.?l\.?|s\.?a\.?|p\.?f\.?a\.?|llc|inc\.?|ltd\.?|gmbh)\b/gi, '')
+    .trim()
+  const words = (cleaned || name).split(/\s+/)
   if (words.length === 1) return words[0].slice(0, 2).toUpperCase()
   return (words[0][0] + words[1][0]).toUpperCase()
 }
 
-function ApplicationItem({ app, withdrawingId, onWithdraw, onInterviewResponse }) {
-  const { t, i18n } = useTranslation()
-  const language = i18n.resolvedLanguage?.startsWith('en') ? 'en-GB' : 'ro-RO'
-  const statusLabel = status => t(`candidateApplications.status.${status}`, { defaultValue: status })
-  const job = app.jobs
-  if (!job) return null
+function formatRelativeDate(dateString, language, t) {
+  const isEn = language.startsWith('en')
+  const date = new Date(dateString)
+  const now = new Date()
+  const diffDays = Math.floor((now - date) / (1000 * 60 * 60 * 24))
+  const formattedExact = date.toLocaleDateString(language, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
 
-  const statusInfo = {
-    label: statusLabel(app.status),
-    ...(STATUS_STYLES[app.status] || { color: '#475569', bg: '#f1f5f9', border: '#e2e8f0' }),
+  if (diffDays <= 0) {
+    return {
+      relative: t('candidateApplications.submitted_relative', { time: t('candidateApplications.today', { defaultValue: isEn ? 'Today' : 'Astăzi' }), defaultValue: isEn ? 'Submitted today' : 'Trimisă astăzi' }),
+      exact: formattedExact,
+    }
   }
-  const workMode = job.work_mode === 'hybrid'
-    ? t('jobBoard.hybrid')
-    : job.work_mode === 'remote' || job.is_remote
-      ? t('jobBoard.remote')
-      : t('jobBoard.on_site')
-  const location = [job.city, job.country].filter(Boolean).join(', ')
-    || (job.work_mode === 'remote' || job.is_remote ? t('jobBoard.anywhere') : t('jobBoard.location_unspecified'))
+  if (diffDays === 1) {
+    return {
+      relative: t('candidateApplications.submitted_relative', { time: t('candidateApplications.yesterday', { defaultValue: isEn ? 'Yesterday' : 'Ieri' }), defaultValue: isEn ? 'Submitted yesterday' : 'Trimisă ieri' }),
+      exact: formattedExact,
+    }
+  }
+  if (diffDays < 30) {
+    return {
+      relative: t('candidateApplications.submitted_relative', { time: t('candidateApplications.days_ago', { count: diffDays, defaultValue: isEn ? `${diffDays} days ago` : `Acum ${diffDays} zile` }), defaultValue: isEn ? `Submitted ${diffDays} days ago` : `Trimisă acum ${diffDays} zile` }),
+      exact: formattedExact,
+    }
+  }
+  return { relative: formattedExact, exact: formattedExact }
+}
 
-  const pendingInterview = app.interviews?.find(i => i.status === 'propus')
-  const acceptedInterview = app.interviews?.find(i => i.status === 'acceptat')
+function getPipelineStage(app) {
+  const hasInterview = app.interviews?.some(i => i.status === 'propus' || i.status === 'acceptat')
+  if (app.status === 'acceptata') return { step: 4, outcome: 'accepted' }
+  if (app.status === 'respinsa') return { step: 4, outcome: 'rejected' }
+  if (app.status === 'expirata') return { step: 4, outcome: 'expired' }
+  if (hasInterview) return { step: 3, outcome: 'active' }
+  if (app.status === 'vizualizata') return { step: 2, outcome: 'active' }
+  return { step: 1, outcome: 'active' }
+}
+
+function ConfirmActionModal({ dialogData, isProcessing, onCancel, onConfirm }) {
+  const { t } = useTranslation()
+  const cancelRef = useRef(null)
+  const titleId = useId()
+  const descId = useId()
+  const isOpen = Boolean(dialogData)
+
+  useEffect(() => {
+    if (isOpen) {
+      cancelRef.current?.focus()
+    }
+  }, [isOpen])
+
+  useEffect(() => {
+    if (!isOpen) return
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && !isProcessing) onCancel()
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [isOpen, isProcessing, onCancel])
+
+  if (!dialogData) return null
+
+  const { app, isOngoing } = dialogData
+  const jobTitle = app.jobs?.title || ''
+  const companyName = app.jobs?.companies?.name || ''
 
   return (
-    <details className={`application-card ${pendingInterview ? 'application-card--highlight' : ''}`} open={Boolean(pendingInterview)}>
-      <summary className="application-card__summary">
-        <button
-          type="button"
-          className="application-card__remove"
-          disabled={withdrawingId === app.id}
-          onClick={(e) => {
-            e.preventDefault()
-            e.stopPropagation()
-            const isOngoing = ['noua', 'vizualizata'].includes(app.status)
-            const msg = isOngoing
-              ? t('candidateApplications.withdraw_confirm')
-              : t('candidateApplications.delete_confirm', { defaultValue: 'Ștergi această aplicație din istoric?' })
-            if (window.confirm(msg)) onWithdraw(app.id)
-          }}
-          title={['noua', 'vizualizata'].includes(app.status) ? t('candidateApplications.withdraw') : t('common.delete', { defaultValue: 'Șterge' })}
-          aria-label={['noua', 'vizualizata'].includes(app.status) ? t('candidateApplications.withdraw') : t('common.delete', { defaultValue: 'Șterge' })}
-        >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M18 6 6 18" />
-            <path d="m6 6 12 12" />
-          </svg>
-        </button>
-        <div className="application-card__left">
-          <div className="application-card__avatar" aria-hidden="true">
+    <div
+      className="app-modal-backdrop"
+      onClick={() => !isProcessing && onCancel()}
+      role="presentation"
+    >
+      <div
+        className="app-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={descId}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h2 id={titleId} className="app-modal__title">
+          {isOngoing
+            ? t('candidateApplications.withdraw_modal_title', {
+                role: jobTitle,
+                defaultValue: `Retragi aplicația pentru ${jobTitle}?`,
+              })
+            : t('candidateApplications.delete_modal_title', {
+                role: jobTitle,
+                defaultValue: `Elimini ${jobTitle} din istoric?`,
+              })}
+        </h2>
+        <p id={descId} className="app-modal__body">
+          {isOngoing
+            ? t('candidateApplications.withdraw_modal_desc', {
+                company: companyName,
+                defaultValue: `Angajatorul (${companyName}) nu va mai avea acces la această candidatură. Acțiunea este definitivă și nu poate fi anulată.`,
+              })
+            : t('candidateApplications.delete_modal_desc', {
+                company: companyName,
+                defaultValue: `Această înregistrare pentru ${companyName} va fi ștearsă definitiv din istoricul tău de aplicații.`,
+              })}
+        </p>
+        <div className="app-modal__actions">
+          <button
+            ref={cancelRef}
+            type="button"
+            className="app-btn app-btn--secondary"
+            onClick={onCancel}
+            disabled={isProcessing}
+          >
+            {t('candidateApplications.keep_application', { defaultValue: 'Păstrează aplicația' })}
+          </button>
+          <button
+            type="button"
+            className="app-btn app-btn--danger"
+            onClick={() => onConfirm(app.id)}
+            disabled={isProcessing}
+          >
+            {isProcessing
+              ? t('candidateApplications.withdrawing', { defaultValue: 'Se procesează...' })
+              : isOngoing
+                ? t('candidateApplications.withdraw', { defaultValue: 'Retrage aplicația' })
+                : t('common.delete', { defaultValue: 'Elimină din istoric' })}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function ApplicationItem({
+  app,
+  isHighlighted,
+  withdrawingId,
+  respondingInterviewId,
+  onRequestWithdraw,
+  onInterviewResponse,
+}) {
+  const { t, i18n } = useTranslation()
+  const panelId = useId()
+  const isEn = i18n.resolvedLanguage?.startsWith('en')
+  const language = isEn ? 'en-GB' : 'ro-RO'
+  const job = app.jobs
+  const pendingInterview = app.interviews?.find(i => i.status === 'propus')
+  const acceptedInterview = app.interviews?.find(i => i.status === 'acceptat')
+  const [isOpen, setIsOpen] = useState(Boolean(pendingInterview))
+
+  useEffect(() => {
+    if (isHighlighted) setIsOpen(true)
+  }, [isHighlighted])
+
+  if (!job) return null
+
+  const statusLabel = (status) =>
+    t(`candidateApplications.status.${status}`, { defaultValue: status })
+
+  const workMode =
+    job.work_mode === 'hybrid'
+      ? t('jobBoard.hybrid', { defaultValue: 'Hybrid' })
+      : job.work_mode === 'remote' || job.is_remote
+        ? t('jobBoard.remote', { defaultValue: 'Remote' })
+        : t('jobBoard.on_site', { defaultValue: 'On-site' })
+
+  const location =
+    [job.city, job.country].filter(Boolean).join(', ') ||
+    (job.work_mode === 'remote' || job.is_remote
+      ? t('jobBoard.anywhere', { defaultValue: 'Oriunde' })
+      : t('jobBoard.location_unspecified', { defaultValue: 'Locație nespecificată' }))
+
+  const appliedDate = formatRelativeDate(app.created_at, language, t)
+  const pipeline = getPipelineStage(app)
+  const isOngoing = ONGOING_STATUSES.includes(app.status)
+
+  const stageSteps = [
+    t('candidateApplications.stage_submitted', { defaultValue: isEn ? 'Submitted' : 'Trimisă' }),
+    t('candidateApplications.stage_viewed', { defaultValue: isEn ? 'Viewed' : 'Vizualizată' }),
+    t('candidateApplications.stage_interview', { defaultValue: isEn ? 'Interview' : 'Interviu' }),
+    pipeline.outcome === 'accepted'
+      ? t('candidateApplications.status.acceptata', { defaultValue: isEn ? 'Accepted' : 'Acceptată' })
+      : pipeline.outcome === 'rejected'
+        ? t('candidateApplications.status.respinsa', { defaultValue: isEn ? 'Rejected' : 'Respinsă' })
+        : pipeline.outcome === 'expired'
+          ? t('candidateApplications.status.expirata', { defaultValue: isEn ? 'Expired' : 'Expirată' })
+          : t('candidateApplications.stage_decision', { defaultValue: isEn ? 'Decision' : 'Decizie' }),
+  ]
+
+  return (
+    <article
+      id={`application-card-${app.id}`}
+      className={[
+        'app-card',
+        pendingInterview ? 'app-card--action-required' : '',
+        isHighlighted ? 'app-card--flash' : '',
+        isOpen ? 'app-card--open' : '',
+      ].filter(Boolean).join(' ')}
+      data-status={app.status}
+    >
+      <div className="app-card__header">
+        <div className="app-card__identity">
+          <div className="app-card__avatar" aria-hidden="true">
             {getCompanyInitials(job.companies?.name)}
           </div>
 
-          <div className="application-card__content">
-            <div className="application-card__title-line">
-              <h3 className="application-card__title">
-                <Link
-                  to={`/job-board/${job.id}`}
-                  className="application-card__title-link"
-                  onClick={e => e.stopPropagation()}
-                >
+          <div className="app-card__main">
+            <div className="app-card__title-row">
+              <h3 className="app-card__title">
+                <Link to={`/job-board/${job.id}`} className="app-card__title-link">
                   {job.title}
                 </Link>
               </h3>
+
               {pendingInterview && (
-                <span className="application-card__interview-pill application-card__interview-pill--pending">
+                <span className="app-card__interview-pill app-card__interview-pill--pending">
+                  <span className="app-card__pulse-dot" aria-hidden="true" />
                   {t('candidateApplications.interview_invitation', { defaultValue: 'Invitație la interviu' })}
                 </span>
               )}
+
               {!pendingInterview && acceptedInterview && (
-                <span className="application-card__interview-pill application-card__interview-pill--accepted">
+                <span className="app-card__interview-pill app-card__interview-pill--accepted">
                   {t('candidateApplications.interview_scheduled', { defaultValue: 'Interviu programat' })} ·{' '}
-                  {new Date(acceptedInterview.scheduled_at).toLocaleDateString(language, { day: 'numeric', month: 'short' })}
+                  {new Date(acceptedInterview.scheduled_at).toLocaleDateString(language, {
+                    day: 'numeric',
+                    month: 'short',
+                  })}
                 </span>
               )}
             </div>
 
-            <div className="application-card__company">{job.companies?.name}</div>
+            <div className="app-card__company">{job.companies?.name}</div>
 
-            <div className="application-card__meta">
-              <span className="application-card__mode-badge">{workMode}</span>
+            <div className="app-card__meta">
+              <span className="app-card__mode-badge">{workMode}</span>
               <span>{location}</span>
-              <span className="application-card__dot" aria-hidden="true">•</span>
+              <span className="app-card__dot" aria-hidden="true">•</span>
               <span>{t(`jobTypes.${job.job_type}`, { defaultValue: job.job_type })}</span>
-              <span className="application-card__dot" aria-hidden="true">•</span>
-              <span>{t('candidateApplications.submitted_on', { date: new Date(app.created_at).toLocaleDateString(language) })}</span>
+              <span className="app-card__dot" aria-hidden="true">•</span>
+              <time dateTime={app.created_at} title={appliedDate.exact}>
+                {t('candidateApplications.submitted_on', {
+                  date: appliedDate.relative,
+                  defaultValue: `Aplicat: ${appliedDate.relative}`,
+                })}
+              </time>
             </div>
           </div>
         </div>
 
-        <div className="application-card__right">
-          <span
-            className="application-card__status"
-            style={{
-              '--status-color': statusInfo.color,
-              '--status-bg': statusInfo.bg,
-              '--status-border': statusInfo.border,
-            }}
-          >
-            {statusInfo.label}
+        <div className="app-card__controls">
+          <span className="app-card__status" data-status={app.status}>
+            <span className="app-card__status-dot" aria-hidden="true" />
+            {statusLabel(app.status)}
           </span>
-          <span className="application-card__expand-label">
-            {t('candidateApplications.details')}
-            <svg className="application-card__chevron" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+
+          <button
+            type="button"
+            className="app-card__toggle"
+            aria-expanded={isOpen}
+            aria-controls={panelId}
+            onClick={() => setIsOpen(prev => !prev)}
+          >
+            <span>
+              {isOpen
+                ? t('candidateApplications.hide_details', { defaultValue: isEn ? 'Hide details' : 'Ascunde detalii' })
+                : t('candidateApplications.details', { defaultValue: isEn ? 'Details' : 'Detalii' })}
+            </span>
+            <svg
+              className="app-card__chevron"
+              width="16"
+              height="16"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
               <path d="m4 6 4 4 4-4" />
             </svg>
-          </span>
+          </button>
         </div>
-      </summary>
+      </div>
 
-      <div className="application-card__details">
-        {app.status === 'expirata' && (
-          <p className="application-card__expired-note">
-            {t('candidateApplications.expired_note')}
-          </p>
-        )}
-        {app.interviews?.length > 0 && (
-          <div className="application-card__interviews">
-            {app.interviews.map(interview => (
-              <div key={interview.id} className={`application-card__interview application-card__interview--${interview.status}`}>
-                <div className="application-card__interview-header">
-                  <h4>
-                    {interview.status === 'propus'
-                      ? t('candidateApplications.interview_invitation')
-                      : interview.status === 'acceptat'
-                        ? t('candidateApplications.interview_scheduled')
-                        : t('candidateApplications.interview_declined')}
-                  </h4>
-                </div>
-                <div className="application-card__interview-grid">
-                  <div><strong>{t('candidateApplications.date')}:</strong> {new Date(interview.scheduled_at).toLocaleString(language)}</div>
-                  {interview.meeting_link && (
-                    <div>
-                      <strong>{t('candidateApplications.location_link')}:</strong>{' '}
-                      <a href={interview.meeting_link} target="_blank" rel="noopener noreferrer">{interview.meeting_link}</a>
-                    </div>
-                  )}
-                  {interview.message && <div><strong>{t('candidateApplications.message')}:</strong> {interview.message}</div>}
-                </div>
-                {interview.status === 'propus' && (
-                  <>
-                    <div className="application-card__interview-actions">
-                      <button
-                        type="button"
-                        className="application-card__btn application-card__btn--confirm"
-                        onClick={() => onInterviewResponse(interview.id, app.id, 'acceptat')}
-                      >
-                        {t('candidateApplications.confirm_attendance')}
-                      </button>
-                      <button
-                        type="button"
-                        className="application-card__btn application-card__btn--decline"
-                        onClick={() => onInterviewResponse(interview.id, app.id, 'respins')}
-                      >
-                        {t('candidateApplications.decline')}
-                      </button>
-                    </div>
-                    <p className="application-card__interview-note">{t('candidateApplications.reschedule_hint')}</p>
-                  </>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
+      <div className="app-card__stepper" aria-label={t('candidateApplications.timeline', { defaultValue: 'Progres aplicație' })}>
+        {stageSteps.map((stepLabel, idx) => {
+          const stepNumber = idx + 1
+          const isCompleted = stepNumber < pipeline.step
+          const isCurrent = stepNumber === pipeline.step
+          return (
+            <div
+              key={stepLabel}
+              className={[
+                'app-card__step',
+                isCompleted ? 'is-completed' : '',
+                isCurrent ? 'is-current' : '',
+                isCurrent ? `is-${pipeline.outcome}` : '',
+              ].filter(Boolean).join(' ')}
+            >
+              <span className="app-card__step-bar" aria-hidden="true" />
+              <span className="app-card__step-label">{stepLabel}</span>
+            </div>
+          )
+        })}
+      </div>
 
-        {app.status === 'acceptata' && job.companies?.owner && (
-          <section className="application-card__chat">
-            <h4>{t('candidateApplications.chat_with_employer')}</h4>
-            <ChatWindow applicationId={app.id} otherUser={job.companies.owner} />
-          </section>
-        )}
+      {isOpen && (
+        <div id={panelId} className="app-card__panel">
+          {app.status === 'expirata' && (
+            <p className="app-card__expired-note">
+              {t('candidateApplications.expired_note', {
+                defaultValue: 'Această aplicație a expirat fără un răspuns din partea angajatorului.',
+              })}
+            </p>
+          )}
 
-        {app.application_timeline?.length > 0 && (
-          <section className="application-card__timeline" aria-label={t('candidateApplications.timeline')}>
-            <h4 className="application-card__timeline-title">{t('candidateApplications.timeline')}</h4>
-            <div className="application-card__events">
-              {app.application_timeline.map((event, index) => {
-                const isLast = index === app.application_timeline.length - 1
-                const eventStatus = { label: statusLabel(event.status), ...(STATUS_STYLES[event.status] || { bg: '#f1f5f9', color: '#475569' }) }
+          {app.interviews?.length > 0 && (
+            <div className="app-card__interviews">
+              {app.interviews.map(interview => {
+                const isResponding = respondingInterviewId === interview.id
                 return (
-                  <div key={event.id} className="application-card__event">
-                    <span className="application-card__event-dot" style={{ background: isLast ? eventStatus.color : '#cbd5e1' }} />
-                    <div className="application-card__event-body">
-                      <div className="application-card__event-row">
-                        <strong style={{ color: isLast ? eventStatus.color : '#334155', fontWeight: isLast ? 600 : 500 }}>
-                          {eventStatus.label}
-                        </strong>
-                        <time>{new Date(event.created_at).toLocaleString(language, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</time>
-                      </div>
-                      {isLast && event.status === 'respinsa' && app.rejection_reason && (
-                        <p className="application-card__rejection">
-                          <strong>{t('candidateApplications.rejection_reason')}</strong> {app.rejection_reason}
-                        </p>
-                      )}
+                  <div
+                    key={interview.id}
+                    className={`app-card__interview app-card__interview--${interview.status}`}
+                  >
+                    <div className="app-card__interview-header">
+                      <h4>
+                        {interview.status === 'propus'
+                          ? t('candidateApplications.interview_invitation', { defaultValue: 'Invitație la interviu' })
+                          : interview.status === 'acceptat'
+                            ? t('candidateApplications.interview_scheduled', { defaultValue: 'Interviu programat' })
+                            : t('candidateApplications.interview_declined', { defaultValue: 'Invitație refuzată' })}
+                      </h4>
                     </div>
+
+                    <dl className="app-card__interview-grid">
+                      <div>
+                        <dt>{t('candidateApplications.date', { defaultValue: 'Data și ora' })}</dt>
+                        <dd>{new Date(interview.scheduled_at).toLocaleString(language)}</dd>
+                      </div>
+                      {interview.meeting_link && (
+                        <div>
+                          <dt>{t('candidateApplications.location_link', { defaultValue: 'Link / Locație' })}</dt>
+                          <dd>
+                            <a href={interview.meeting_link} target="_blank" rel="noopener noreferrer">
+                              {interview.meeting_link}
+                            </a>
+                          </dd>
+                        </div>
+                      )}
+                      {interview.message && (
+                        <div className="app-card__interview-msg">
+                          <dt>{t('candidateApplications.message', { defaultValue: 'Mesaj angajator' })}</dt>
+                          <dd>{interview.message}</dd>
+                        </div>
+                      )}
+                    </dl>
+
+                    {interview.status === 'propus' && (
+                      <div className="app-card__interview-footer">
+                        <div className="app-card__interview-actions">
+                          <button
+                            type="button"
+                            className="app-btn app-btn--primary"
+                            disabled={isResponding}
+                            onClick={() => onInterviewResponse(interview.id, app.id, 'acceptat')}
+                          >
+                            {isResponding
+                              ? t('candidateApplications.withdrawing', { defaultValue: 'Se procesează...' })
+                              : t('candidateApplications.confirm_attendance', { defaultValue: 'Confirmă prezența' })}
+                          </button>
+                          <button
+                            type="button"
+                            className="app-btn app-btn--secondary"
+                            disabled={isResponding}
+                            onClick={() => onInterviewResponse(interview.id, app.id, 'respins')}
+                          >
+                            {t('candidateApplications.decline', { defaultValue: 'Refuză' })}
+                          </button>
+                        </div>
+                        <p className="app-card__interview-note">
+                          {t('candidateApplications.reschedule_hint', {
+                            defaultValue: 'Dacă intervalul nu ți se potrivește, poți refuza și solicita reprogramarea.',
+                          })}
+                        </p>
+                      </div>
+                    )}
                   </div>
                 )
               })}
             </div>
-          </section>
-        )}
+          )}
 
-        <div className="application-card__details-footer">
-          <Link to={`/job-board/${job.id}`} className="application-card__job-link">
-            {t('candidateApplications.view_job')} <span aria-hidden="true">↗</span>
-          </Link>
+          {app.status === 'acceptata' && job.companies?.owner && (
+            <section className="app-card__chat">
+              <h4 className="app-card__section-title">
+                {t('candidateApplications.chat_with_employer', { defaultValue: 'Mesaje cu angajatorul' })}
+              </h4>
+              <ChatWindow applicationId={app.id} otherUser={job.companies.owner} />
+            </section>
+          )}
 
-          {['noua', 'vizualizata'].includes(app.status) && (
+          {app.application_timeline?.length > 0 && (
+            <section
+              className="app-card__timeline"
+              aria-label={t('candidateApplications.timeline', { defaultValue: 'Istoric status' })}
+            >
+              <h4 className="app-card__section-title">
+                {t('candidateApplications.timeline', { defaultValue: 'Istoric status' })}
+              </h4>
+              <ol className="app-card__events">
+                {app.application_timeline.map((event, index) => {
+                  const isLast = index === app.application_timeline.length - 1
+                  return (
+                    <li
+                      key={event.id}
+                      className={`app-card__event ${isLast ? 'is-latest' : ''}`}
+                      data-status={event.status}
+                    >
+                      <span className="app-card__event-dot" aria-hidden="true" />
+                      <div className="app-card__event-body">
+                        <div className="app-card__event-row">
+                          <span className="app-card__event-label">{statusLabel(event.status)}</span>
+                          <time dateTime={event.created_at}>
+                            {new Date(event.created_at).toLocaleString(language, {
+                              day: '2-digit',
+                              month: 'short',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })}
+                          </time>
+                        </div>
+                        {isLast && event.status === 'respinsa' && app.rejection_reason && (
+                          <p className="app-card__rejection">
+                            <strong>
+                              {t('candidateApplications.rejection_reason', { defaultValue: 'Motiv:' })}
+                            </strong>{' '}
+                            {app.rejection_reason}
+                          </p>
+                        )}
+                      </div>
+                    </li>
+                  )
+                })}
+              </ol>
+            </section>
+          )}
+
+          <div className="app-card__panel-footer">
+            <Link to={`/job-board/${job.id}`} className="app-card__job-link">
+              {t('candidateApplications.view_job', { defaultValue: 'Vezi anunțul complet' })}{' '}
+              <span aria-hidden="true">↗</span>
+            </Link>
+
             <button
               type="button"
-              onClick={() => {
-                if (window.confirm(t('candidateApplications.withdraw_confirm'))) onWithdraw(app.id)
-              }}
+              onClick={() => onRequestWithdraw({ app, isOngoing })}
               disabled={withdrawingId === app.id}
-              className="application-card__withdraw"
+              className="app-card__withdraw-btn"
             >
-              {withdrawingId === app.id ? t('candidateApplications.withdrawing') : t('candidateApplications.withdraw')}
+              {withdrawingId === app.id
+                ? t('candidateApplications.withdrawing', { defaultValue: 'Se procesează...' })
+                : isOngoing
+                  ? t('candidateApplications.withdraw', { defaultValue: 'Retrage aplicația' })
+                  : t('common.delete', { defaultValue: 'Elimină din istoric' })}
             </button>
-          )}
+          </div>
         </div>
-      </div>
-    </details>
+      )}
+    </article>
   )
 }
 
@@ -260,54 +523,72 @@ export default function CandidateApplicationsPage() {
   const [loadingMore, setLoadingMore] = useState(false)
   const [loading, setLoading] = useState(true)
   const [withdrawingId, setWithdrawingId] = useState(null)
+  const [respondingInterviewId, setRespondingInterviewId] = useState(null)
+  const [confirmDialog, setConfirmDialog] = useState(null)
+  const [highlightedId, setHighlightedId] = useState(null)
   const [statusFilter, setStatusFilter] = useState('all')
   const [searchQuery, setSearchQuery] = useState('')
   const [sortOrder, setSortOrder] = useState('newest')
   const [error, setError] = useState('')
+  const highlightTimerRef = useRef(null)
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current)
+    }
+  }, [])
 
   useEffect(() => {
     let cancelled = false
     async function fetchData() {
-      if (!profile) return
+      if (!profile?.id) return
       setLoading(true)
-      const { data: appsData, count } = await supabase
+      setError('')
+      const { data: appsData, count, error: fetchError } = await supabase
         .from('applications')
         .select(APPLICATION_SELECT, { count: 'exact' })
         .eq('candidate_id', profile.id)
         .order('created_at', { ascending: false })
         .range(0, APPLICATION_PAGE_SIZE - 1)
 
-      if (!cancelled && appsData) {
-        setApplications(appsData.map(app => ({
-          ...app,
-          application_timeline: (app.application_timeline || []).sort((a, b) => new Date(a.created_at) - new Date(b.created_at)),
-        })))
-        setTotalCount(typeof count === 'number' ? count : appsData.length)
-        setHasMore(typeof count === 'number' ? appsData.length < count : appsData.length === APPLICATION_PAGE_SIZE)
+      if (!cancelled) {
+        if (fetchError) {
+          setError(fetchError.message)
+        } else if (appsData) {
+          setApplications(appsData.map(normalizeApplication))
+          setTotalCount(typeof count === 'number' ? count : appsData.length)
+          setHasMore(
+            typeof count === 'number'
+              ? appsData.length < count
+              : appsData.length === APPLICATION_PAGE_SIZE
+          )
+        }
+        setLoading(false)
       }
-      if (!cancelled) setLoading(false)
     }
 
     fetchData()
-    return () => { cancelled = true }
+    return () => {
+      cancelled = true
+    }
   }, [profile?.id])
 
   const loadMoreApplications = async () => {
-    if (loadingMore || !hasMore) return
+    if (loadingMore || !hasMore || !profile?.id) return
     setLoadingMore(true)
-    const { data, error } = await supabase
+    setError('')
+    const { data, error: moreError } = await supabase
       .from('applications')
       .select(APPLICATION_SELECT)
       .eq('candidate_id', profile.id)
       .order('created_at', { ascending: false })
       .range(applications.length, applications.length + APPLICATION_PAGE_SIZE - 1)
 
-    if (!error && data) {
+    if (moreError) {
+      setError(moreError.message)
+    } else if (data) {
       setApplications(current => {
-        const updated = [...current, ...data.map(app => ({
-          ...app,
-          application_timeline: (app.application_timeline || []).sort((a, b) => new Date(a.created_at) - new Date(b.created_at)),
-        }))]
+        const updated = [...current, ...data.map(normalizeApplication)]
         setHasMore(updated.length < totalCount)
         return updated
       })
@@ -315,7 +596,11 @@ export default function CandidateApplicationsPage() {
     setLoadingMore(false)
   }
 
-  const handleWithdraw = async (appId) => {
+  const closeConfirmDialog = useCallback(() => {
+    setConfirmDialog(null)
+  }, [])
+
+  const handleConfirmWithdraw = async (appId) => {
     setWithdrawingId(appId)
     setError('')
     const { data: deletedRows, error: deleteError } = await supabase
@@ -326,27 +611,60 @@ export default function CandidateApplicationsPage() {
       .select('id')
 
     if (deleteError || !deletedRows?.length) {
-      setError(deleteError?.message || t('candidateApplications.withdraw_error', { defaultValue: 'Nu s-a putut retrage aplicația.' }))
+      setError(
+        deleteError?.message ||
+          t('candidateApplications.withdraw_error', { defaultValue: 'Nu s-a putut retrage aplicația.' })
+      )
       setWithdrawingId(null)
+      setConfirmDialog(null)
       return
     }
 
-    setApplications((prev) => prev.filter((app) => app.id !== appId))
-    setTotalCount((prev) => Math.max(0, prev - 1))
+    setApplications(prev => prev.filter(app => app.id !== appId))
+    setTotalCount(prev => Math.max(0, prev - 1))
     setWithdrawingId(null)
+    setConfirmDialog(null)
   }
 
   const handleInterviewResponse = async (interviewId, appId, newStatus) => {
-    const { error } = await supabase.from('interviews').update({ status: newStatus }).eq('id', interviewId)
-    if (!error) {
-      setApplications(apps => apps.map(app => app.id !== appId || !app.interviews ? app : {
-        ...app,
-        interviews: app.interviews.map(interview => interview.id === interviewId ? { ...interview, status: newStatus } : interview),
-      }))
+    if (respondingInterviewId) return
+    setRespondingInterviewId(interviewId)
+    setError('')
+
+    const { data: updatedRows, error: updateError } = await supabase
+      .from('interviews')
+      .update({ status: newStatus })
+      .eq('id', interviewId)
+      .select('id')
+
+    if (!updateError && updatedRows?.length) {
+      setApplications(apps =>
+        apps.map(app =>
+          app.id !== appId || !app.interviews
+            ? app
+            : {
+                ...app,
+                interviews: app.interviews.map(interview =>
+                  interview.id === interviewId ? { ...interview, status: newStatus } : interview
+                ),
+              }
+        )
+      )
     } else {
-      alert(`${t('candidateApplications.response_error')}: ${error.message}`)
+      setError(
+        `${t('candidateApplications.response_error', { defaultValue: 'Eroare la actualizarea interviului' })}${
+          updateError?.message ? `: ${updateError.message}` : ''
+        }`
+      )
     }
+
+    setRespondingInterviewId(null)
   }
+
+  const pendingInterviewApps = useMemo(
+    () => applications.filter(app => app.interviews?.some(i => i.status === 'propus' || i.status === 'acceptat')),
+    [applications]
+  )
 
   const filteredApplications = useMemo(() => {
     return applications
@@ -371,37 +689,61 @@ export default function CandidateApplicationsPage() {
       })
   }, [applications, statusFilter, searchQuery, sortOrder])
 
-  const ongoingApplications = filteredApplications.filter(app => ['noua', 'vizualizata'].includes(app.status))
-  const completedApplications = filteredApplications.filter(app => ['acceptata', 'respinsa', 'expirata'].includes(app.status))
+  const ongoingApplications = filteredApplications.filter(app => ONGOING_STATUSES.includes(app.status))
+  const completedApplications = filteredApplications.filter(app => COMPLETED_STATUSES.includes(app.status))
+
   const interviewCount = useMemo(
-    () => applications.filter(app => app.interviews?.some(i => i.status === 'propus' || i.status === 'acceptat')).length,
+    () =>
+      applications.filter(app =>
+        app.interviews?.some(i => i.status === 'propus' || i.status === 'acceptat')
+      ).length,
     [applications]
   )
 
-  const renderApplication = app => (
+  const filterOptions = [
+    { id: 'all', label: t('candidateApplications.filter_all', { defaultValue: 'Toate' }), count: applications.length },
+    { id: 'noua', label: t('candidateApplications.status.noua', { defaultValue: 'Trimise' }), count: applications.filter(a => a.status === 'noua').length },
+    { id: 'vizualizata', label: t('candidateApplications.status.vizualizata', { defaultValue: 'Vizualizate' }), count: applications.filter(a => a.status === 'vizualizata').length },
+    { id: 'interviews', label: t('candidateApplications.filter_interviews', { defaultValue: 'Interviuri' }), count: interviewCount },
+    { id: 'acceptata', label: t('candidateApplications.status.acceptata', { defaultValue: 'Acceptate' }), count: applications.filter(a => a.status === 'acceptata').length },
+    { id: 'respinsa', label: t('candidateApplications.status.respinsa', { defaultValue: 'Respinse' }), count: applications.filter(a => a.status === 'respinsa').length },
+    { id: 'expirata', label: t('candidateApplications.status.expirata', { defaultValue: 'Fără răspuns' }), count: applications.filter(a => a.status === 'expirata').length },
+  ]
+
+  const jumpToApplication = (appId) => {
+    setStatusFilter('all')
+    setSearchQuery('')
+    setHighlightedId(appId)
+    if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current)
+    requestAnimationFrame(() => {
+      document.getElementById(`application-card-${appId}`)?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      })
+    })
+    highlightTimerRef.current = setTimeout(() => setHighlightedId(null), 2200)
+  }
+
+  const renderApplication = (app) => (
     <ApplicationItem
       key={app.id}
       app={app}
+      isHighlighted={highlightedId === app.id}
       withdrawingId={withdrawingId}
-      onWithdraw={handleWithdraw}
+      respondingInterviewId={respondingInterviewId}
+      onRequestWithdraw={setConfirmDialog}
       onInterviewResponse={handleInterviewResponse}
     />
   )
 
-  const filterTabs = [
-    { id: 'all', label: t('candidateApplications.filter_all', { defaultValue: 'All' }), count: applications.length },
-    { id: 'noua', label: t('candidateApplications.status.noua', { defaultValue: 'Submitted' }), count: applications.filter(a => a.status === 'noua').length },
-    { id: 'vizualizata', label: t('candidateApplications.status.vizualizata', { defaultValue: 'Viewed' }), count: applications.filter(a => a.status === 'vizualizata').length },
-    { id: 'interviews', label: t('candidateApplications.filter_interviews', { defaultValue: 'Interviews' }), count: interviewCount },
-    { id: 'acceptata', label: t('candidateApplications.status.acceptata', { defaultValue: 'Accepted' }), count: applications.filter(a => a.status === 'acceptata').length },
-    { id: 'respinsa', label: t('candidateApplications.status.respinsa', { defaultValue: 'Rejected' }), count: applications.filter(a => a.status === 'respinsa').length },
-    { id: 'expirata', label: t('candidateApplications.status.expirata', { defaultValue: 'No response' }), count: applications.filter(a => a.status === 'expirata').length },
-  ]
-
   if (loading) {
     return (
       <div className="dash-layout applications-layout">
-        <main className="dash-main applications-page" aria-busy="true">
+        <main
+          className="dash-main applications-page"
+          aria-busy="true"
+          aria-label={t('candidateApplications.loading', { defaultValue: 'Se încarcă aplicațiile...' })}
+        >
           <div className="applications-page__header">
             <div>
               <h1>{t('candidateApplications.title')}</h1>
@@ -410,7 +752,7 @@ export default function CandidateApplicationsPage() {
           </div>
           <div className="applications-list">
             {[1, 2, 3, 4].map(n => (
-              <div key={n} className="application-card-skeleton" />
+              <div key={n} className="app-card-skeleton" aria-hidden="true" />
             ))}
           </div>
         </main>
@@ -421,80 +763,182 @@ export default function CandidateApplicationsPage() {
   return (
     <div className="dash-layout applications-layout">
       <main className="dash-main applications-page">
-        <div className="applications-page__header">
-          <div>
-            <h1>{t('candidateApplications.title')}</h1>
+        <header className="applications-page__header">
+          <div className="applications-page__heading">
+            <div className="applications-page__title-row">
+              <h1>{t('candidateApplications.title')}</h1>
+              <span className="applications-page__total-pill">
+                <strong>{totalCount}</strong>{' '}
+                {t('candidateApplications.total_label', { defaultValue: 'aplicații' })}
+              </span>
+            </div>
             <p>{t('candidateApplications.intro')}</p>
           </div>
-          <div className="applications-page__count">
-            <strong>{totalCount}</strong>
-            <span>{t('candidateApplications.total_label', { defaultValue: 'applications' })}</span>
+        </header>
+
+        {error && (
+          <div className="app-alert app-alert--error" role="alert">
+            <span>{error}</span>
+            <button
+              type="button"
+              className="app-alert__close"
+              onClick={() => setError('')}
+              aria-label={t('common.close', { defaultValue: 'Închide mesajul' })}
+            >
+              ×
+            </button>
           </div>
-        </div>
-        {error && <p className="jb-filter-warning" role="alert">{error}</p>}
+        )}
+
+        {pendingInterviewApps.length > 0 && (
+          <section className="app-action-banner" aria-label="Invitații la interviu în așteptare">
+            <div className="app-action-banner__content">
+              <span className="app-action-banner__badge">
+                {pendingInterviewApps.length}{' '}
+                {pendingInterviewApps.length === 1 ? 'invitație nouă' : 'invitații noi'}
+              </span>
+              <p>
+                {t('candidateApplications.pending_interview_banner', {
+                  defaultValue: 'Ai o invitație la interviu care așteaptă confirmarea ta.',
+                })}
+              </p>
+            </div>
+            <button
+              type="button"
+              className="app-btn app-btn--primary"
+              onClick={() => jumpToApplication(pendingInterviewApps[0].id)}
+            >
+              {t('candidateApplications.review_interview', { defaultValue: 'Vezi invitația' })}
+            </button>
+          </section>
+        )}
 
         {applications.length > 0 && (
-          <div className="applications-toolbar">
-            <div className="applications-tabs" role="tablist">
-              {filterTabs.map(tab => (
+          <section className="applications-toolbar" aria-label="Filtrare și sortare aplicații">
+            <div
+              className="applications-filters"
+              role="group"
+              aria-label={t('candidateApplications.filter_by_status', { defaultValue: 'Filtrează după status' })}
+            >
+              {filterOptions.map(option => (
                 <button
-                  key={tab.id}
+                  key={option.id}
                   type="button"
-                  role="tab"
-                  aria-selected={statusFilter === tab.id}
-                  className={`applications-tab ${statusFilter === tab.id ? 'applications-tab--active' : ''}`}
-                  onClick={() => setStatusFilter(tab.id)}
+                  aria-pressed={statusFilter === option.id}
+                  className={[
+                    'applications-filter-pill',
+                    statusFilter === option.id ? 'is-active' : '',
+                    option.count === 0 && option.id !== 'all' ? 'is-zero' : '',
+                  ].filter(Boolean).join(' ')}
+                  onClick={() => setStatusFilter(option.id)}
                 >
-                  <span>{tab.label}</span>
-                  <span className="applications-tab__count">{tab.count}</span>
+                  <span>{option.label}</span>
+                  <span className="applications-filter-pill__count">{option.count}</span>
                 </button>
               ))}
             </div>
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                placeholder={t('candidateApplications.search_placeholder', { defaultValue: 'Search role or company...' })}
-                className="applications-search"
-                aria-label={t('candidateApplications.search_placeholder', { defaultValue: 'Search role or company...' })}
-              />
+
+            <div className="applications-controls">
+              <div className="applications-search-wrap">
+                <svg
+                  className="applications-search-wrap__icon"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="11" cy="11" r="8" />
+                  <path d="m21 21-4.3-4.3" />
+                </svg>
+                <input
+                  type="search"
+                  value={searchQuery}
+                  onChange={e => setSearchQuery(e.target.value)}
+                  placeholder={t('candidateApplications.search_placeholder', {
+                    defaultValue: 'Caută rol sau companie...',
+                  })}
+                  className="applications-search-input"
+                  aria-label={t('candidateApplications.search_placeholder', {
+                    defaultValue: 'Caută rol sau companie...',
+                  })}
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    className="applications-search-wrap__clear"
+                    onClick={() => setSearchQuery('')}
+                    aria-label={t('common.clear_search', { defaultValue: 'Șterge căutarea' })}
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+
               <select
                 value={sortOrder}
                 onChange={e => setSortOrder(e.target.value)}
-                className="applications-search"
-                style={{ minWidth: '205px', cursor: 'pointer' }}
-                aria-label={t('candidateApplications.sort_label', { defaultValue: 'Sort by application date' })}
+                className="applications-sort-select"
+                aria-label={t('candidateApplications.sort_label', {
+                  defaultValue: 'Sortează după data aplicării',
+                })}
               >
                 <option value="newest">
-                  {t('candidateApplications.sort_applied_newest', { defaultValue: 'Applied: Most recent' })}
+                  {t('candidateApplications.sort_applied_newest', {
+                    defaultValue: 'Aplicat: Cele mai recente',
+                  })}
                 </option>
                 <option value="oldest">
-                  {t('candidateApplications.sort_applied_oldest', { defaultValue: 'Applied: Oldest first' })}
+                  {t('candidateApplications.sort_applied_oldest', {
+                    defaultValue: 'Aplicat: Cele mai vechi',
+                  })}
                 </option>
               </select>
             </div>
-          </div>
+          </section>
         )}
+
+        <div className="sr-only" aria-live="polite">
+          {t('candidateApplications.results_count', {
+            count: filteredApplications.length,
+            defaultValue: `${filteredApplications.length} aplicații afișate`,
+          })}
+        </div>
 
         {applications.length === 0 ? (
           <div className="applications-empty">
             <span className="applications-empty__mark" aria-hidden="true">↗</span>
             <h2>{t('candidateApplications.empty_title')}</h2>
             <p>{t('candidateApplications.empty_copy')}</p>
-            <Link to="/job-board" className="applications-empty__action">
+            <Link to="/job-board" className="app-btn app-btn--primary">
               {t('candidateApplications.browse_jobs')} <span aria-hidden="true">→</span>
             </Link>
           </div>
         ) : filteredApplications.length === 0 ? (
           <div className="applications-empty">
-            <h2>{t('candidateApplications.no_filter_results', { defaultValue: 'No matching applications' })}</h2>
+            <h2>
+              {t('candidateApplications.no_filter_results', {
+                defaultValue: 'Nicio aplicație nu corespunde filtrelor',
+              })}
+            </h2>
+            <p>
+              {t('candidateApplications.no_filter_copy', {
+                defaultValue: 'Încearcă un alt cuvânt cheie sau resetează filtrele active.',
+              })}
+            </p>
             <button
               type="button"
-              className="applications-empty__action"
-              onClick={() => { setStatusFilter('all'); setSearchQuery('') }}
+              className="app-btn app-btn--secondary"
+              onClick={() => {
+                setStatusFilter('all')
+                setSearchQuery('')
+              }}
             >
-              {t('jobBoard.reset_filters', { defaultValue: 'Reset filters' })}
+              {t('jobBoard.reset_filters', { defaultValue: 'Resetează filtrele' })}
             </button>
           </div>
         ) : (
@@ -502,8 +946,8 @@ export default function CandidateApplicationsPage() {
             {ongoingApplications.length > 0 && (
               <section className="applications-group">
                 <div className="applications-group__header">
-                  <h2>{t('candidateApplications.ongoing')}</h2>
-                  <span>{ongoingApplications.length}</span>
+                  <h2>{t('candidateApplications.ongoing', { defaultValue: 'În desfășurare' })}</h2>
+                  <span className="applications-group__count">{ongoingApplications.length}</span>
                 </div>
                 <div className="applications-list">{ongoingApplications.map(renderApplication)}</div>
               </section>
@@ -512,20 +956,32 @@ export default function CandidateApplicationsPage() {
             {completedApplications.length > 0 && (
               <section className="applications-group applications-group--completed">
                 <div className="applications-group__header">
-                  <h2>{t('candidateApplications.completed')}</h2>
-                  <span>{completedApplications.length}</span>
+                  <h2>{t('candidateApplications.completed', { defaultValue: 'Finalizate' })}</h2>
+                  <span className="applications-group__count">{completedApplications.length}</span>
                 </div>
                 <div className="applications-list">{completedApplications.map(renderApplication)}</div>
               </section>
             )}
 
             {hasMore && (
-              <button type="button" className="jb-load-more" onClick={loadMoreApplications} disabled={loadingMore}>
+              <button
+                type="button"
+                className="app-btn app-btn--secondary applications-load-more"
+                onClick={loadMoreApplications}
+                disabled={loadingMore}
+              >
                 {loadingMore ? t('candidateApplications.loading') : t('candidateApplications.load_more')}
               </button>
             )}
           </div>
         )}
+
+        <ConfirmActionModal
+          dialogData={confirmDialog}
+          isProcessing={Boolean(withdrawingId)}
+          onCancel={closeConfirmDialog}
+          onConfirm={handleConfirmWithdraw}
+        />
       </main>
     </div>
   )
