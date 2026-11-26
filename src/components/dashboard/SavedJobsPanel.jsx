@@ -15,8 +15,7 @@ export default function SavedJobsPanel({ items, loading, onUnsave }) {
           <li key={job.id}>
             <Link to={`/job-board/${job.id}`}>
               <strong>{job.title}</strong>
-              <span>{job.companies?.name}</span>
-              {job.city && <span>{job.city}</span>}
+              <span>{[job.companies?.name, job.city].filter(Boolean).join(', ')}</span>
             </Link>
             <button
               type="button"

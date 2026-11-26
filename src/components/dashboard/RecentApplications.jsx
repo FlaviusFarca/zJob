@@ -64,7 +64,7 @@ export default function RecentApplications({ applications = [], loading, error, 
               </tr>
             </thead>
             <tbody>
-              {applications.map(application => {
+              {applications.slice(0, 4).map(application => {
                 const job = application.jobs
                 if (!job) return null
                 const company = job.companies?.name || t('dashboard.recentApplications.company_fallback')

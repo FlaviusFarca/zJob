@@ -232,11 +232,6 @@ export default function CandidateDashboardView() {
               name: capitalizeName(profile?.first_name, i18n.language, t('dashboard.candidate.default_name', 'Candidat')),
             })}
           </h1>
-          <p className="candidate-dashboard__subtitle">
-            {!statsLoading && (stats.viewed > 0
-              ? t('dashboard.candidate.subtitle_viewed', { count: stats.viewed })
-              : t('dashboard.candidate.subtitle'))}
-          </p>
         </div>
         <Link to={jobsLink} className="candidate-dashboard__search-button">
           <DashboardIcon name="search" size={17} />
