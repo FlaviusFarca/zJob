@@ -24,6 +24,25 @@ function readViewedJobIds(profileId) {
   }
 }
 
+const EXPERIENCE_KEYS = {
+  'fara experienta': 'jobBoard.no_experience',
+  entry: 'jobBoard.entry',
+  mid: 'jobBoard.mid',
+  senior: 'jobBoard.senior',
+  executiv: 'jobBoard.executive',
+}
+
+const JOB_TYPE_KEYS = {
+  'full-time': 'dashboard.jobCard.type_full_time',
+  'part-time': 'dashboard.jobCard.type_part_time',
+  contract: 'dashboard.jobCard.type_contract',
+  internship: 'dashboard.jobCard.type_internship',
+}
+
+function initials(name = '') {
+  return name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || '?'
+}
+
 function MultiSelectFilter({ label, name, options, selected, placeholder, hint, onToggle }) {
   const [open, setOpen] = useState(false)
   const filterRef = useRef(null)
@@ -65,7 +84,7 @@ function MultiSelectFilter({ label, name, options, selected, placeholder, hint, 
             <path d="m6 9 6 6 6-6" />
           </svg>
         </button>
-        <span className="jb-field__hint">{hint}</span>
+        {hint && <span className="jb-field__hint">{hint}</span>}
         {open && (
           <div className="jb-multiselect__menu" role="group" aria-label={label}>
             {options.map(option => (
@@ -429,6 +448,8 @@ export default function JobBoardPage() {
   const cachedResultCount = useMemo(() => readCachedJobCount(filters), [filters])
   const loadingSkeletonCount = Math.min(cachedResultCount ?? JOB_PAGE_SIZE, JOB_PAGE_SIZE)
 
+  const hasActiveFilters = activeFilterCount > 0 || Boolean(filters.search.trim())
+
   const rememberListPosition = () => {
     sessionStorage.setItem(RETURN_SCROLL_KEY, String(window.scrollY))
   }
@@ -446,7 +467,14 @@ export default function JobBoardPage() {
       
       {/* Sidebar Filters */}
       <aside id="job-board-filters" className={`jb-sidebar ${filtersOpen ? 'jb-sidebar--open' : ''}`}>
-        <h2 className="jb-sidebar__title">{t('jobBoard.filter_jobs')}</h2>
+        <div className="jb-sidebar__head">
+          <h2 className="jb-sidebar__title">{t('jobBoard.filter_jobs')}</h2>
+          {hasActiveFilters && (
+            <button type="button" onClick={resetFilters} className="jb-sidebar__reset">
+              {t('jobBoard.reset_filters')}
+            </button>
+          )}
+        </div>
 
         {/* Free text search */}
         <div className="jb-field">
@@ -459,7 +487,6 @@ export default function JobBoardPage() {
             onChange={handleFilterChange}
             placeholder={t('jobBoard.keyword_placeholder')}
             className="jb-select"
-            style={{ padding: '8px 12px' }}
           />
         </div>
 
@@ -468,7 +495,6 @@ export default function JobBoardPage() {
           name="work_modes"
           selected={filters.work_modes}
           placeholder={t('jobBoard.all_work_modes')}
-          hint={t('jobBoard.multi_hint')}
           onToggle={toggleMultiFilter}
           options={[
             { value: 'on-site', label: t('jobBoard.on_site') },
@@ -485,20 +511,14 @@ export default function JobBoardPage() {
             name="country"
             value={filters.country}
             onChange={handleCountryChange}
-            className="jb-select"
+            className={`jb-select ${requiresCity && !filters.country ? 'jb-select--required' : ''}`}
             aria-required={requiresCity}
-            style={
-              requiresCity && !filters.country
-                ? { borderColor: '#059669', boxShadow: '0 0 0 3px rgba(5, 150, 105, 0.14)' }
-                : undefined
-            }
           >
             <option value="">{requiresCity ? t('jobBoard.choose_country') : t('jobBoard.all_countries')}</option>
             {sortedCountries.map(country => (
               <option key={country} value={country}>{country}</option>
             ))}
           </select>
-          <p className="jb-field__hint">{t('jobBoard.country_hint')}</p>
         </div>
 
         <div className={`jb-field ${!filters.country ? 'jb-field--dependent' : ''}`}>
@@ -509,23 +529,16 @@ export default function JobBoardPage() {
             value={filters.city}
             onChange={handleFilterChange}
             disabled={!filters.country}
-            className="jb-select"
+            className={`jb-select ${requiresCity && filters.country && !filters.city ? 'jb-select--required' : ''}`}
             aria-required={requiresCity}
-            aria-describedby="city-filter-hint"
-            style={
-              requiresCity && filters.country && !filters.city
-                ? { borderColor: '#059669', boxShadow: '0 0 0 3px rgba(5, 150, 105, 0.14)' }
-                : undefined
-            }
+            aria-describedby={citySelectionMissing ? 'city-filter-hint' : undefined}
           >
             <option value="">{!filters.country ? t('jobBoard.choose_country_first') : requiresCity ? t('jobBoard.choose_city') : t('jobBoard.all_cities')}</option>
             {citiesForCountry.map(city => (
               <option key={city} value={city}>{city}</option>
             ))}
           </select>
-          <p className="jb-field__hint" id="city-filter-hint">
-            {citySelectionMissing ? t('jobBoard.city_required_hint') : filters.country ? t('jobBoard.city_available_hint', { country: filters.country }) : t('jobBoard.city_disabled_hint')}
-          </p>
+          {citySelectionMissing && <p className="jb-field__hint" id="city-filter-hint">{t('jobBoard.city_required_hint')}</p>}
         </div>
 
         <MultiSelectFilter
@@ -533,7 +546,6 @@ export default function JobBoardPage() {
           name="experience_level"
           selected={filters.experience_level}
           placeholder={t('jobBoard.all_experience')}
-          hint={t('jobBoard.multi_hint')}
           onToggle={toggleMultiFilter}
           options={[
             { value: 'fara experienta', label: t('jobBoard.no_experience') },
@@ -549,7 +561,6 @@ export default function JobBoardPage() {
           name="job_type"
           selected={filters.job_type}
           placeholder={t('jobBoard.all_job_types')}
-          hint={t('jobBoard.multi_hint')}
           onToggle={toggleMultiFilter}
           options={[
             { value: 'full-time', label: 'Full-time' },
@@ -572,45 +583,42 @@ export default function JobBoardPage() {
             onChange={handleFilterChange}
             placeholder="4000"
             className="jb-select"
-            style={{ padding: '8px 12px' }}
           />
-          <label style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '8px', fontSize: '0.82rem', color: '#374151', cursor: 'pointer' }}>
+          <label className="jb-check">
             <input
               type="checkbox"
               name="onlyWithSalary"
               checked={Boolean(filters.onlyWithSalary)}
               onChange={handleFilterChange}
-              style={{ accentColor: '#059669' }}
             />
             <span>{t('jobBoardExtras.only_with_salary')}</span>
           </label>
-        </div>
-        
-        <button type="button" onClick={resetFilters} className="jb-reset-btn">
-          {t('jobBoard.reset_filters')}
-        </button>
-
-        <div className="jb-field">
-          <label className="jb-field__label" htmlFor="filter-sort">{t('jobBoard.sort_by')}</label>
-          <select id="filter-sort" value={sort} onChange={e => setSort(e.target.value)} className="jb-select">
-            <option value="newest">{t('jobBoard.sort_newest')}</option>
-            <option value="salary_desc">{t('jobBoard.sort_salary_desc')}</option>
-            <option value="salary_asc">{t('jobBoard.sort_salary_asc')}</option>
-            {filters.search.trim() && <option value="relevance">{t('jobBoard.sort_relevance')}</option>}
-          </select>
         </div>
       </aside>
 
       {/* Main List */}
       <main className="jb-main">
-        <h1 className="jb-main__title">{t('jobBoard.available_jobs')}</h1>
-        <p className="jb-main__subtitle" aria-live="polite">
-          {loading
-            ? t('jobBoard.loading_count')
-            : citySelectionMissing
-            ? t('jobBoard.city_required_hint')
-            : t('jobBoard.result_count', { count: resultCount })}
-        </p>
+        <div className="jb-main__head">
+          <div>
+            <h1 className="jb-main__title">{t('jobBoard.available_jobs')}</h1>
+            <p className="jb-main__subtitle" aria-live="polite">
+              {loading
+                ? t('jobBoard.loading_count')
+                : citySelectionMissing
+                ? t('jobBoard.city_required_hint')
+                : t('jobBoard.result_count', { count: resultCount })}
+            </p>
+          </div>
+          <div className="jb-sort">
+            <label className="jb-sort__label" htmlFor="filter-sort">{t('jobBoard.sort_by')}</label>
+            <select id="filter-sort" value={sort} onChange={e => setSort(e.target.value)} className="jb-select">
+              <option value="newest">{t('jobBoard.sort_newest')}</option>
+              <option value="salary_desc">{t('jobBoard.sort_salary_desc')}</option>
+              <option value="salary_asc">{t('jobBoard.sort_salary_asc')}</option>
+              {filters.search.trim() && <option value="relevance">{t('jobBoard.sort_relevance')}</option>}
+            </select>
+          </div>
+        </div>
         {saveError && <p className="jb-filter-warning" role="alert">{saveError}</p>}
         {applyError && <p className="jb-filter-warning" role="alert">{applyError}</p>}
         {legacyModeWarning && !jobsError && <p className="jb-filter-warning">{t('jobBoard.hybrid_unavailable')}</p>}
@@ -627,19 +635,13 @@ export default function JobBoardPage() {
             ))}
           </div>
         ) : citySelectionMissing ? (
-          <div
-            className="jb-empty"
-            style={{
-              border: '1.5px dashed #10b981',
-              backgroundColor: '#f0fdf4',
-            }}
-          >
-            <h3 style={{ color: '#065f46' }}>
+          <div className="jb-empty jb-empty--guide">
+            <h3>
               {!filters.country
                 ? t('jobBoard.step_select_country_title')
                 : t('jobBoard.step_select_city_title', { country: filters.country })}
             </h3>
-            <p style={{ color: '#047857', maxWidth: '460px', margin: '0 auto' }}>
+            <p>
               {!filters.country
                 ? t('jobBoard.step_select_country_desc')
                 : t('jobBoard.step_select_city_desc')}
@@ -661,133 +663,107 @@ export default function JobBoardPage() {
             <div className="jb-grid">
               {jobs.map(job => {
               const skillMatch = profile?.role === 'candidat' ? calculateJobSkillMatch(profile.skills, job) : { percent: 0, matched: [] }
+              const isRemote = job.work_mode === 'remote' || job.is_remote
+              const workMode = job.work_mode === 'hybrid' ? t('jobBoard.hybrid') : isRemote ? t('jobBoard.remote') : t('jobBoard.on_site')
+              const location = [job.city, job.country].filter(Boolean).join(', ') || (isRemote ? t('jobBoard.anywhere') : t('jobBoard.location_unspecified'))
+              const level = EXPERIENCE_KEYS[job.experience_level] ? t(EXPERIENCE_KEYS[job.experience_level]) : job.experience_level
+              const jobType = JOB_TYPE_KEYS[job.job_type] ? t(JOB_TYPE_KEYS[job.job_type]) : job.job_type
+              const salary = job.salary_min && job.salary_max
+                ? `${job.salary_min.toLocaleString()} – ${job.salary_max.toLocaleString()} RON`
+                : job.salary_min
+                  ? `${t('jobBoard.from')} ${job.salary_min.toLocaleString()} RON`
+                  : job.salary_max
+                    ? `${t('jobBoard.up_to')} ${job.salary_max.toLocaleString()} RON`
+                    : null
+              const isCandidate = profile?.role === 'candidat'
+              const alreadyApplied = appliedJobs.has(job.id)
+              const isViewed = isCandidate && !alreadyApplied && viewedJobs.has(job.id)
+              const openCompany = (e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                navigate(`/companies/${job.company_id}`)
+              }
               return (
                 <article key={job.id} className="jb-card">
                   <Link to={`/job-board/${job.id}`} className="jb-card__link" onClick={rememberListPosition}>
                     <div className="jb-card__header">
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                        <div className="jb-card__company-avatar">
-                          <span style={{ width: '32px', height: '32px', borderRadius: '8px', background: '#e2e8f0', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '13px', fontWeight: 700, color: '#475569' }}>
-                            {(job.companies?.name || '?').charAt(0).toUpperCase()}
-                          </span>
-                        </div>
-                        <div>
-                          <div className="jb-card__title-row">
-                            <h2 className="jb-card__title">{job.title}</h2>
-                            {skillMatch.percent > 0 && (
-                              <span
-                                title={skillMatch.matched.join(', ')}
-                                style={{
-                                  fontSize: '0.72rem',
-                                  fontWeight: 700,
-                                  padding: '2px 8px',
-                                  borderRadius: '999px',
-                                  backgroundColor: '#ecfdf5',
-                                  color: '#047857',
-                                  border: '1px solid #a7f3d0',
-                                  whiteSpace: 'nowrap',
-                                }}
-                              >
-                                {t('jobBoardExtras.skill_match', { percent: skillMatch.percent })}
-                              </span>
-                            )}
-                            {profile?.role === 'candidat' && !appliedJobs.has(job.id) && viewedJobs.has(job.id) && (
-                              <span className="jb-card__history">
-                                {t('jobBoard.viewed')}
-                              </span>
-                            )}
-                          </div>
+                      <span className="dashboard-company-avatar dashboard-company-avatar--large" aria-hidden="true">{initials(job.companies?.name)}</span>
+                      <div className="jb-card__heading">
+                        <h2 className="jb-card__title">{job.title}</h2>
+                        <div className="jb-card__subline">
                           {job.company_id ? (
                             <span
                               role="link"
                               tabIndex={0}
-                              onClick={(e) => {
-                                e.preventDefault()
-                                e.stopPropagation()
-                                navigate(`/companies/${job.company_id}`)
-                              }}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') {
-                                  e.preventDefault()
-                                  e.stopPropagation()
-                                  navigate(`/companies/${job.company_id}`)
-                                }
-                              }}
+                              onClick={openCompany}
+                              onKeyDown={(e) => { if (e.key === 'Enter') openCompany(e) }}
                               className="jb-card__company jb-card__company--link"
                             >
                               {job.companies?.name}
                             </span>
                           ) : (
-                            <div className="jb-card__company">{job.companies?.name}</div>
+                            <span className="jb-card__company">{job.companies?.name}</span>
                           )}
+                          {jobType && <span className="jb-card__type">{jobType}</span>}
                         </div>
                       </div>
                     </div>
 
-                  <div className="jb-card__meta">
-                    <span className="jb-card__work-mode">{job.work_mode === 'hybrid' ? t('jobBoard.hybrid') : job.work_mode === 'remote' || job.is_remote ? t('jobBoard.remote') : t('jobBoard.on_site')}</span>
-                    <span>{[job.city, job.country].filter(Boolean).join(', ') || (job.work_mode === 'remote' || job.is_remote ? t('jobBoard.anywhere') : t('jobBoard.location_unspecified'))}</span>
-                    <span>{job.experience_level === 'fara experienta' ? t('jobBoard.no_experience') : job.experience_level === 'entry' ? t('jobBoard.entry') : job.experience_level === 'mid' ? t('jobBoard.mid') : job.experience_level === 'senior' ? t('jobBoard.senior') : job.experience_level === 'executiv' ? t('jobBoard.executive') : job.experience_level}</span>
-                    <span>{job.job_type}</span>
-                    {(job.salary_min || job.salary_max) && (
-                      <span className="jb-card__salary-text">
-                        {job.salary_min && job.salary_max
-                          ? `${job.salary_min.toLocaleString()} – ${job.salary_max.toLocaleString()} RON`
-                          : job.salary_min
-                            ? `${t('jobBoard.from')} ${job.salary_min.toLocaleString()} RON`
-                            : `${t('jobBoard.up_to')} ${job.salary_max.toLocaleString()} RON`}
-                      </span>
-                    )}
-                  </div>
+                    <div className="jb-card__meta">
+                      <span className="jb-card__work-mode">{workMode}</span>
+                      <span>{location}</span>
+                      {level && <span>{level}</span>}
+                    </div>
 
-                  <div className="jb-card__desc-wrapper">
-                    <p
-                      className={`jb-card__desc ${expandedJobs.has(job.id) ? 'jb-card__desc--expanded' : ''}`}
-                      style={{ display: '-webkit-box', WebkitLineClamp: expandedJobs.has(job.id) ? 'unset' : 3, WebkitBoxOrient: 'vertical', overflow: 'hidden', textOverflow: 'ellipsis', margin: 0 }}
-                    >
-                      {job.description}
-                    </p>
-                    {job.description && job.description.length > 120 && (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.preventDefault()
-                          e.stopPropagation()
-                          setExpandedJobs(prev => {
-                            const next = new Set(prev)
-                            if (next.has(job.id)) next.delete(job.id)
-                            else next.add(job.id)
-                            return next
-                          })
-                        }}
-                        className="jb-card__desc-toggle"
-                        style={{ marginTop: '6px', fontSize: '13px', fontWeight: 600, color: 'var(--c-accent)', border: 'none', background: 'transparent', cursor: 'pointer', padding: 0, alignSelf: 'flex-start' }}
-                      >
-                        {expandedJobs.has(job.id) ? t('jobBoard.see_less') : t('jobBoard.see_more')}
-                      </button>
+                    <div className="jb-card__facts">
+                      {salary
+                        ? <strong className="jb-card__salary-text">{salary}</strong>
+                        : <span className="jb-card__salary-text jb-card__salary-text--muted">{t('dashboard.jobCard.salary_unspecified')}</span>}
+                      {(skillMatch.percent > 0 || isViewed) && (
+                        <div className="jb-card__badges">
+                          {skillMatch.percent > 0 && (
+                            <span className="jb-card__badge jb-card__badge--match" title={skillMatch.matched.join(', ')}>
+                              {t('jobBoardExtras.skill_match', { percent: skillMatch.percent })}
+                            </span>
+                          )}
+                          {isViewed && <span className="jb-card__badge jb-card__badge--viewed">{t('jobBoard.viewed')}</span>}
+                        </div>
+                      )}
+                    </div>
+
+                    {job.description && (
+                      <div className="jb-card__desc-wrapper">
+                        <p className={`jb-card__desc ${expandedJobs.has(job.id) ? 'jb-card__desc--expanded' : ''}`}>
+                          {job.description}
+                        </p>
+                        {job.description.length > 140 && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.preventDefault()
+                              e.stopPropagation()
+                              setExpandedJobs(prev => {
+                                const next = new Set(prev)
+                                if (next.has(job.id)) next.delete(job.id)
+                                else next.add(job.id)
+                                return next
+                              })
+                            }}
+                            className="jb-card__desc-toggle"
+                          >
+                            {expandedJobs.has(job.id) ? t('jobBoard.see_less') : t('jobBoard.see_more')}
+                          </button>
+                        )}
+                      </div>
                     )}
-                  </div>
                   </Link>
-                {(!profile || profile.role === 'candidat') && (
-                  <div
-                    className="jb-card__footer"
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                      padding: '16px 24px',
-                      borderTop: '1px solid var(--c-border)',
-                      background: 'var(--c-bg)',
-                    }}
-                  >
-                    {profile && profile.role === 'candidat' && (() => {
-                      const alreadyApplied = appliedJobs.has(job.id)
-                      const isDisabled = applyingJobId === job.id || alreadyApplied
-                      return (
+                  {(!profile || isCandidate) && (
+                    <div className="jb-card__footer">
+                      {isCandidate && (
                         <button
                           type="button"
-                          className="jb-apply-btn"
-                          disabled={isDisabled}
+                          className={`jb-apply-btn ${alreadyApplied ? 'jb-apply-btn--applied' : ''}`}
+                          disabled={applyingJobId === job.id || alreadyApplied}
                           onClick={(e) => handleQuickApply(e, job.id)}
                         >
                           {applyingJobId === job.id
@@ -796,22 +772,20 @@ export default function JobBoardPage() {
                             ? t('jobBoard.applied')
                             : t('jobBoard.apply_quick')}
                         </button>
-                      )
-                    })()}
-                    <button
-                      type="button"
-                      onClick={(e) => toggleSaveJob(e, job.id)}
-                      className={`jb-card__favorite ${savedJobs.has(job.id) ? 'jb-card__favorite--saved' : ''}`}
-                      aria-label={savedJobs.has(job.id) ? t('jobBoard.remove_favorite', { defaultValue: 'Remove from favorites' }) : t('jobBoard.add_favorite', { defaultValue: 'Save job' })}
-                      aria-pressed={savedJobs.has(job.id)}
-                      title={savedJobs.has(job.id) ? t('jobBoard.remove_favorite', { defaultValue: 'Remove from favorites' }) : t('jobBoard.add_favorite', { defaultValue: 'Save job' })}
-                      style={{ flexShrink: 0 }}
-                    >
-                      <FavoriteStar filled={savedJobs.has(job.id)} />
-                    </button>
-                  </div>
-                )}
-              </article>
+                      )}
+                      <button
+                        type="button"
+                        onClick={(e) => toggleSaveJob(e, job.id)}
+                        className={`jb-card__favorite ${savedJobs.has(job.id) ? 'jb-card__favorite--saved' : ''}`}
+                        aria-label={savedJobs.has(job.id) ? t('jobBoard.remove_favorite', { defaultValue: 'Remove from favorites' }) : t('jobBoard.add_favorite', { defaultValue: 'Save job' })}
+                        aria-pressed={savedJobs.has(job.id)}
+                        title={savedJobs.has(job.id) ? t('jobBoard.remove_favorite', { defaultValue: 'Remove from favorites' }) : t('jobBoard.add_favorite', { defaultValue: 'Save job' })}
+                      >
+                        <FavoriteStar filled={savedJobs.has(job.id)} />
+                      </button>
+                    </div>
+                  )}
+                </article>
             )})}
           </div>
           {loadMoreError && <p className="jb-filter-warning" role="alert">{loadMoreError}</p>}

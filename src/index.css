@@ -8094,3 +8094,82 @@ label:has(input[type="radio"]):hover input[type="radio"]:not(:disabled) {
   fill: #d97706 !important;
   stroke: #d97706 !important;
 }
+
+/* ==========================================================================
+   Job board v2
+   ========================================================================== */
+.dash-layout.jb-layout,
+.jb-layout { max-width: 1800px; margin: 0 auto; }
+@media (min-width: 901px) {
+  .dash-layout.jb-layout,
+  .jb-layout { grid-template-columns: 264px minmax(0, 1fr); gap: 32px; padding-top: 60px; }
+}
+
+.jb-sidebar { gap: 18px; box-shadow: none; }
+.jb-sidebar__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.jb-sidebar__title { margin: 0; font-size: 15px; font-weight: 650; }
+.jb-sidebar__reset { padding: 0; border: 0; background: none; color: #047857; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.jb-sidebar__reset:hover { text-decoration: underline; }
+.jb-sidebar__reset:focus-visible { border-radius: 4px; outline: 3px solid rgba(16, 185, 129, .4); outline-offset: 3px; }
+.jb-select::placeholder { color: #64748b; }
+input.jb-select { text-overflow: ellipsis; }
+.jb-select--required { border-color: #059669; box-shadow: 0 0 0 3px rgba(5, 150, 105, .14); }
+.jb-check { display: flex; align-items: center; gap: 8px; margin-top: 8px; color: #334155; font-size: 13px; cursor: pointer; }
+.jb-check input { accent-color: #047857; }
+.jb-empty--guide { border: 1.5px dashed #10b981; background: #f0fdf4; }
+.jb-empty--guide h3 { color: #065f46; }
+.jb-empty--guide p { max-width: 460px; margin: 8px auto 0; color: #047857; }
+
+.jb-main__head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 16px; }
+.jb-main__title { margin: 0 0 4px; font-size: 26px; font-weight: 700; letter-spacing: -.02em; }
+.jb-main__subtitle { margin: 0; color: #475569; font-size: 14px; }
+.jb-sort { display: flex; align-items: center; gap: 8px; }
+.jb-sort__label { color: #475569; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.jb-sort .jb-select { width: auto; min-width: 190px; }
+
+.jb-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 16px; }
+.jb-card { min-height: 0; }
+.jb-card:hover { transform: none; border-color: #b7dcc8; box-shadow: 0 1px 3px rgba(15, 23, 42, .06); }
+.jb-card__link { gap: 14px; padding: 20px 20px 16px; }
+.jb-card__header { align-items: flex-start; justify-content: flex-start; gap: 12px; min-height: 64px; }
+.jb-card__heading { display: grid; gap: 2px; min-width: 0; }
+.jb-card__title { display: -webkit-box; overflow: hidden; margin: 0; color: #0f172a; font-size: 16px; font-weight: 650; line-height: 1.3; letter-spacing: -.01em; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.jb-card__subline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+.jb-card__company { margin: 0; color: #475569; font-size: 14px; font-weight: 500; }
+.jb-card__company--link { margin: 0; padding: 0; border-radius: 4px; text-decoration: none; animation: none; }
+.jb-card__company--link:hover,
+.jb-card__company--link:focus-visible { background: transparent; color: #047857; text-decoration: underline; animation: none; }
+.jb-card__company--link:focus-visible { outline: 3px solid rgba(16, 185, 129, .4); outline-offset: 2px; }
+.jb-card__company--link:active { transform: none; background: transparent; }
+.jb-card__type { color: #64748b; font-size: 13px; }
+
+.jb-card__meta { gap: 6px; margin: 0; }
+.jb-card__meta span { padding: 4px 8px; border: 1px solid #e2e8f0; border-radius: 6px; background: #f8fafc; color: #475569; font-size: 12px; }
+.jb-card__meta .jb-card__work-mode { border-color: #d4e8da; border-radius: 6px; background: #f0f7f1; color: #28683a; font-weight: 700; }
+
+.jb-card__facts { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; min-height: 26px; }
+.jb-card__salary-text { color: #0f172a; font-size: 14px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.jb-card__salary-text--muted { color: #64748b; font-size: 13px; font-weight: 400; }
+.jb-card__badges { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.jb-card__badge { padding: 3px 8px; border: 1px solid transparent; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.jb-card__badge--match { border-color: #a7f3d0; background: #ecfdf5; color: #047857; }
+.jb-card__badge--viewed { border-color: #e2e8f0; background: #f1f5f9; color: #475569; }
+
+.jb-card__desc { color: #334155; font-size: 14px; line-height: 1.55; -webkit-line-clamp: 2; }
+.jb-card__desc--expanded { display: block; overflow: visible; -webkit-line-clamp: unset; }
+.jb-card__desc-toggle { align-self: flex-start; margin-top: 6px; padding: 0; border: 0; background: none; color: #047857; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.jb-card__desc-toggle:hover { text-decoration: underline; }
+
+.jb-card__footer { display: flex; align-items: center; gap: 8px; margin-top: auto; padding: 0 20px 20px; border: 0; background: transparent; }
+.jb-apply-btn { height: 40px; padding: 0 16px; background: #047857; box-shadow: none; }
+.jb-apply-btn:hover:not(:disabled) { background: #065f46; transform: none; box-shadow: none; }
+.jb-apply-btn { display: inline-flex; align-items: center; justify-content: center; }
+.jb-apply-btn:disabled { background: #f1f5f9; color: #64748b; cursor: default; }
+.jb-apply-btn--applied:disabled { border: 1px solid #a7f3d0; background: #ecfdf5; color: #047857; font-weight: 600; }
+.jb-apply-btn--applied::before { content: "\2713"; margin-right: 6px; font-weight: 700; }
+select.jb-select { appearance: none; -webkit-appearance: none; padding-right: 36px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
+.jb-card__favorite { width: 40px; height: 40px; border-color: #e2e8f0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .jb-card, .jb-apply-btn, .jb-card__company--link { transition: none; }
+}
