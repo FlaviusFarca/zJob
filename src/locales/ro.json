@@ -383,7 +383,8 @@
         "city": "În orașul tău",
         "remote": "Remote"
       }
-    },
+    }
+  },
   "profile": {
     "loading": "Se încarcă profilul...",
     "nav_label": "Secțiuni profil",
@@ -1171,5 +1172,4 @@
     "dismiss_enabled_tip": "Arhivează candidatul finalizat din listă",
     "dismiss_disabled_tip": "Disponibil doar după ce setezi statusul Accepted sau Rejected"
   }
-}
 }
