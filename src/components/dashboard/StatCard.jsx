@@ -13,17 +13,17 @@ export default function StatCard({ label, value, loading = false, actionTo }) {
   const Root = actionTo ? Link : 'article'
   return (
     <Root className="dashboard-stat-card" {...(actionTo ? { to: actionTo } : {})}>
-      <div className="dashboard-stat-card__top">
+      <div className="dashboard-stat-card__body">
         <strong className={`dashboard-stat-card__value ${Number(value) > 0 ? '' : 'dashboard-stat-card__value--zero'}`}>
           {value}
         </strong>
-        {actionTo && (
-          <span className="dashboard-stat-card__arrow" aria-hidden="true">
-            →
-          </span>
-        )}
+        <span className="dashboard-stat-card__label">{label}</span>
       </div>
-      <span className="dashboard-stat-card__label">{label}</span>
+      {actionTo && (
+        <span className="dashboard-stat-card__arrow" aria-hidden="true">
+          →
+        </span>
+      )}
     </Root>
   )
 }

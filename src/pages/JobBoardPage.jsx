@@ -709,13 +709,11 @@ export default function JobBoardPage() {
                 <span className="applications-page__total-pill">{resultCount}</span>
               )}
             </div>
-            <p className="jb-main__subtitle" aria-live="polite">
-              {loading
-                ? t('jobBoard.loading_count')
-                : citySelectionMissing
-                  ? t('jobBoard.city_required_hint')
-                  : t('jobBoard.result_count', { count: resultCount })}
-            </p>
+            {hasActiveFilters && !loading && !citySelectionMissing && (
+              <p className="jb-main__subtitle" aria-live="polite">
+                {t('jobBoard.result_count', { count: resultCount })}
+              </p>
+            )}
           </div>
           <div className="jb-sort">
             <label className="jb-sort__label" htmlFor="filter-sort">{t('jobBoard.sort_by')}</label>
