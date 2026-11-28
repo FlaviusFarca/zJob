@@ -43,8 +43,13 @@ export default function ExperienceSection({
       </label>
 
       {noExperience ? (
-        <div style={{ textAlign: 'center', padding: '40px', background: 'var(--c-bg)', borderRadius: '8px', color: 'var(--c-text-secondary)' }}>
-          {t('profile.no_experience_note')}
+        <div className="profile-empty-state">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" />
+            <path d="M12 16v-4" />
+            <path d="M12 8h.01" />
+          </svg>
+          <span>{t('profile.no_experience_note')}</span>
         </div>
       ) : (
         <>

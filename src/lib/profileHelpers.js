@@ -1,14 +1,47 @@
 export const CURRENT_YEAR = new Date().getFullYear()
 export const LANGUAGE_LEVELS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2', 'Nativ']
 
-export const COMMON_LANGUAGES = [
-  'Engleză', 'Română', 'Franceză', 'Germană', 'Spaniolă', 'Italiană', 'Maghiară', 'Olandeză', 'Portugheză',
+export const COMMON_LANGUAGE_KEYS = [
+  { key: 'english', fallback: 'English' },
+  { key: 'romanian', fallback: 'Romanian' },
+  { key: 'french', fallback: 'French' },
+  { key: 'german', fallback: 'German' },
+  { key: 'spanish', fallback: 'Spanish' },
+  { key: 'italian', fallback: 'Italian' },
+  { key: 'hungarian', fallback: 'Hungarian' },
+  { key: 'dutch', fallback: 'Dutch' },
+  { key: 'portuguese', fallback: 'Portuguese' },
 ]
 
-export const SKILL_SUGGESTIONS = [
-  'JavaScript', 'React', 'TypeScript', 'Node.js', 'SQL', 'Python', 'HTML/CSS', 'Git',
-  'Excel', 'Comunicare', 'Management de proiect', 'Analiză date', 'Vânzări B2B', 'Suport clienți', 'Figma',
+export function getCommonLanguages(t) {
+  return COMMON_LANGUAGE_KEYS.map((item) =>
+    t ? t(`profile.common_languages.${item.key}`, { defaultValue: item.fallback }) : item.fallback
+  )
+}
+
+export const SKILL_SUGGESTION_ITEMS = [
+  { key: 'javascript', fallback: 'JavaScript' },
+  { key: 'react', fallback: 'React' },
+  { key: 'typescript', fallback: 'TypeScript' },
+  { key: 'nodejs', fallback: 'Node.js' },
+  { key: 'sql', fallback: 'SQL' },
+  { key: 'python', fallback: 'Python' },
+  { key: 'html_css', fallback: 'HTML/CSS' },
+  { key: 'git', fallback: 'Git' },
+  { key: 'excel', fallback: 'Excel' },
+  { key: 'communication', fallback: 'Communication' },
+  { key: 'project_management', fallback: 'Project management' },
+  { key: 'data_analysis', fallback: 'Data analysis' },
+  { key: 'b2b_sales', fallback: 'B2B sales' },
+  { key: 'customer_support', fallback: 'Customer support' },
+  { key: 'figma', fallback: 'Figma' },
 ]
+
+export function getSkillSuggestions(t) {
+  return SKILL_SUGGESTION_ITEMS.map((item) =>
+    t ? t(`profile.skill_suggestions.${item.key}`, { defaultValue: item.fallback }) : item.fallback
+  )
+}
 
 export const BIO_TEMPLATES = [
   {
@@ -133,7 +166,13 @@ export function calculateProfileCompleteness(data, t) {
     })
   }
 
-  if (data.workExperience.length > 0 || data.noExperience) {
+  const validWork = (data.workExperience || []).filter((item) => item?.role?.trim() || item?.company?.trim())
+  const validEducation = (data.education || []).filter((item) => item?.school?.trim() || item?.degree?.trim())
+  const validLanguages = (data.languages || []).filter((item) => item?.language?.trim())
+  const validCertifications = (data.certifications || []).filter((item) => item?.name?.trim())
+  const validProjects = (data.projects || []).filter((item) => item?.title?.trim())
+
+  if (validWork.length > 0 || data.noExperience) {
     score += 20
   } else {
     missingSteps.push({
@@ -144,7 +183,7 @@ export function calculateProfileCompleteness(data, t) {
     })
   }
 
-  if (data.education.length > 0) {
+  if (validEducation.length > 0) {
     score += 10
   } else {
     missingSteps.push({
@@ -166,7 +205,7 @@ export function calculateProfileCompleteness(data, t) {
     })
   }
 
-  if (data.languages.length > 0) {
+  if (validLanguages.length > 0) {
     score += 5
   } else {
     missingSteps.push({
@@ -178,8 +217,8 @@ export function calculateProfileCompleteness(data, t) {
   }
 
   const hasExtras =
-    data.certifications.length > 0 ||
-    data.projects.length > 0 ||
+    validCertifications.length > 0 ||
+    validProjects.length > 0 ||
     Boolean(data.linkedinUrl?.trim() || data.githubUrl?.trim() || data.portfolioUrl?.trim())
 
   if (hasExtras) {

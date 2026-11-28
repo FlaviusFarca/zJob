@@ -419,6 +419,49 @@
   "profile": {
     "loading": "Se încarcă profilul...",
     "complete_to_apply": "Completează-ți profilul înainte de a aplica la joburi.",
+    "untitled_certification": "Certificare necompletată",
+    "untitled_project": "Proiect necompletat",
+    "skills_chips_hint": "Tastează o abilitate și apasă Enter sau virgulă pentru a o adăuga.",
+    "skills_placeholder": "ex. React, Excel, Comunicare...",
+    "add_another_skill": "Adaugă altă abilitate...",
+    "skill_suggestions_label": "Sugestii rapide:",
+    "previous_step": "← Înapoi: {{section}}",
+    "public_link_active_hint": "Linkul tău public este activ. Oricine are acest link poate vizualiza profilul tău digital.",
+    "sections": {
+      "public_profile": "Profil public",
+      "basic_details": "Date de bază",
+      "work_preferences": "Preferințe de lucru",
+      "online_links": "Linkuri online",
+      "summary": "Rezumat profesional"
+    },
+    "skill_suggestions": {
+      "javascript": "JavaScript",
+      "react": "React",
+      "typescript": "TypeScript",
+      "nodejs": "Node.js",
+      "sql": "SQL",
+      "python": "Python",
+      "html_css": "HTML/CSS",
+      "git": "Git",
+      "excel": "Excel",
+      "communication": "Comunicare",
+      "project_management": "Management de proiect",
+      "data_analysis": "Analiză date",
+      "b2b_sales": "Vânzări B2B",
+      "customer_support": "Suport clienți",
+      "figma": "Figma"
+    },
+    "common_languages": {
+      "english": "Engleză",
+      "romanian": "Română",
+      "french": "Franceză",
+      "german": "Germană",
+      "spanish": "Spaniolă",
+      "italian": "Italiană",
+      "hungarian": "Maghiară",
+      "dutch": "Olandeză",
+      "portuguese": "Portugheză"
+    },
     "nav_label": "Secțiuni profil",
     "nav": {
       "personal": "Informații personale",
@@ -432,6 +475,7 @@
     "sign_out": "Ieșire din cont",
     "cv_score": "Scor CV",
     "score_complete": "Profil complet!",
+    "score_almost": "Aproape complet",
     "score_partial": "Profil parțial",
     "score_incomplete": "Profil incomplet",
     "completeness": {

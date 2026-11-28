@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
-  COMMON_LANGUAGES,
   LANGUAGE_LEVELS,
-  SKILL_SUGGESTIONS,
+  getCommonLanguages,
+  getSkillSuggestions,
   normalizeLanguageLevel,
   normalizeUrl,
 } from '../../lib/profileHelpers'
@@ -41,9 +41,10 @@ export default function SkillsSection({ skills, setSkills, languages, setLanguag
     }
   }
 
-  const availableSuggestions = SKILL_SUGGESTIONS.filter(
+  const availableSuggestions = getSkillSuggestions(t).filter(
     (suggestion) => !skills.some((existing) => existing.toLowerCase() === suggestion.toLowerCase())
   )
+  const commonLanguages = getCommonLanguages(t)
 
   const addLang = () => setLanguages([{ language: '', level: 'A1', certificate_url: '' }, ...languages])
   const updateLang = (index, field, value) =>
@@ -124,7 +125,7 @@ export default function SkillsSection({ skills, setSkills, languages, setLanguag
         </div>
 
         <datalist id="common-languages-list">
-          {COMMON_LANGUAGES.map((lang) => (
+          {commonLanguages.map((lang) => (
             <option key={lang} value={lang} />
           ))}
         </datalist>
@@ -137,6 +138,15 @@ export default function SkillsSection({ skills, setSkills, languages, setLanguag
           <div className="profile-languages-grid">
             {languages.map((lang, idx) => (
               <div key={idx} className="profile-language-card">
+                <button
+                  type="button"
+                  onClick={() => onDeleteItem('languages', lang, idx, lang.language || t('profile.language'))}
+                  className="profile-repeat-card__delete-btn profile-language-card__delete"
+                  title={t('profile.delete', { defaultValue: 'Delete' })}
+                  aria-label={t('profile.remove_language')}
+                >
+                  ✕
+                </button>
                 <div>
                   <label className="profile-label">{t('profile.language')}</label>
                   <input
@@ -175,14 +185,6 @@ export default function SkillsSection({ skills, setSkills, languages, setLanguag
                     placeholder="https://..."
                   />
                 </div>
-                <button
-                  type="button"
-                  onClick={() => onDeleteItem('languages', lang, idx, lang.language || t('profile.language'))}
-                  className="profile-language-card__remove"
-                  aria-label={t('profile.remove_language')}
-                >
-                  {t('profile.delete')}
-                </button>
               </div>
             ))}
           </div>

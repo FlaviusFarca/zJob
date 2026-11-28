@@ -23,26 +23,30 @@ export default function RepeatableCard({
         </div>
 
         <div className="profile-repeat-card__controls" onClick={(e) => e.stopPropagation()}>
-          <button
-            type="button"
-            className="profile-repeat-card__icon-btn"
-            onClick={onMoveUp}
-            disabled={!canMoveUp}
-            title={t('profile.move_up', { defaultValue: 'Mută mai sus' })}
-            aria-label={t('profile.move_up', { defaultValue: 'Mută mai sus' })}
-          >
-            ↑
-          </button>
-          <button
-            type="button"
-            className="profile-repeat-card__icon-btn"
-            onClick={onMoveDown}
-            disabled={!canMoveDown}
-            title={t('profile.move_down', { defaultValue: 'Mută mai jos' })}
-            aria-label={t('profile.move_down', { defaultValue: 'Mută mai jos' })}
-          >
-            ↓
-          </button>
+          {(canMoveUp || canMoveDown) && (
+            <>
+              <button
+                type="button"
+                className="profile-repeat-card__icon-btn"
+                onClick={onMoveUp}
+                disabled={!canMoveUp}
+                title={t('profile.move_up', { defaultValue: 'Mută mai sus' })}
+                aria-label={t('profile.move_up', { defaultValue: 'Mută mai sus' })}
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                className="profile-repeat-card__icon-btn"
+                onClick={onMoveDown}
+                disabled={!canMoveDown}
+                title={t('profile.move_down', { defaultValue: 'Mută mai jos' })}
+                aria-label={t('profile.move_down', { defaultValue: 'Mută mai jos' })}
+              >
+                ↓
+              </button>
+            </>
+          )}
           <button
             type="button"
             className="profile-repeat-card__toggle-btn"

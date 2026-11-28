@@ -196,28 +196,37 @@ export default function ProfilePage() {
       )
     : { score: null, missingSteps: [] }
 
-  const cvScoreColor = cvScore >= 80 ? '#059669' : cvScore >= 50 ? '#f59e0b' : '#dc2626'
+  const cvScoreColor = cvScore === 100 ? '#059669' : cvScore >= 50 ? '#d97706' : '#dc2626'
   const cvScoreLabel =
-    cvScore >= 80
+    cvScore === 100
       ? t('profile.score_complete')
-      : cvScore >= 50
-        ? t('profile.score_partial')
-        : t('profile.score_incomplete')
+      : cvScore >= 80
+        ? t('profile.score_almost', { defaultValue: 'Almost there' })
+        : cvScore >= 50
+          ? t('profile.score_partial')
+          : t('profile.score_incomplete')
+
+  const validWorkCount = workExperience.filter((item) => item?.role?.trim() || item?.company?.trim()).length
+  const validEducationCount = education.filter((item) => item?.school?.trim() || item?.degree?.trim()).length
+  const validCertCount = certifications.filter((item) => item?.name?.trim()).length
+  const validProjectCount = projects.filter((item) => item?.title?.trim()).length
+  const validLanguageCount = languages.filter((item) => item?.language?.trim()).length
 
   const navItems = [
     { id: 'personal', label: t('profile.nav.personal'), count: null },
     ...(isCandidate
       ? [
-          { id: 'experience', label: t('profile.nav.experience'), count: workExperience.length || null },
-          { id: 'education', label: t('profile.nav.education'), count: education.length || null },
-          { id: 'certifications', label: t('profile.nav.certifications'), count: certifications.length || null },
-          { id: 'projects', label: t('profile.nav.projects'), count: projects.length || null },
-          { id: 'skills', label: t('profile.nav.skills'), count: skills.length + languages.length || null },
+          { id: 'experience', label: t('profile.nav.experience'), count: validWorkCount || null },
+          { id: 'education', label: t('profile.nav.education'), count: validEducationCount || null },
+          { id: 'certifications', label: t('profile.nav.certifications'), count: validCertCount || null },
+          { id: 'projects', label: t('profile.nav.projects'), count: validProjectCount || null },
+          { id: 'skills', label: t('profile.nav.skills'), count: skills.length + validLanguageCount || null },
         ]
       : []),
   ]
 
   const currentNavIndex = navItems.findIndex((item) => item.id === activeSection)
+  const prevSection = currentNavIndex > 0 ? navItems[currentNavIndex - 1] : null
   const nextSection = currentNavIndex >= 0 && currentNavIndex < navItems.length - 1 ? navItems[currentNavIndex + 1] : null
 
   const getInitials = () => `${profile.first_name?.[0] || ''}${profile.last_name?.[0] || ''}`.toUpperCase() || 'U'
@@ -572,7 +581,7 @@ export default function ProfilePage() {
                 onClick={() => handleSave()}
                 className="auth-btn auth-btn--primary"
                 style={{ width: 'auto', padding: '10px 24px' }}
-                disabled={saving}
+                disabled={saving || !isDirty}
               >
                 {saving ? t('profile.saving') : t('profile.save_profile')}
               </button>
@@ -661,17 +670,26 @@ export default function ProfilePage() {
           )}
 
           <div className="profile-section-footer">
-            <button
-              type="button"
-              onClick={() => handleSave()}
-              className="auth-btn auth-btn--secondary"
-              style={{ width: 'auto', padding: '10px 20px' }}
-              disabled={saving}
-            >
-              {saving ? t('profile.saving') : t('profile.save_profile')}
-            </button>
+            <div>
+              {prevSection && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveSection(prevSection.id)
+                    window.scrollTo({ top: 0, behavior: 'smooth' })
+                  }}
+                  className="auth-btn auth-btn--secondary"
+                  style={{ width: 'auto', padding: '10px 20px' }}
+                >
+                  {t('profile.previous_step', {
+                    section: prevSection.label,
+                    defaultValue: `← Previous: ${prevSection.label}`,
+                  })}
+                </button>
+              )}
+            </div>
 
-            {nextSection && (
+            {nextSection ? (
               <button
                 type="button"
                 onClick={() => handleSave(nextSection.id)}
@@ -683,6 +701,16 @@ export default function ProfilePage() {
                   section: nextSection.label,
                   defaultValue: `Salvează și continuă: ${nextSection.label} →`,
                 })}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => handleSave()}
+                className="auth-btn auth-btn--primary"
+                style={{ width: 'auto', padding: '10px 24px' }}
+                disabled={saving || !isDirty}
+              >
+                {saving ? t('profile.saving') : t('profile.save_profile')}
               </button>
             )}
           </div>
