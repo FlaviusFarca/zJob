@@ -29,8 +29,8 @@ export default function SavedJobsPanel({ items, loading, onUnsave }) {
                   size="sm"
                 />
                 <div className="dashboard-saved-list__content">
-                  <strong>{job.title}</strong>
-                  {metaLine && <span>{metaLine}</span>}
+                  <strong className="dashboard-saved-list__title">{job.title}</strong>
+                  {metaLine && <span className="dashboard-saved-list__meta">{metaLine}</span>}
                   {salaryText && <span className="dashboard-saved-list__salary">{salaryText}</span>}
                 </div>
                 <span className="dashboard-saved-list__chevron" aria-hidden="true">→</span>

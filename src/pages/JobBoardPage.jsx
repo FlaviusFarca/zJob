@@ -109,7 +109,7 @@ export default function JobBoardPage() {
   const [loadMoreError, setLoadMoreError] = useState('')
   const [page, setPage] = useState(0)
   const [savedJobs, setSavedJobs] = useState(new Set())
-  const [appliedJobs, setAppliedJobs] = useState(new Set())
+  const [appliedApps, setAppliedApps] = useState(() => new Map())
   const [viewedJobs, setViewedJobs] = useState(() => readViewedJobIds(profile?.id))
   const [expandedJobs, setExpandedJobs] = useState(new Set())
   const [loading, setLoading] = useState(true)
@@ -186,7 +186,7 @@ export default function JobBoardPage() {
 
   useEffect(() => {
     if (profile?.role !== 'candidat') {
-      setAppliedJobs(new Set())
+      setAppliedApps(new Map())
       setSavedJobs(new Set())
       setViewedJobs(new Set())
       return
@@ -194,9 +194,11 @@ export default function JobBoardPage() {
 
     setViewedJobs(readViewedJobIds(profile.id))
 
-    supabase.from('applications').select('job_id').eq('candidate_id', profile.id)
+    supabase.from('applications').select('id, job_id').eq('candidate_id', profile.id)
       .then(({ data, error }) => {
-        if (!error && data) setAppliedJobs(new Set(data.map((application) => application.job_id)))
+        if (!error && data) {
+          setAppliedApps(new Map(data.map((application) => [application.job_id, application.id])))
+        }
       })
 
     supabase.from('saved_jobs').select('job_id').eq('candidate_id', profile.id)
@@ -405,7 +407,7 @@ export default function JobBoardPage() {
     setApplyingJobId(jobId)
     setApplyError('')
     try {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from('applications')
         .insert({
           job_id: jobId,
@@ -414,8 +416,14 @@ export default function JobBoardPage() {
           cv_type: 'digital',
           status: 'noua',
         })
+        .select('id')
+        .single()
       if (error) throw error
-      setAppliedJobs((current) => new Set([...current, jobId]))
+      setAppliedApps((current) => {
+        const next = new Map(current)
+        next.set(jobId, data?.id || null)
+        return next
+      })
     } catch (err) {
       setApplyError(err.message || t('savedJobs.apply_error', { defaultValue: 'Could not submit application.' }))
     } finally {
@@ -775,7 +783,8 @@ export default function JobBoardPage() {
                 const jobType = formatJobType(job.job_type, t)
                 const salary = formatJobSalary(job, locale, t)
                 const isCandidate = profile?.role === 'candidat'
-                const alreadyApplied = isCandidate && appliedJobs.has(job.id)
+                const alreadyApplied = isCandidate && appliedApps.has(job.id)
+                const appliedAppId = appliedApps.get(job.id)
                 const isViewed = isCandidate && !alreadyApplied && viewedJobs.has(job.id)
                 const isSaved = savedJobs.has(job.id)
                 const companyId = job.company_id || job.companies?.id
@@ -897,7 +906,7 @@ export default function JobBoardPage() {
                         {isCandidate && (
                           alreadyApplied ? (
                             <Link
-                              to={`/applications?job=${job.id}`}
+                              to={appliedAppId ? `/applications?id=${appliedAppId}` : `/applications?job=${job.id}`}
                               onClick={(e) => e.stopPropagation()}
                               className="jb-view-app-btn"
                             >

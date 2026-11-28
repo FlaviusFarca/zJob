@@ -336,13 +336,10 @@
       "first_job": "Post your first job"
     },
     "stats": {
-      "applications_submitted": "Applications Submitted",
       "applications_submitted_one": "Application Submitted",
       "applications_submitted_other": "Applications Submitted",
-      "applications_viewed": "Applications Viewed",
       "applications_viewed_one": "Application Viewed",
       "applications_viewed_other": "Applications Viewed",
-      "jobs_saved": "Jobs Saved",
       "jobs_saved_one": "Job Saved",
       "jobs_saved_other": "Jobs Saved",
       "error_load": "Could not load all statistics.",

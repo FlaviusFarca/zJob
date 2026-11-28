@@ -1,4 +1,5 @@
 import { getCompanyInitials } from '../lib/companyInitials'
+import './shared-ui.css'
 
 export default function CompanyAvatar({
   name,

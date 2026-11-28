@@ -339,15 +339,12 @@
       "first_job": "Postează primul job"
     },
     "stats": {
-      "applications_submitted": "Aplicații trimise",
       "applications_submitted_one": "Aplicație trimisă",
       "applications_submitted_few": "Aplicații trimise",
       "applications_submitted_other": "Aplicații trimise",
-      "applications_viewed": "Aplicații vizualizate",
       "applications_viewed_one": "Aplicație vizualizată",
       "applications_viewed_few": "Aplicații vizualizate",
       "applications_viewed_other": "Aplicații vizualizate",
-      "jobs_saved": "Joburi salvate",
       "jobs_saved_one": "Job salvat",
       "jobs_saved_few": "Joburi salvate",
       "jobs_saved_other": "Joburi salvate",

@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import './shared-ui.css'
 
 export function getApplicationStatusMeta(applicationOrStatus, t) {
   const isObject = applicationOrStatus && typeof applicationOrStatus === 'object'
