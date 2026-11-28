@@ -361,8 +361,8 @@ export default function HomePage() {
           </Link>
         </div>
         <div className="home-audience__card home-audience__card--employer">
-          <h2>{t('home.employer_title')}</h2>
-          <p>{t('home.employer_copy')}</p>
+          <h2>{t(isCandidate ? 'home.employer_candidate_title' : 'home.employer_title')}</h2>
+          <p>{t(isCandidate ? 'home.employer_candidate_copy' : 'home.employer_copy')}</p>
           <Link className="home-audience__link home-audience__link--light" to={employerHref}>
             {employerCtaLabel} <span aria-hidden="true">→</span>
           </Link>
