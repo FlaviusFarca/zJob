@@ -10745,11 +10745,13 @@ a.dashboard-stat-card:hover .dashboard-stat-card__arrow {
 .dashboard-saved-list__link {
   display: flex;
   align-items: flex-start;
-  gap: 11px;
-  padding: 10px 42px 10px 8px;
+  gap: 12px;
+  padding: 10px 32px 10px 4px;
   border-radius: 8px;
   color: inherit;
   text-decoration: none;
+  width: 100%;
+  box-sizing: border-box;
   transition: background-color .15s ease;
 }
 .dashboard-saved-list__link:hover { background: #f8fafc; }
@@ -10759,7 +10761,7 @@ a.dashboard-stat-card:hover .dashboard-stat-card__arrow {
   flex-direction: column;
   gap: 2px;
   min-width: 0;
-  flex: 1;
+  flex: 1 1 auto;
 }
 .dashboard-saved-list__title {
   display: block;
@@ -10789,7 +10791,7 @@ a.dashboard-stat-card:hover .dashboard-stat-card__arrow {
 }
 .dashboard-saved-list__chevron {
   color: #94a3b8;
-  font-size: 0.9rem;
+  font-size: 0.95rem;
   font-weight: 600;
   flex-shrink: 0;
   margin-left: auto;
@@ -10799,7 +10801,7 @@ a.dashboard-stat-card:hover .dashboard-stat-card__arrow {
 .dashboard-saved-list li:hover .dashboard-saved-list__chevron,
 .dashboard-saved-list__link:focus-visible .dashboard-saved-list__chevron {
   color: #047857;
-  transform: translateX(2px);
+  transform: translateX(1px);
 }
 
 .dashboard-profile-compact__cta {
