@@ -591,7 +591,15 @@
     "filter_applied": "Aplicate",
     "filter_inactive": "Inactive",
     "apply_btn": "Aplică",
-    "view_application": "Vezi aplicația"
+    "view_application": "Vezi aplicația",
+    "applied_badge": "Aplicat",
+    "remove_saved_tooltip": "Elimină din salvate",
+    "removed_toast": "Ai eliminat „{{title}}” din joburile salvate.",
+    "undo": "Anulează",
+    "restore_error": "Nu am putut restaura jobul salvat.",
+    "notifications_region": "Notificări",
+    "actions_available": "Acțiuni disponibile",
+    "filters_label": "Filtrează joburile salvate"
   },
   "jobAlerts": {
     "title": "Alerte joburi",

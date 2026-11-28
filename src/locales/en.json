@@ -588,7 +588,15 @@
     "filter_applied": "Applied",
     "filter_inactive": "Inactive",
     "apply_btn": "Apply",
-    "view_application": "View application"
+    "view_application": "View application",
+    "applied_badge": "Applied",
+    "remove_saved_tooltip": "Remove from saved",
+    "removed_toast": "Removed \"{{title}}\" from saved jobs.",
+    "undo": "Undo",
+    "restore_error": "Could not restore saved job.",
+    "notifications_region": "Notifications",
+    "actions_available": "Actions available",
+    "filters_label": "Filter saved jobs"
   },
   "jobAlerts": {
     "title": "Job alerts",
