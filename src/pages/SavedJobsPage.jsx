@@ -548,7 +548,7 @@ export default function SavedJobsPage() {
                       </div>
 
                       <div className="saved-job-card__attributes">
-                        <span className={`saved-job-chip saved-job-chip--mode ${isRemote ? 'saved-job-chip--remote' : ''}`}>
+                        <span className="saved-job-chip saved-job-chip--mode">
                           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                             <rect x="2" y="3" width="20" height="14" rx="2" />
                             <path d="M8 21h8" />
@@ -598,21 +598,10 @@ export default function SavedJobsPage() {
                     )}
 
                     <div className="saved-job-card__action-row">
-                      <button
-                        type="button"
-                        onClick={(e) => handleUnsave(e, job)}
-                        disabled={unsavingId === job.id}
-                        className="saved-job-card__star-btn"
-                        aria-label={t('savedJobs.remove_saved_tooltip')}
-                        title={t('savedJobs.remove_saved_tooltip')}
-                        data-tooltip={t('savedJobs.remove_saved_tooltip')}
-                      >
-                        <FavoriteStar filled size={18} />
-                      </button>
-
                       {alreadyApplied ? (
                         <Link
                           to={`/applications?job=${job.id}`}
+                          onClick={(e) => e.stopPropagation()}
                           className="saved-job-card__view-app-link"
                         >
                           <span>{t('savedJobs.view_application')}</span>
@@ -631,6 +620,18 @@ export default function SavedJobsPage() {
                           {isInactive ? t('savedJobs.inactive') : t('savedJobs.apply_btn')}
                         </button>
                       )}
+
+                      <button
+                        type="button"
+                        onClick={(e) => handleUnsave(e, job)}
+                        disabled={unsavingId === job.id}
+                        className="saved-job-card__star-btn"
+                        aria-label={t('savedJobs.remove_saved_tooltip')}
+                        title={t('savedJobs.remove_saved_tooltip')}
+                        data-tooltip={t('savedJobs.remove_saved_tooltip')}
+                      >
+                        <FavoriteStar filled size={18} />
+                      </button>
                     </div>
                   </div>
                 </article>
