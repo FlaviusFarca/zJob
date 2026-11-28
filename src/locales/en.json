@@ -389,6 +389,7 @@
   },
   "profile": {
     "loading": "Loading profile...",
+    "complete_to_apply": "Complete your profile before applying to jobs.",
     "nav_label": "Profile sections",
     "nav": {
       "personal": "Personal information",
@@ -581,7 +582,13 @@
     "load_error": "Could not load saved jobs.",
     "apply_error": "Could not submit application.",
     "saved_on": "Saved {{date}}",
-    "sort_recent": "Saved: Most recent"
+    "sort_recent": "Saved: Most recent",
+    "filter_all": "All",
+    "filter_not_applied": "Not applied",
+    "filter_applied": "Applied",
+    "filter_inactive": "Inactive",
+    "apply_btn": "Apply",
+    "view_application": "View application"
   },
   "jobAlerts": {
     "title": "Job alerts",

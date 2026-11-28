@@ -391,6 +391,7 @@
   },
   "profile": {
     "loading": "Se încarcă profilul...",
+    "complete_to_apply": "Completează-ți profilul înainte de a aplica la joburi.",
     "nav_label": "Secțiuni profil",
     "nav": {
       "personal": "Informații personale",
@@ -584,7 +585,13 @@
     "load_error": "Nu am putut încărca joburile salvate.",
     "apply_error": "Nu am putut trimite aplicația.",
     "saved_on": "Salvat la {{date}}",
-    "sort_recent": "Salvate: Cele mai recente"
+    "sort_recent": "Salvate: Cele mai recente",
+    "filter_all": "Toate",
+    "filter_not_applied": "Neaplicate",
+    "filter_applied": "Aplicate",
+    "filter_inactive": "Inactive",
+    "apply_btn": "Aplică",
+    "view_application": "Vezi aplicația"
   },
   "jobAlerts": {
     "title": "Alerte joburi",
