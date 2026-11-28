@@ -233,7 +233,14 @@
     "requirements": "Cerințe",
     "benefits": "Beneficii",
     "save_error": "Nu am putut actualiza joburile salvate. Încearcă din nou.",
-    "view_application": "Vezi aplicația"
+    "view_application": "Vezi aplicația",
+    "share": "Distribuie",
+    "copied": "Link copiat",
+    "copy_error": "Nu am putut copia linkul.",
+    "view_company_profile": "Vezi profilul companiei",
+    "about_company": "Despre {{company}}",
+    "posted_on": "Postat la {{date}}",
+    "applied_badge": "Aplicat"
   },
   "jobTypes": {
     "full-time": "Full-time",
@@ -1210,7 +1217,15 @@
     "visit_website": "Vizitează website-ul",
     "about_title": "Despre companie",
     "open_roles": "Poziții deschise ({{count}})",
-    "no_open_roles": "Momentan nu există anunțuri active pentru această companie."
+    "no_open_roles": "Momentan nu există anunțuri active pentru această companie.",
+    "open_roles_heading": "Poziții deschise",
+    "open_roles_badge_one": "{{count}} poziție deschisă",
+    "open_roles_badge_few": "{{count}} poziții deschise",
+    "open_roles_badge_other": "{{count}} poziții deschise",
+    "explore_all_jobs": "Explorează toate joburile",
+    "search_placeholder": "Caută rol sau locație...",
+    "no_search_results": "Niciun rol nu corespunde căutării.",
+    "view_role": "Vezi rolul"
   },
   "cvExport": {
     "download_pdf": "Descarcă PDF / Printează"

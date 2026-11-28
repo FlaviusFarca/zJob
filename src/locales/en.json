@@ -232,7 +232,14 @@
     "requirements": "Requirements",
     "benefits": "Benefits",
     "save_error": "We couldn't update your saved jobs. Please try again.",
-    "view_application": "View application"
+    "view_application": "View application",
+    "share": "Share",
+    "copied": "Link copied",
+    "copy_error": "Could not copy link.",
+    "view_company_profile": "View company profile",
+    "about_company": "About {{company}}",
+    "posted_on": "Posted {{date}}",
+    "applied_badge": "Applied"
   },
   "jobTypes": {
     "full-time": "Full-time",
@@ -1206,7 +1213,14 @@
     "visit_website": "Visit website",
     "about_title": "About the company",
     "open_roles": "Open positions ({{count}})",
-    "no_open_roles": "There are currently no active listings for this company."
+    "no_open_roles": "There are currently no active listings for this company.",
+    "open_roles_heading": "Open positions",
+    "open_roles_badge_one": "{{count}} open position",
+    "open_roles_badge_other": "{{count}} open positions",
+    "explore_all_jobs": "Explore all jobs",
+    "search_placeholder": "Search role or location...",
+    "no_search_results": "No roles match your search.",
+    "view_role": "View role"
   },
   "cvExport": {
     "download_pdf": "Download PDF / Print"
