@@ -616,8 +616,13 @@
 .emp-pipeline__legend {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px 12px;
+  gap: 8px 24px;
   margin-bottom: 14px;
+}
+
+.emp-dash-side .ui-status-badge {
+  padding: 2px 8px;
+  font-size: 0.72rem;
 }
 
 .emp-pipeline__item {

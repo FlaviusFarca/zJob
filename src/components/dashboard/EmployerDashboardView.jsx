@@ -499,7 +499,10 @@ export default function EmployerDashboardView({
                       <CompanyAvatar name={company.name} size="sm" />
                       <div className="emp-row__text">
                         <p className="emp-row__title">{company.name}</p>
-                        <p className="emp-row__meta emp-row__meta--nowrap">
+                        <p
+                          className="emp-row__meta emp-row__meta--nowrap"
+                          title={`${t('companies.col_cui', { defaultValue: 'Tax ID' })}: ${company.cui || '—'}`}
+                        >
                           {t('companies.col_cui', { defaultValue: 'Tax ID' })}: {company.cui || '—'}
                         </p>
                       </div>
