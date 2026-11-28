@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import './shared-ui.css'
 
-export function getApplicationStatusMeta(applicationOrStatus, t) {
+export function getApplicationStatusMeta(applicationOrStatus, t, audience = 'candidate') {
   const isObject = applicationOrStatus && typeof applicationOrStatus === 'object'
   const rawStatus = isObject ? applicationOrStatus.status : applicationOrStatus
   const interviews = isObject ? applicationOrStatus.interviews : []
@@ -21,7 +21,7 @@ export function getApplicationStatusMeta(applicationOrStatus, t) {
       label: t('candidateApplications.status.respinsa', { defaultValue: 'Rejected' }),
     }
   }
-  if (rawStatus === 'interviews' || hasActiveInterview) {
+  if (rawStatus === 'interviews' || rawStatus === 'interviu' || hasActiveInterview) {
     return {
       tone: 'interview',
       label: t('dashboard.recentApplications.status_interview', { defaultValue: 'Interview' }),
@@ -36,18 +36,22 @@ export function getApplicationStatusMeta(applicationOrStatus, t) {
   if (rawStatus === 'vizualizata') {
     return {
       tone: 'viewed',
-      label: t('candidateApplications.status.vizualizata', { defaultValue: 'Viewed by employer' }),
+      label: audience === 'employer'
+        ? t('employerDashboard.app_status_vizualizata', { defaultValue: 'Viewed' })
+        : t('candidateApplications.status.vizualizata', { defaultValue: 'Viewed by employer' }),
     }
   }
   return {
     tone: 'submitted',
-    label: t('candidateApplications.status.noua', { defaultValue: 'Submitted' }),
+    label: audience === 'employer'
+      ? t('employerDashboard.app_status_noua', { defaultValue: 'New' })
+      : t('candidateApplications.status.noua', { defaultValue: 'Submitted' }),
   }
 }
 
-export default function ApplicationStatusBadge({ application, status, className = '' }) {
+export default function ApplicationStatusBadge({ application, status, audience = 'candidate', className = '' }) {
   const { t } = useTranslation()
-  const meta = getApplicationStatusMeta(application || status, t)
+  const meta = getApplicationStatusMeta(application || status, t, audience)
   const classes = ['ui-status-badge', `ui-status-badge--${meta.tone}`, className]
     .filter(Boolean)
     .join(' ')

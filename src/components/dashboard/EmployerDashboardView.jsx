@@ -111,11 +111,14 @@ export default function EmployerDashboardView({
   }, [fetchStats])
 
   const activeJobsCount = jobs.filter((j) => j.status === 'activ').length
+  const pausedJobsCount = jobs.filter((j) => j.status === 'suspendat').length
   const totalApplications = jobs.reduce((acc, j) => acc + (j.applications?.length || 0), 0)
   const newApplications = jobs.reduce(
     (acc, j) => acc + (j.applications?.filter((a) => a.status === 'noua').length || 0),
     0
   )
+  const verifiedCompaniesCount = companies.filter((c) => c.status === 'verified' || c.status === 'approved').length
+  const pendingCompaniesCount = companies.filter((c) => c.status === 'pending').length
 
   const displayName =
     profile?.first_name?.trim() ||
@@ -131,6 +134,16 @@ export default function EmployerDashboardView({
   const completedSteps = setupSteps.filter((s) => s.done).length
   const setupProgress = Math.round((completedSteps / setupSteps.length) * 100)
 
+  const jobStatusMeta = (status) => {
+    if (status === 'activ') {
+      return { tone: 'accepted', label: t('employerJobs.status_activ', { defaultValue: 'Active' }) }
+    }
+    if (status === 'suspendat') {
+      return { tone: 'interview', label: t('employerJobs.status_suspendat', { defaultValue: 'Paused' }) }
+    }
+    return { tone: 'expired', label: t('employerJobs.status_inchis', { defaultValue: 'Closed' }) }
+  }
+
   return (
     <div className="emp-page">
       <header className="emp-header">
@@ -145,7 +158,7 @@ export default function EmployerDashboardView({
             + {t('employerDashboard.add_company')}
           </Link>
           <Link to="/new" className="emp-btn emp-btn--primary">
-            + {t('dashboard.employer.post_job', { defaultValue: 'Post a job' })}
+            + {t('nav.post_job', { defaultValue: 'Post a job' })}
           </Link>
         </div>
       </header>
@@ -169,181 +182,303 @@ export default function EmployerDashboardView({
       {/* KPI Cards */}
       <section className="emp-kpi-grid" aria-label={t('employerDashboard.kpi_aria', { defaultValue: 'Key metrics' })}>
         <Link to="/jobs" className="emp-kpi-card">
-          <div className="emp-kpi-card__top">
-            <span className="emp-kpi-card__label">{t('employerDashboard.kpi_active_jobs', { defaultValue: 'Active jobs' })}</span>
+          <div className="emp-kpi-card__left">
             <span className="emp-kpi-card__icon" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <rect x="2" y="7" width="20" height="14" rx="2" />
                 <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
               </svg>
             </span>
+            <div className="emp-kpi-card__body">
+              <span className="emp-kpi-card__value">{loading ? '—' : activeJobsCount}</span>
+              <span className="emp-kpi-card__meta">
+                {t('employerDashboard.kpi_active_jobs', { defaultValue: 'Active jobs' })}
+                {!loading && (
+                  <>
+                    {' · '}
+                    {pausedJobsCount > 0
+                      ? `${pausedJobsCount} ${t('employerDashboard.paused_label', { defaultValue: 'paused' })}`
+                      : `${jobs.length} ${t('employerDashboard.total_label', { defaultValue: 'total' })}`}
+                  </>
+                )}
+              </span>
+            </div>
           </div>
-          <div className="emp-kpi-card__bottom">
-            <span className="emp-kpi-card__value">{loading ? '—' : activeJobsCount}</span>
-            <span className="emp-kpi-card__arrow" aria-hidden="true">→</span>
-          </div>
+          <span className="emp-kpi-card__arrow" aria-hidden="true">→</span>
         </Link>
 
         <Link to="/jobs" className="emp-kpi-card">
-          <div className="emp-kpi-card__top">
-            <span className="emp-kpi-card__label">
-              {t('employerDashboard.kpi_applications', { defaultValue: 'Total applications' })}
-              {!loading && newApplications > 0 ? ` (${newApplications} ${t('employerDashboard.new_label', { defaultValue: 'new' })})` : ''}
-            </span>
+          <div className="emp-kpi-card__left">
             <span className="emp-kpi-card__icon" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
                 <circle cx="9" cy="7" r="4" />
                 <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
                 <path d="M16 3.13a4 4 0 0 1 0 7.75" />
               </svg>
             </span>
+            <div className="emp-kpi-card__body">
+              <span className="emp-kpi-card__value">{loading ? '—' : totalApplications}</span>
+              <span className="emp-kpi-card__meta">
+                {t('employerDashboard.kpi_applications', { defaultValue: 'Total applicants' })}
+                {!loading && (
+                  <>
+                    {' · '}
+                    <span className={newApplications > 0 ? 'emp-kpi-card__highlight' : ''}>
+                      {newApplications} {t('employerDashboard.new_label', { defaultValue: 'new' })}
+                    </span>
+                  </>
+                )}
+              </span>
+            </div>
           </div>
-          <div className="emp-kpi-card__bottom">
-            <span className="emp-kpi-card__value">{loading ? '—' : totalApplications}</span>
-            <span className="emp-kpi-card__arrow" aria-hidden="true">→</span>
-          </div>
+          <span className="emp-kpi-card__arrow" aria-hidden="true">→</span>
         </Link>
 
         <Link to="/dashboard/companies" className="emp-kpi-card">
-          <div className="emp-kpi-card__top">
-            <span className="emp-kpi-card__label">{t('employerDashboard.kpi_companies', { defaultValue: 'Companies' })}</span>
+          <div className="emp-kpi-card__left">
             <span className="emp-kpi-card__icon" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <rect x="3" y="3" width="18" height="18" rx="2" />
                 <path d="M9 22V12h6v10" />
               </svg>
             </span>
+            <div className="emp-kpi-card__body">
+              <span className="emp-kpi-card__value">{companiesLoading ? '—' : companies.length}</span>
+              <span className="emp-kpi-card__meta">
+                {t('employerDashboard.kpi_companies', { defaultValue: 'Companies' })}
+                {!companiesLoading && companies.length > 0 && (
+                  <>
+                    {' · '}
+                    {pendingCompaniesCount > 0
+                      ? `${pendingCompaniesCount} ${t('employerDashboard.pending_label', { defaultValue: 'pending' })}`
+                      : `${verifiedCompaniesCount} ${t('employerDashboard.verified_label', { defaultValue: 'verified' })}`}
+                  </>
+                )}
+              </span>
+            </div>
           </div>
-          <div className="emp-kpi-card__bottom">
-            <span className="emp-kpi-card__value">{companiesLoading ? '—' : companies.length}</span>
-            <span className="emp-kpi-card__arrow" aria-hidden="true">→</span>
-          </div>
+          <span className="emp-kpi-card__arrow" aria-hidden="true">→</span>
         </Link>
       </section>
 
-      {/* Setup Checklist */}
-      {completedSteps < setupSteps.length && (
-        <section className="emp-card emp-setup">
-          <div className="emp-setup__top">
-            <h2 className="emp-card__title">{t('employerDashboard.setup_title', { defaultValue: 'Getting started' })}</h2>
-            <span className="emp-row__meta">{setupProgress}%</span>
-          </div>
-          <div className="emp-setup__bar" role="progressbar" aria-valuenow={setupProgress} aria-valuemin={0} aria-valuemax={100}>
-            <div className="emp-setup__fill" style={{ width: `${setupProgress}%` }} />
-          </div>
-          <div className="emp-setup__steps">
-            {setupSteps.map((step) => (
-              <Link
-                key={step.label}
-                to={step.to}
-                className={`emp-setup__step ${step.done ? 'emp-setup__step--done' : ''}`}
-              >
-                <span aria-hidden="true">{step.done ? '✓' : '○'}</span>
-                <span>{step.label}</span>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Main 2-column grid */}
+      {/* Main 3-column unified grid (2 cols left + 1 col right) */}
       <div className="emp-dash-grid">
-        {/* Recent incoming applications */}
-        <section className="emp-card">
-          <div className="emp-card__header">
-            <h2 className="emp-card__title">{t('employerDashboard.recent_apps_title', { defaultValue: 'Recent incoming applications' })}</h2>
-            <Link to="/jobs" className="emp-card__link">
-              {t('employerDashboard.view_all_jobs', { defaultValue: 'All jobs' })} →
-            </Link>
-          </div>
-
-          {loading ? (
-            <div className="emp-empty">{t('common.loading', { defaultValue: 'Loading...' })}</div>
-          ) : applications.length === 0 ? (
-            <div className="emp-empty">
-              <p className="emp-empty__desc">{t('employerDashboard.no_recent_apps', { defaultValue: 'No applications received yet.' })}</p>
+        <div className="emp-dash-main">
+          {/* Recent job listings */}
+          <section className="emp-card">
+            <div className="emp-card__header">
+              <h2 className="emp-card__title">
+                {t('employerDashboard.recent_jobs_title', { defaultValue: 'Recent job listings' })}
+              </h2>
+              <Link to="/jobs" className="emp-card__link">
+                {t('employerDashboard.view_all_listings', { defaultValue: 'View all listings' })} →
+              </Link>
             </div>
-          ) : (
-            <div className="emp-list">
-              {applications.map((app) => {
-                const firstName = app.profiles?.first_name || ''
-                const lastName = app.profiles?.last_name || ''
-                const fullName = `${firstName} ${lastName}`.trim() || t('employerDashboard.anonymous_candidate', { defaultValue: 'Candidate' })
-                const jobId = app.jobs?.id
-                return (
+
+            {loading ? (
+              <div className="emp-empty">{t('common.loading', { defaultValue: 'Loading...' })}</div>
+            ) : jobs.length === 0 ? (
+              <div className="emp-empty">
+                <p className="emp-empty__desc">
+                  {t('employerDashboard.no_jobs_yet', { defaultValue: 'You have not posted any jobs yet.' })}
+                </p>
+                <Link to="/new" className="emp-btn emp-btn--primary emp-btn--sm">
+                  + {t('nav.post_job', { defaultValue: 'Post a job' })}
+                </Link>
+              </div>
+            ) : (
+              <div className="emp-table-wrap">
+                <table className="emp-table">
+                  <thead>
+                    <tr>
+                      <th>{t('employerJobs.col_role', { defaultValue: 'Role' })}</th>
+                      <th>{t('employerJobs.col_status', { defaultValue: 'Status' })}</th>
+                      <th>{t('employerDashboard.col_applicants', { defaultValue: 'Applicants' })}</th>
+                      <th style={{ textAlign: 'right' }}>{t('employerJobs.col_actions', { defaultValue: 'Actions' })}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {jobs.slice(0, 5).map((job) => {
+                      const meta = jobStatusMeta(job.status)
+                      const appCount = job.applications?.length || 0
+                      const loc = [job.city, job.country].filter(Boolean).join(', ')
+                        || (job.work_mode === 'remote' || job.is_remote
+                          ? t('employerJobs.work_mode_remote', { defaultValue: 'Remote' })
+                          : '—')
+                      return (
+                        <tr key={job.id}>
+                          <td>
+                            <div className="emp-row__title">{job.title}</div>
+                            <div className="emp-row__meta">
+                              {job.companies?.name || '—'} · {loc}
+                            </div>
+                          </td>
+                          <td>
+                            <span className={`ui-status-badge ui-status-badge--${meta.tone}`}>
+                              <span className="ui-status-badge__dot" aria-hidden="true" />
+                              <span>{meta.label}</span>
+                            </span>
+                          </td>
+                          <td>{appCount}</td>
+                          <td style={{ textAlign: 'right' }}>
+                            <Link
+                              to={`/dashboard/jobs/${job.id}/applications`}
+                              className="emp-card__link"
+                            >
+                              {t('employerDashboard.applicants_action', { defaultValue: 'Applicants' })} →
+                            </Link>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          {/* Recent incoming applications */}
+          <section className="emp-card">
+            <div className="emp-card__header">
+              <h2 className="emp-card__title">
+                {t('employerDashboard.recent_apps_title', { defaultValue: 'Recent incoming applications' })}
+              </h2>
+            </div>
+
+            {loading ? (
+              <div className="emp-empty">{t('common.loading', { defaultValue: 'Loading...' })}</div>
+            ) : applications.length === 0 ? (
+              <div className="emp-empty">
+                <p className="emp-empty__desc">
+                  {t('employerDashboard.no_recent_apps', { defaultValue: 'No applications received yet.' })}
+                </p>
+              </div>
+            ) : (
+              <div className="emp-table-wrap">
+                <table className="emp-table">
+                  <thead>
+                    <tr>
+                      <th>{t('employerDashboard.col_candidate', { defaultValue: 'Candidate' })}</th>
+                      <th>{t('employerJobs.col_role', { defaultValue: 'Role' })}</th>
+                      <th>{t('employerJobs.col_status', { defaultValue: 'Status' })}</th>
+                      <th>{t('employerDashboard.col_date', { defaultValue: 'Date' })}</th>
+                      <th style={{ textAlign: 'right' }}>{t('employerJobs.col_actions', { defaultValue: 'Actions' })}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {applications.map((app) => {
+                      const firstName = app.profiles?.first_name || ''
+                      const lastName = app.profiles?.last_name || ''
+                      const fullName = `${firstName} ${lastName}`.trim()
+                        || t('employerDashboard.anonymous_candidate', { defaultValue: 'Candidate' })
+                      const jobId = app.jobs?.id
+                      return (
+                        <tr key={app.id}>
+                          <td>
+                            <div className="emp-row__main">
+                              <span className="emp-cand-avatar" aria-hidden="true">
+                                {getCandidateInitials(firstName, lastName)}
+                              </span>
+                              <span className="emp-row__title">{fullName}</span>
+                            </div>
+                          </td>
+                          <td>{app.jobs?.title || '—'}</td>
+                          <td>
+                            <ApplicationStatusBadge
+                              audience="employer"
+                              status={app.status === 'interviu' ? 'interviews' : app.status}
+                            />
+                          </td>
+                          <td style={{ whiteSpace: 'nowrap' }}>{formatDate(app.created_at)}</td>
+                          <td style={{ textAlign: 'right' }}>
+                            <Link
+                              to={jobId ? `/dashboard/jobs/${jobId}/applications` : '/jobs'}
+                              className="emp-card__link"
+                            >
+                              {t('employerDashboard.review_action', { defaultValue: 'Review' })} →
+                            </Link>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </div>
+
+        <div className="emp-dash-side">
+          {/* Setup Checklist */}
+          {completedSteps < setupSteps.length && (
+            <section className="emp-card emp-setup">
+              <div className="emp-setup__top">
+                <h2 className="emp-card__title">{t('employerDashboard.setup_title', { defaultValue: 'Getting started' })}</h2>
+                <span className="emp-row__meta">{setupProgress}%</span>
+              </div>
+              <div className="emp-setup__bar" role="progressbar" aria-valuenow={setupProgress} aria-valuemin={0} aria-valuemax={100}>
+                <div className="emp-setup__fill" style={{ width: `${setupProgress}%` }} />
+              </div>
+              <div className="emp-list" style={{ gap: '8px' }}>
+                {setupSteps.map((step) => (
                   <Link
-                    key={app.id}
-                    to={jobId ? `/dashboard/jobs/${jobId}/applications` : '/jobs'}
+                    key={step.label}
+                    to={step.to}
+                    className={`emp-setup__step ${step.done ? 'emp-setup__step--done' : ''}`}
+                  >
+                    <span aria-hidden="true">{step.done ? '✓' : '○'}</span>
+                    <span>{step.label}</span>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* Your companies */}
+          <section className="emp-card">
+            <div className="emp-card__header">
+              <h2 className="emp-card__title">{t('employerDashboard.your_companies_title', { defaultValue: 'Your companies' })}</h2>
+              <Link to="/dashboard/companies" className="emp-card__link">
+                {t('employerDashboard.manage_companies', { defaultValue: 'Manage' })} →
+              </Link>
+            </div>
+
+            {companiesLoading ? (
+              <div className="emp-empty">{t('common.loading', { defaultValue: 'Loading...' })}</div>
+            ) : companies.length === 0 ? (
+              <div className="emp-empty">
+                <p className="emp-empty__desc">{t('employerDashboard.no_companies', { defaultValue: 'You have not added any company yet.' })}</p>
+                <Link to="/dashboard/company/new" className="emp-btn emp-btn--primary emp-btn--sm">
+                  + {t('employerDashboard.add_company')}
+                </Link>
+              </div>
+            ) : (
+              <div className="emp-list">
+                {companies.map((company) => (
+                  <Link
+                    key={company.id}
+                    to={`/dashboard/company/${company.id}`}
                     className="emp-row emp-row--clickable"
                   >
                     <div className="emp-row__main">
-                      <span className="emp-cand-avatar" aria-hidden="true">
-                        {getCandidateInitials(firstName, lastName)}
-                      </span>
+                      <CompanyAvatar name={company.name} size="sm" />
                       <div className="emp-row__text">
-                        <p className="emp-row__title">{fullName}</p>
+                        <p className="emp-row__title">{company.name}</p>
                         <p className="emp-row__meta">
-                          {app.jobs?.title || '—'} · {formatDate(app.created_at)}
+                          {t('companies.col_cui', { defaultValue: 'Tax ID' })}: {company.cui || '—'}
                         </p>
                       </div>
                     </div>
                     <div className="emp-row__right">
-                      <ApplicationStatusBadge status={app.status === 'interviu' ? 'interviews' : app.status} />
-                      <span className="emp-card__link">
-                        {t('employerDashboard.review_action', { defaultValue: 'Review' })} →
-                      </span>
+                      <CompanyStatusBadge status={company.status} />
                     </div>
                   </Link>
-                )
-              })}
-            </div>
-          )}
-        </section>
-
-        {/* Your companies */}
-        <section className="emp-card">
-          <div className="emp-card__header">
-            <h2 className="emp-card__title">{t('employerDashboard.your_companies_title', { defaultValue: 'Your companies' })}</h2>
-            <Link to="/dashboard/companies" className="emp-card__link">
-              {t('employerDashboard.manage_companies', { defaultValue: 'Manage' })} →
-            </Link>
-          </div>
-
-          {companiesLoading ? (
-            <div className="emp-empty">{t('common.loading', { defaultValue: 'Loading...' })}</div>
-          ) : companies.length === 0 ? (
-            <div className="emp-empty">
-              <p className="emp-empty__desc">{t('employerDashboard.no_companies', { defaultValue: 'You have not added any company yet.' })}</p>
-              <Link to="/dashboard/company/new" className="emp-btn emp-btn--primary emp-btn--sm">
-                + {t('employerDashboard.add_company')}
-              </Link>
-            </div>
-          ) : (
-            <div className="emp-list">
-              {companies.map((company) => (
-                <Link
-                  key={company.id}
-                  to={`/dashboard/company/${company.id}`}
-                  className="emp-row emp-row--clickable"
-                >
-                  <div className="emp-row__main">
-                    <CompanyAvatar name={company.name} size="sm" />
-                    <div className="emp-row__text">
-                      <p className="emp-row__title">{company.name}</p>
-                      <p className="emp-row__meta">
-                        {t('companies.col_cui', { defaultValue: 'Tax ID' })}: {company.cui || '—'}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="emp-row__right">
-                    <CompanyStatusBadge status={company.status} />
-                  </div>
-                </Link>
-              ))}
-            </div>
-          )}
-        </section>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
       </div>
     </div>
   )

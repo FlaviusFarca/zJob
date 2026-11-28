@@ -143,9 +143,9 @@
 
 .emp-kpi-card {
   display: flex;
-  flex-direction: column;
+  align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
   padding: 18px 20px;
   background: #ffffff;
   border: 1px solid #e2e8f0;
@@ -166,50 +166,59 @@
   outline-offset: 2px;
 }
 
-.emp-kpi-card__top {
+.emp-kpi-card__left {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.emp-kpi-card__label {
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: #64748b;
+  gap: 14px;
+  min-width: 0;
 }
 
 .emp-kpi-card__icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
   background: #f1f5f9;
   color: #475569;
   flex-shrink: 0;
 }
 
-.emp-kpi-card__bottom {
+.emp-kpi-card__body {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
 .emp-kpi-card__value {
-  font-size: 1.75rem;
+  font-size: 1.5rem;
   font-weight: 700;
   color: #0f172a;
-  line-height: 1.1;
+  line-height: 1.15;
   letter-spacing: -0.02em;
 }
 
+.emp-kpi-card__meta {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.emp-kpi-card__highlight {
+  color: #047857;
+  font-weight: 600;
+}
+
 .emp-kpi-card__arrow {
-  font-size: 0.9rem;
+  font-size: 0.95rem;
   font-weight: 600;
   color: #64748b;
+  flex-shrink: 0;
   transition: color 0.15s, transform 0.15s;
 }
 
@@ -324,12 +333,24 @@
   color: #047857;
 }
 
-/* Dashboard 2-col layout */
+/* Dashboard 3-col unified grid (2 cols left + 1 col right) */
 .emp-dash-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
-  gap: 20px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
   align-items: start;
+}
+
+.emp-dash-main {
+  grid-column: span 2;
+  display: flex;
+  flex-direction: column;
+}
+
+.emp-dash-side {
+  grid-column: span 1;
+  display: flex;
+  flex-direction: column;
 }
 
 /* List rows */
@@ -566,6 +587,10 @@
 @media (max-width: 900px) {
   .emp-dash-grid {
     grid-template-columns: 1fr;
+  }
+  .emp-dash-main,
+  .emp-dash-side {
+    grid-column: span 1;
   }
   .emp-setup__steps {
     grid-template-columns: 1fr;
