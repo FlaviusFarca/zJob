@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 
-export default function StatCard({ label, value, loading = false, actionTo }) {
+export default function StatCard({ label, meta, value, loading = false, actionTo }) {
   if (loading) {
     return (
       <article className="dashboard-stat-card dashboard-stat-card--skeleton" aria-hidden="true">
@@ -17,7 +17,10 @@ export default function StatCard({ label, value, loading = false, actionTo }) {
         <strong className={`dashboard-stat-card__value ${Number(value) > 0 ? '' : 'dashboard-stat-card__value--zero'}`}>
           {value}
         </strong>
-        <span className="dashboard-stat-card__label">{label}</span>
+        <span className="dashboard-stat-card__label">
+          {label}
+          {meta && <span className="dashboard-stat-card__meta"> · {meta}</span>}
+        </span>
       </div>
       {actionTo && (
         <span className="dashboard-stat-card__arrow" aria-hidden="true">

@@ -40,7 +40,8 @@ export default function CandidateDashboardView() {
   const jobsLink = experienceLevel ? `/job-board?experience_level=${encodeURIComponent(experienceLevel)}` : '/job-board'
   const searchLabel = experienceLevel ? t('dashboard.candidate.search_jobs_matched') : t('dashboard.candidate.search_jobs')
 
-  const [counts, setCounts] = useState({ applications: 0, viewed: 0 })
+  const [counts, setCounts] = useState({ applications: 0, viewed: 0, thisWeek: 0 })
+  const [appliedIds, setAppliedIds] = useState(() => new Set())
   const [applications, setApplications] = useState([])
   const [recommendedJobs, setRecommendedJobs] = useState([])
   const [savedJobs, setSavedJobs] = useState(new Set())
@@ -101,7 +102,7 @@ export default function CandidateDashboardView() {
 
       const [allApps, recentApps, saved, jobs] = await Promise.all([
         loadStats || loadJobs
-          ? supabase.from('applications').select('job_id, status').eq('candidate_id', profileId).abortSignal(signal)
+          ? supabase.from('applications').select('job_id, status, created_at').eq('candidate_id', profileId).abortSignal(signal)
           : Promise.resolve(null),
         loadApps
           ? supabase
@@ -130,10 +131,15 @@ export default function CandidateDashboardView() {
         setStatsError(hasError)
         if (!allApps.error) {
           const appRows = allApps.data || []
+          const weekCutoff = Date.now() - 7 * 86400000
+          setAppliedIds(new Set(appRows.map((a) => a.job_id)))
           setCounts({
             applications: appRows.length,
             viewed: appRows.filter(
               (a) => a.status === APPLICATION_STATUS.viewed || a.status === APPLICATION_STATUS.accepted
+            ).length,
+            thisWeek: appRows.filter(
+              (a) => a.created_at && new Date(a.created_at).getTime() >= weekCutoff
             ).length,
           })
         }
@@ -247,18 +253,24 @@ export default function CandidateDashboardView() {
       <section className="candidate-dashboard__stats" aria-label={t('dashboard.stats.aria_label', 'Statistici')}>
         <StatCard
           label={t('dashboard.stats.applications_submitted', { count: stats.applications })}
+          meta={counts.thisWeek > 0 ? t('dashboard.stats.this_week', { count: counts.thisWeek }) : ''}
           value={stats.applications}
           loading={statsLoading}
           actionTo="/applications"
         />
         <StatCard
           label={t('dashboard.stats.applications_viewed', { count: stats.viewed })}
+          meta={stats.applications > 0 ? t('dashboard.stats.view_rate', { rate: Math.round((stats.viewed / stats.applications) * 100) }) : ''}
           value={stats.viewed}
           loading={statsLoading}
           actionTo="/applications?status=vizualizata"
         />
         <StatCard
           label={t('dashboard.stats.jobs_saved', { count: stats.saved })}
+          meta={(() => {
+            const notApplied = [...savedJobs].filter((id) => !appliedIds.has(id)).length
+            return notApplied > 0 ? t('dashboard.stats.not_applied', { count: notApplied }) : ''
+          })()}
           value={stats.saved}
           loading={statsLoading}
           actionTo="/saved-jobs"

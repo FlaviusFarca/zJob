@@ -348,6 +348,9 @@
       "jobs_saved_one": "Job salvat",
       "jobs_saved_few": "Joburi salvate",
       "jobs_saved_other": "Joburi salvate",
+      "this_week": "{{count}} săptămâna aceasta",
+      "view_rate": "{{rate}}% rată de vizualizare",
+      "not_applied": "{{count}} fără aplicare",
       "error_load": "Nu am putut încărca toate statisticile.",
       "retry": "Reîncearcă",
       "aria_label": "Statistici"

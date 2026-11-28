@@ -342,6 +342,9 @@
       "applications_viewed_other": "Applications Viewed",
       "jobs_saved_one": "Job Saved",
       "jobs_saved_other": "Jobs Saved",
+      "this_week": "{{count}} this week",
+      "view_rate": "{{rate}}% view rate",
+      "not_applied": "{{count}} not applied",
       "error_load": "Could not load all statistics.",
       "retry": "Retry",
       "aria_label": "Statistics"
