@@ -767,6 +767,16 @@
     "all_criteria": "Toate joburile active"
   },
   "employerJobs": {
+    "applicants_count_one": "{{count}} aplicant",
+    "applicants_count_few": "{{count}} aplicanți",
+    "applicants_count_other": "{{count}} de aplicanți",
+    "views_count_one": "{{count}} vizualizare",
+    "views_count_few": "{{count}} vizualizări",
+    "views_count_other": "{{count}} de vizualizări",
+    "job_type_full_time": "Full-time",
+    "job_type_part_time": "Part-time",
+    "job_type_contract": "Contract",
+    "job_type_internship": "Internship",
     "loading": "Se încarcă...",
     "back_dashboard": "Înapoi la panou",
     "title": "Anunțurile tale",

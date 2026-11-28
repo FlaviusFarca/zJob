@@ -142,7 +142,7 @@ function Navbar() {
                 transition: 'all 0.2s'
               })}
             >
-              {t('employerJobs.title', 'Joburi')}
+              {t('nav.employer_jobs', 'Job listings')}
             </NavLink>
             <NavLink 
               to="/new"
@@ -156,7 +156,7 @@ function Navbar() {
                 transition: 'all 0.2s'
               })}
             >
-              {t('dashboard.employer.post_job', 'Postează job')}
+              {t('nav.post_job', 'Post a job')}
             </NavLink>
             <NavLink 
               to="/dashboard/companies"
@@ -170,7 +170,7 @@ function Navbar() {
                 transition: 'all 0.2s'
               })}
             >
-              {t('dashboard.my_companies', 'Firme')}
+              {t('nav.my_companies', 'My companies')}
             </NavLink>
           </nav>
         )}
