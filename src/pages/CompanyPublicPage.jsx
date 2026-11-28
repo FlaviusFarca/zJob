@@ -2,10 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabaseClient'
 import { useAuth } from '../lib/AuthProvider'
-import { getCompanyInitials } from '../lib/companyInitials'
+import CompanyAvatar from '../components/CompanyAvatar'
+import JobMetaChips from '../components/JobMetaChips'
 import {
-  formatExperienceLevel,
-  formatJobLocation,
   formatJobSalary,
   formatJobType,
   formatShortDate,
@@ -207,18 +206,11 @@ export default function CompanyPublicPage() {
         <section className="company-header-card">
           <div className="company-header-card__top">
             <div className="company-header-card__identity">
-              <div className="company-header-card__avatar" aria-hidden="true">
-                {company.logo_url ? (
-                  <img
-                    src={company.logo_url}
-                    alt=""
-                    className="saved-job-card__avatar-img"
-                    loading="lazy"
-                  />
-                ) : (
-                  getCompanyInitials(company.name)
-                )}
-              </div>
+              <CompanyAvatar
+                name={company.name}
+                logoUrl={company.logo_url}
+                size="xl"
+              />
 
               <div className="company-header-card__heading">
                 <div className="company-header-card__title-row">
@@ -399,10 +391,6 @@ export default function CompanyPublicPage() {
                 const isCandidate = profile?.role === 'candidat'
                 const alreadyApplied = isCandidate && appliedJobIds.has(job.id)
                 const isSaved = isCandidate && savedJobIds.has(job.id)
-                const { label: workModeLabel } = formatWorkMode(job, t)
-                const locationLabel = formatJobLocation(job, t)
-                const experienceLabel = formatExperienceLevel(job.experience_level, t)
-                const jobTypeLabel = formatJobType(job.job_type, t)
                 const salaryText = formatJobSalary(job, locale, t)
                 const postedLabel = formatShortDate(job.created_at, locale)
                 const saveTooltip = isSaved ? t('jobDetail.remove_saved') : t('jobDetail.save_job')
@@ -427,44 +415,7 @@ export default function CompanyPublicPage() {
                         )}
                       </div>
 
-                      <div className="saved-job-card__attributes">
-                        <span className="saved-job-chip saved-job-chip--mode">
-                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                            <rect x="2" y="3" width="20" height="14" rx="2" />
-                            <path d="M8 21h8" />
-                            <path d="M12 17v4" />
-                          </svg>
-                          <span>{workModeLabel}</span>
-                        </span>
-
-                        <span className="saved-job-chip">
-                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                            <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
-                            <circle cx="12" cy="10" r="3" />
-                          </svg>
-                          <span>{locationLabel}</span>
-                        </span>
-
-                        {experienceLabel && (
-                          <span className="saved-job-chip">
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                              <rect x="2" y="7" width="20" height="14" rx="2" />
-                              <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2" />
-                            </svg>
-                            <span>{experienceLabel}</span>
-                          </span>
-                        )}
-
-                        {jobTypeLabel && (
-                          <span className="saved-job-chip">
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                              <circle cx="12" cy="12" r="10" />
-                              <polyline points="12 6 12 12 16 14" />
-                            </svg>
-                            <span>{jobTypeLabel}</span>
-                          </span>
-                        )}
-                      </div>
+                      <JobMetaChips job={job} className="saved-job-card__attributes" />
 
                       {postedLabel && (
                         <p className="saved-job-card__saved-at">

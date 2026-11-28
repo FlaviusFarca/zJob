@@ -1,32 +1,20 @@
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import EmptyState from './EmptyState'
-
-function initials(name = '') {
-  return name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || '—'
-}
-
-function applicationStatus(application, t) {
-  if (application.status === 'expirata') return { label: t('dashboard.recentApplications.status_expired'), tone: 'expired' }
-  if (application.status === 'respinsa') return { label: t('dashboard.recentApplications.status_rejected'), tone: 'rejected' }
-  const hasInterview = (application.interviews || []).some(interview => interview.status !== 'respins')
-  if (hasInterview) return { label: t('dashboard.recentApplications.status_interview'), tone: 'interview' }
-  if (application.status === 'acceptata') return { label: t('dashboard.recentApplications.status_offer'), tone: 'offer' }
-  if (application.status === 'vizualizata') return { label: t('dashboard.recentApplications.status_viewed'), tone: 'viewed' }
-  return { label: t('dashboard.recentApplications.status_sent'), tone: 'sent' }
-}
+import CompanyAvatar from '../CompanyAvatar'
+import ApplicationStatusBadge from '../ApplicationStatusBadge'
+import { formatShortDate, getLocaleTag } from '../../lib/jobFormatting'
 
 function formatDate(value, locale) {
   const date = new Date(value)
   const diffDays = Math.round((date - Date.now()) / 86400000) || 0
   if (diffDays > -2) return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(diffDays, 'day')
-  const sameYear = date.getFullYear() === new Date().getFullYear()
-  return date.toLocaleDateString(locale, { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) })
+  return formatShortDate(value, locale)
 }
 
 export default function RecentApplications({ applications = [], loading, error, onRetry }) {
   const { t, i18n } = useTranslation()
-  const locale = i18n.resolvedLanguage?.startsWith('en') ? 'en-US' : 'ro-RO'
+  const locale = getLocaleTag(i18n)
 
   return (
     <section className="dashboard-panel dashboard-applications" aria-labelledby="recent-applications-title">
@@ -42,7 +30,7 @@ export default function RecentApplications({ applications = [], loading, error, 
         </div>
       ) : loading ? (
         <div className="dashboard-applications__skeleton" aria-label={t('dashboard.recentApplications.loading')}>
-          {[0, 1, 2].map(row => <div key={row} className="dashboard-skeleton-row"><span /><span /><span /><span /></div>)}
+          {[0, 1, 2].map((row) => <div key={row} className="dashboard-skeleton-row"><span /><span /><span /><span /></div>)}
         </div>
       ) : applications.length === 0 ? (
         <EmptyState
@@ -64,32 +52,35 @@ export default function RecentApplications({ applications = [], loading, error, 
               </tr>
             </thead>
             <tbody>
-              {applications.slice(0, 4).map(application => {
+              {applications.slice(0, 4).map((application) => {
                 const job = application.jobs
                 if (!job) return null
                 const company = job.companies?.name || t('dashboard.recentApplications.company_fallback')
-                const status = applicationStatus(application, t)
                 return (
                   <tr key={application.id}>
                     <td data-label={t('dashboard.recentApplications.col_company')}>
                       <div className="dashboard-company-cell">
-                        <span className="dashboard-company-avatar">{initials(company)}</span>
-                        <span>{company}</span>
+                        <CompanyAvatar
+                          name={company}
+                          logoUrl={job.companies?.logo_url}
+                          size="sm"
+                        />
+                        <span className="dashboard-company-cell__name">{company}</span>
                       </div>
                     </td>
-                    <td data-label={t('dashboard.recentApplications.col_role')}><Link className="dashboard-role-link" to={`/job-board/${job.id}`}>{job.title}</Link></td>
-                    <td data-label={t('dashboard.recentApplications.col_status')}>
-                      <Link
-                        to={`/applications?id=${application.id}`}
-                        className={`dashboard-status dashboard-status--${status.tone}`}
-                        style={{ textDecoration: 'none' }}
-                      >
-                        {status.label}
+                    <td data-label={t('dashboard.recentApplications.col_role')}>
+                      <Link className="dashboard-role-link" to={`/applications?id=${application.id}`}>
+                        {job.title}
                       </Link>
                     </td>
+                    <td data-label={t('dashboard.recentApplications.col_status')}>
+                      <ApplicationStatusBadge application={application} />
+                    </td>
                     <td data-label={t('dashboard.recentApplications.col_date')} className="dashboard-date-cell">
-  <time dateTime={application.created_at} title={new Date(application.created_at).toLocaleString(locale)}>{formatDate(application.created_at, locale)}</time>
-</td>
+                      <time dateTime={application.created_at} title={formatShortDate(application.created_at, locale)}>
+                        {formatDate(application.created_at, locale)}
+                      </time>
+                    </td>
                   </tr>
                 )
               })}

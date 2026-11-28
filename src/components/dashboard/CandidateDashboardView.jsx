@@ -113,7 +113,12 @@ export default function CandidateDashboardView() {
               .abortSignal(signal)
           : Promise.resolve(null),
         loadStats || loadJobs
-          ? supabase.from('saved_jobs').select('job_id, jobs(id, title, city, companies(name))').eq('candidate_id', profileId).abortSignal(signal)
+          ? supabase
+              .from('saved_jobs')
+              .select('job_id, jobs(id, title, city, country, salary_min, salary_max, companies(name))')
+              .eq('candidate_id', profileId)
+              .order('created_at', { ascending: false })
+              .abortSignal(signal)
           : Promise.resolve(null),
         loadJobs ? jobsQuery : Promise.resolve(null),
       ])
@@ -221,7 +226,7 @@ export default function CandidateDashboardView() {
     pendingSaveRef.current.delete(jobId)
   }
 
-  const savedPreview = savedRows.filter((r) => r.jobs && savedJobs.has(r.job_id)).slice(0, 2)
+  const savedPreview = savedRows.filter((r) => r.jobs && savedJobs.has(r.job_id)).slice(0, 3)
 
   return (
     <div className="candidate-dashboard">
@@ -241,19 +246,19 @@ export default function CandidateDashboardView() {
 
       <section className="candidate-dashboard__stats" aria-label={t('dashboard.stats.aria_label', 'Statistici')}>
         <StatCard
-          label={t('dashboard.stats.applications_submitted')}
+          label={t('dashboard.stats.applications_submitted', { count: stats.applications })}
           value={stats.applications}
           loading={statsLoading}
           actionTo="/applications"
         />
         <StatCard
-          label={t('dashboard.stats.applications_viewed')}
+          label={t('dashboard.stats.applications_viewed', { count: stats.viewed })}
           value={stats.viewed}
           loading={statsLoading}
           actionTo="/applications?status=vizualizata"
         />
         <StatCard
-          label={t('dashboard.stats.jobs_saved')}
+          label={t('dashboard.stats.jobs_saved', { count: stats.saved })}
           value={stats.saved}
           loading={statsLoading}
           actionTo="/saved-jobs"

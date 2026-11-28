@@ -5,17 +5,10 @@ import { useAuth } from '../lib/AuthProvider'
 import FavoriteStar from '../components/FavoriteStar'
 import CustomSelect from '../components/CustomSelect'
 import ApplyJobModal from '../components/ApplyJobModal'
-import { getCompanyInitials } from '../lib/companyInitials'
+import CompanyAvatar from '../components/CompanyAvatar'
+import JobMetaChips from '../components/JobMetaChips'
 import { isDigitalProfileComplete } from '../lib/profileValidation'
 import { useTranslation } from 'react-i18next'
-
-const EXPERIENCE_LABELS = {
-  'fara experienta': 'jobBoard.no_experience',
-  entry: 'jobBoard.entry',
-  mid: 'jobBoard.mid',
-  senior: 'jobBoard.senior',
-  executiv: 'jobBoard.executive',
-}
 
 const TOAST_DURATION_MS = 6500
 
@@ -447,14 +440,6 @@ export default function SavedJobsPage() {
               const isInactive = job.status !== 'activ'
               const alreadyApplied = appliedJobs.has(job.id)
               const companyId = job.company_id || job.companies?.id
-              const isRemote = job.work_mode === 'remote' || (job.work_mode !== 'hybrid' && job.work_mode !== 'on-site' && job.is_remote)
-              const workMode = job.work_mode === 'hybrid'
-                ? t('jobBoard.hybrid')
-                : isRemote
-                  ? t('jobBoard.remote')
-                  : t('jobBoard.on_site')
-              const location = [job.city, job.country].filter(Boolean).join(', ')
-                || (isRemote ? t('jobBoard.anywhere') : t('jobBoard.location_unspecified'))
               const salaryText =
                 job.salary_min && job.salary_max
                   ? `${job.salary_min.toLocaleString(locale)} – ${job.salary_max.toLocaleString(locale)} RON`
@@ -472,8 +457,6 @@ export default function SavedJobsPage() {
                     }),
                   })
                 : ''
-              const experienceKey = EXPERIENCE_LABELS[job.experience_level]
-              const experienceLabel = experienceKey ? t(experienceKey) : job.experience_level
 
               return (
                 <article
@@ -481,18 +464,11 @@ export default function SavedJobsPage() {
                   className={`saved-job-card ${isInactive ? 'saved-job-card--inactive' : ''}`}
                 >
                   <div className="saved-job-card__main">
-                    <div className="saved-job-card__avatar" aria-hidden="true">
-                      {job.companies?.logo_url ? (
-                        <img
-                          src={job.companies.logo_url}
-                          alt=""
-                          className="saved-job-card__avatar-img"
-                          loading="lazy"
-                        />
-                      ) : (
-                        getCompanyInitials(job.companies?.name)
-                      )}
-                    </div>
+                    <CompanyAvatar
+                      name={job.companies?.name}
+                      logoUrl={job.companies?.logo_url}
+                      size="lg"
+                    />
 
                     <div className="saved-job-card__body">
                       <div className="saved-job-card__title-row">
@@ -547,44 +523,7 @@ export default function SavedJobsPage() {
                         )}
                       </div>
 
-                      <div className="saved-job-card__attributes">
-                        <span className="saved-job-chip saved-job-chip--mode">
-                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                            <rect x="2" y="3" width="20" height="14" rx="2" />
-                            <path d="M8 21h8" />
-                            <path d="M12 17v4" />
-                          </svg>
-                          <span>{workMode}</span>
-                        </span>
-
-                        <span className="saved-job-chip">
-                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                            <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
-                            <circle cx="12" cy="10" r="3" />
-                          </svg>
-                          <span>{location}</span>
-                        </span>
-
-                        {experienceLabel && (
-                          <span className="saved-job-chip">
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                              <rect x="2" y="7" width="20" height="14" rx="2" />
-                              <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2" />
-                            </svg>
-                            <span>{experienceLabel}</span>
-                          </span>
-                        )}
-
-                        {job.job_type && (
-                          <span className="saved-job-chip">
-                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                              <circle cx="12" cy="12" r="10" />
-                              <polyline points="12 6 12 12 16 14" />
-                            </svg>
-                            <span>{t(`jobTypes.${job.job_type}`, { defaultValue: job.job_type })}</span>
-                          </span>
-                        )}
-                      </div>
+                      <JobMetaChips job={job} className="saved-job-card__attributes" />
 
                       {savedDateText && (
                         <p className="saved-job-card__saved-at">{savedDateText}</p>

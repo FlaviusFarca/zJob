@@ -50,7 +50,10 @@ export default function ProfileChecklist({ profile }) {
         >
           <span className={`dashboard-progress-track__fill dashboard-progress-track__fill--${tone}`} style={{ width: `${progress}%` }} />
         </div>
-        <Link to={`/profile#${next.section}`} className="dashboard-profile-compact__next">{next.label}</Link>
+        <Link to={`/profile#${next.section}`} className="dashboard-profile-compact__cta">
+          <span>{next.label}</span>
+          <span aria-hidden="true">→</span>
+        </Link>
       </section>
     )
   }

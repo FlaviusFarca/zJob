@@ -2,18 +2,22 @@ import { useEffect, useState, useMemo, useCallback, useRef } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabaseClient'
 import { useAuth } from '../lib/AuthProvider'
+import { isDigitalProfileComplete } from '../lib/profileValidation'
 import FavoriteStar from '../components/FavoriteStar'
 import CustomSelect from '../components/CustomSelect'
+import CompanyAvatar from '../components/CompanyAvatar'
+import JobMetaChips from '../components/JobMetaChips'
 import { useTranslation } from 'react-i18next'
 import { FILTERS_STORAGE_KEY, readCachedJobCount, readSavedJobFilters, saveCachedJobCount } from '../lib/jobBoardCache'
 import { EXPERIENCE_LEVEL_OPTIONS } from '../lib/jobConstants'
 import { calculateJobSkillMatch } from '../lib/skillMatch'
+import { formatJobSalary, formatJobType, getLocaleTag } from '../lib/jobFormatting'
 
 const RETURN_SCROLL_KEY = 'jobusor:job-board-return-scroll'
 const JOB_PAGE_SIZE = 20
 const defaultFilters = {
   search: '', country: '', city: '', work_modes: [], experience_level: [], job_type: [],
-  onlyWithSalary: false, minSalary: ''
+  onlyWithSalary: false, minSalary: '',
 }
 
 function readViewedJobIds(profileId) {
@@ -25,29 +29,16 @@ function readViewedJobIds(profileId) {
   }
 }
 
-const EXPERIENCE_KEYS = {
-  'fara experienta': 'jobBoard.no_experience',
-  entry: 'jobBoard.entry',
-  mid: 'jobBoard.mid',
-  senior: 'jobBoard.senior',
-  executiv: 'jobBoard.executive',
-}
-
-const JOB_TYPE_KEYS = {
-  'full-time': 'dashboard.jobCard.type_full_time',
-  'part-time': 'dashboard.jobCard.type_part_time',
-  contract: 'dashboard.jobCard.type_contract',
-  internship: 'dashboard.jobCard.type_internship',
-}
-
-function initials(name = '') {
-  return name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase() || '?'
+function getSkillMatchTone(percent) {
+  if (percent >= 75) return 'high'
+  if (percent >= 45) return 'medium'
+  return 'low'
 }
 
 function MultiSelectFilter({ label, name, options, selected, placeholder, hint, onToggle }) {
   const [open, setOpen] = useState(false)
   const filterRef = useRef(null)
-  const selectedOptions = options.filter(option => selected.includes(option.value))
+  const selectedOptions = options.filter((option) => selected.includes(option.value))
 
   useEffect(() => {
     if (!open) return undefined
@@ -75,7 +66,7 @@ function MultiSelectFilter({ label, name, options, selected, placeholder, hint, 
           aria-labelledby={`${name}-filter-label`}
           aria-haspopup="true"
           aria-expanded={open}
-          onClick={() => setOpen(value => !value)}
+          onClick={() => setOpen((value) => !value)}
         >
           <span className="jb-multiselect__value">
             {selectedOptions.length ? selectedOptions[0].label : placeholder}
@@ -88,7 +79,7 @@ function MultiSelectFilter({ label, name, options, selected, placeholder, hint, 
         {hint && <span className="jb-field__hint">{hint}</span>}
         {open && (
           <div className="jb-multiselect__menu" role="group" aria-label={label}>
-            {options.map(option => (
+            {options.map((option) => (
               <label className="jb-multiselect__option" key={option.value}>
                 <input
                   type="checkbox"
@@ -106,7 +97,8 @@ function MultiSelectFilter({ label, name, options, selected, placeholder, hint, 
 }
 
 export default function JobBoardPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const locale = getLocaleTag(i18n)
   const { profile } = useAuth()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
@@ -130,6 +122,8 @@ export default function JobBoardPage() {
   const [applyError, setApplyError] = useState('')
   const [availableLocations, setAvailableLocations] = useState({})
   const jobsRequestRef = useRef(0)
+  const mobileFilterTriggerRef = useRef(null)
+  const drawerCloseBtnRef = useRef(null)
 
   const [filters, setFilters] = useState(() => {
     const saved = readSavedJobFilters()
@@ -140,22 +134,40 @@ export default function JobBoardPage() {
     if (searchParams.has('city')) next.city = searchParams.get('city') || ''
     if (searchParams.has('onlyWithSalary')) next.onlyWithSalary = searchParams.get('onlyWithSalary') === 'true'
     if (searchParams.has('minSalary')) next.minSalary = searchParams.get('minSalary') || ''
-    const allowedExp = EXPERIENCE_LEVEL_OPTIONS.map(o => o.value)
-    const exp = searchParams.getAll('experience_level').flatMap(v => v.split(',')).map(v => v.trim()).filter(v => allowedExp.includes(v))
+    const allowedExp = EXPERIENCE_LEVEL_OPTIONS.map((o) => o.value)
+    const exp = searchParams.getAll('experience_level').flatMap((v) => v.split(',')).map((v) => v.trim()).filter((v) => allowedExp.includes(v))
     if (exp.length) next.experience_level = exp
-    const wm = searchParams.getAll('work_mode').flatMap(v => v.split(',')).map(v => v.trim()).filter(Boolean)
+    const wm = searchParams.getAll('work_mode').flatMap((v) => v.split(',')).map((v) => v.trim()).filter(Boolean)
     if (searchParams.get('remote') === '1' && !wm.includes('remote')) wm.push('remote')
     if (wm.length) next.work_modes = wm
-    const jt = searchParams.getAll('job_type').flatMap(v => v.split(',')).map(v => v.trim()).filter(Boolean)
+    const jt = searchParams.getAll('job_type').flatMap((v) => v.split(',')).map((v) => v.trim()).filter(Boolean)
     if (jt.length) next.job_type = jt
     return next
   })
+
   const [returnScrollPosition] = useState(() => {
     const saved = sessionStorage.getItem(RETURN_SCROLL_KEY)
     sessionStorage.removeItem(RETURN_SCROLL_KEY)
     return saved === null ? null : Number(saved)
   })
   const scrollRestored = useRef(false)
+
+  const closeFiltersDrawer = useCallback(() => {
+    setFiltersOpen(false)
+    window.requestAnimationFrame(() => {
+      mobileFilterTriggerRef.current?.focus()
+    })
+  }, [])
+
+  useEffect(() => {
+    if (!filtersOpen) return undefined
+    drawerCloseBtnRef.current?.focus()
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') closeFiltersDrawer()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [filtersOpen, closeFiltersDrawer])
 
   useEffect(() => {
     sessionStorage.setItem(FILTERS_STORAGE_KEY, JSON.stringify(filters))
@@ -165,12 +177,13 @@ export default function JobBoardPage() {
     if (filters.city) params.set('city', filters.city)
     if (filters.onlyWithSalary) params.set('onlyWithSalary', 'true')
     if (filters.minSalary) params.set('minSalary', filters.minSalary)
-    filters.experience_level.forEach(v => params.append('experience_level', v))
-    filters.work_modes.forEach(v => params.append('work_mode', v))
-    filters.job_type.forEach(v => params.append('job_type', v))
+    filters.experience_level.forEach((v) => params.append('experience_level', v))
+    filters.work_modes.forEach((v) => params.append('work_mode', v))
+    filters.job_type.forEach((v) => params.append('job_type', v))
     const qs = params.toString()
     navigate(qs ? `?${qs}` : '', { replace: true })
   }, [filters, navigate])
+
   useEffect(() => {
     if (profile?.role !== 'candidat') {
       setAppliedJobs(new Set())
@@ -183,12 +196,12 @@ export default function JobBoardPage() {
 
     supabase.from('applications').select('job_id').eq('candidate_id', profile.id)
       .then(({ data, error }) => {
-        if (!error && data) setAppliedJobs(new Set(data.map(application => application.job_id)))
+        if (!error && data) setAppliedJobs(new Set(data.map((application) => application.job_id)))
       })
 
     supabase.from('saved_jobs').select('job_id').eq('candidate_id', profile.id)
       .then(({ data, error }) => {
-        if (!error && data) setSavedJobs(new Set(data.map(s => s.job_id)))
+        if (!error && data) setSavedJobs(new Set(data.map((s) => s.job_id)))
       })
   }, [profile?.id, profile?.role])
 
@@ -209,14 +222,14 @@ export default function JobBoardPage() {
 
       if (!error && data) {
         const locs = {}
-        data.forEach(job => {
+        data.forEach((job) => {
           if (!job.country) return
           if (!locs[job.country]) locs[job.country] = new Set()
           if (job.city) locs[job.country].add(job.city)
         })
 
         const formatted = {}
-        Object.keys(locs).forEach(country => {
+        Object.keys(locs).forEach((country) => {
           formatted[country] = Array.from(locs[country]).sort()
         })
         setAvailableLocations(formatted)
@@ -225,12 +238,7 @@ export default function JobBoardPage() {
     fetchLocations()
   }, [])
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => fetchJobs(0, false), filters.search.trim() ? 300 : 0)
-    return () => window.clearTimeout(timer)
-  }, [filters, sort])
-
-  async function fetchJobs(pageIndex = 0, append = false) {
+  const fetchJobs = useCallback(async (pageIndex = 0, append = false) => {
     const requestId = ++jobsRequestRef.current
     if (append) {
       setLoadingMore(true)
@@ -241,7 +249,7 @@ export default function JobBoardPage() {
       setHasMore(false)
     }
 
-    const requiresCity = filters.work_modes.some(mode => mode === 'on-site' || mode === 'hybrid')
+    const requiresCity = filters.work_modes.some((mode) => mode === 'on-site' || mode === 'hybrid')
     if (requiresCity && (!filters.country || !filters.city)) {
       if (requestId !== jobsRequestRef.current) return
       setJobs([])
@@ -256,10 +264,9 @@ export default function JobBoardPage() {
     const buildJobsQuery = (legacyMode = false, selectedModes = filters.work_modes) => {
       let query = supabase
         .from('jobs')
-        .select('*, companies!inner(name)', { count: 'exact' })
+        .select('*, companies!inner(id, name, is_domain_verified)', { count: 'exact' })
         .eq('status', 'activ')
 
-      // Sorting
       if (sort === 'salary_desc') {
         query = query.order('salary_max', { ascending: false }).order('created_at', { ascending: false })
       } else if (sort === 'salary_asc') {
@@ -305,7 +312,7 @@ export default function JobBoardPage() {
     if (missingWorkModeColumn && filters.work_modes.length) {
       const hybridSelected = filters.work_modes.includes('hybrid')
       setLegacyModeWarning(hybridSelected)
-      const fallbackModes = filters.work_modes.filter(mode => mode !== 'hybrid')
+      const fallbackModes = filters.work_modes.filter((mode) => mode !== 'hybrid')
       if (fallbackModes.length === 0) {
         if (requestId !== jobsRequestRef.current) return
         setJobs([])
@@ -324,7 +331,7 @@ export default function JobBoardPage() {
     if (requestId !== jobsRequestRef.current) return
 
     if (!error && data) {
-      setJobs(current => append ? [...current, ...data] : data)
+      setJobs((current) => (append ? [...current, ...data] : data))
       setResultCount(count || 0)
       if (!append && typeof count === 'number') saveCachedJobCount(filters, count)
       setHasMore(typeof count === 'number' ? (pageIndex + 1) * JOB_PAGE_SIZE < count : data.length === JOB_PAGE_SIZE)
@@ -340,10 +347,15 @@ export default function JobBoardPage() {
         setJobsError(t('jobBoard.load_error_copy'))
       }
     }
-    
+
     setLoading(false)
     setLoadingMore(false)
-  }
+  }, [filters, sort, t])
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => fetchJobs(0, false), filters.search.trim() ? 300 : 0)
+    return () => window.clearTimeout(timer)
+  }, [fetchJobs, filters.search])
 
   const loadMoreJobs = () => {
     if (!loading && !loadingMore && hasMore) fetchJobs(page + 1, true)
@@ -369,7 +381,7 @@ export default function JobBoardPage() {
       return
     }
 
-    setSavedJobs(current => {
+    setSavedJobs((current) => {
       const next = new Set(current)
       if (isSaved) next.delete(jobId)
       else next.add(jobId)
@@ -400,10 +412,10 @@ export default function JobBoardPage() {
           candidate_id: profile.id,
           cover_letter: '',
           cv_type: 'digital',
-          status: 'noua'
+          status: 'noua',
         })
       if (error) throw error
-      setAppliedJobs(current => new Set([...current, jobId]))
+      setAppliedJobs((current) => new Set([...current, jobId]))
     } catch (err) {
       setApplyError(err.message || t('savedJobs.apply_error', { defaultValue: 'Could not submit application.' }))
     } finally {
@@ -413,11 +425,11 @@ export default function JobBoardPage() {
 
   const handleFilterChange = useCallback((e) => {
     const { name, value, type, checked } = e.target
-    setFilters(f => ({ ...f, [name]: type === 'checkbox' ? checked : value }))
+    setFilters((f) => ({ ...f, [name]: type === 'checkbox' ? checked : value }))
   }, [])
 
   const handleCountryChange = useCallback((e) => {
-    setFilters(f => ({ ...f, country: e.target.value, city: '' }))
+    setFilters((f) => ({ ...f, country: e.target.value, city: '' }))
   }, [])
 
   const resetFilters = useCallback(() => {
@@ -425,10 +437,10 @@ export default function JobBoardPage() {
   }, [])
 
   const toggleMultiFilter = useCallback((name, value) => {
-    setFilters(current => ({
+    setFilters((current) => ({
       ...current,
       [name]: current[name].includes(value)
-        ? current[name].filter(item => item !== value)
+        ? current[name].filter((item) => item !== value)
         : [...current[name], value],
     }))
   }, [])
@@ -443,38 +455,91 @@ export default function JobBoardPage() {
     [filters.country, availableLocations]
   )
 
-  const requiresCity = filters.work_modes.some(mode => mode === 'on-site' || mode === 'hybrid')
+  const requiresCity = filters.work_modes.some((mode) => mode === 'on-site' || mode === 'hybrid')
   const citySelectionMissing = requiresCity && (!filters.country || !filters.city)
-  const activeFilterCount = filters.work_modes.length + filters.experience_level.length + filters.job_type.length + Number(Boolean(filters.country)) + Number(Boolean(filters.city)) + Number(Boolean(filters.onlyWithSalary)) + Number(Boolean(filters.minSalary))
+  const activeFilterCount =
+    filters.work_modes.length +
+    filters.experience_level.length +
+    filters.job_type.length +
+    Number(Boolean(filters.country)) +
+    Number(Boolean(filters.city)) +
+    Number(Boolean(filters.onlyWithSalary)) +
+    Number(Boolean(filters.minSalary)) +
+    Number(Boolean(filters.search.trim()))
   const cachedResultCount = useMemo(() => readCachedJobCount(filters), [filters])
   const loadingSkeletonCount = Math.min(cachedResultCount ?? JOB_PAGE_SIZE, JOB_PAGE_SIZE)
-
-  const hasActiveFilters = activeFilterCount > 0 || Boolean(filters.search.trim())
+  const hasActiveFilters = activeFilterCount > 0
 
   const rememberListPosition = () => {
     sessionStorage.setItem(RETURN_SCROLL_KEY, String(window.scrollY))
   }
 
   return (
-    <div className="jb-layout">
+    <div className="dash-layout jb-layout">
       <div className="jb-mobile-toolbar">
         <label className="sr-only" htmlFor="mobile-job-search">{t('jobBoard.keyword')}</label>
-        <input id="mobile-job-search" type="search" name="search" value={filters.search} onChange={handleFilterChange} placeholder={t('jobBoard.keyword_placeholder')} />
-        <button type="button" onClick={() => setFiltersOpen(open => !open)} aria-expanded={filtersOpen} aria-controls="job-board-filters">
-          {filtersOpen ? t('jobBoard.hide_filters') : t('jobBoard.filters')}
+        <input
+          id="mobile-job-search"
+          type="search"
+          name="search"
+          value={filters.search}
+          onChange={handleFilterChange}
+          placeholder={t('jobBoard.keyword_placeholder')}
+        />
+        <button
+          ref={mobileFilterTriggerRef}
+          type="button"
+          onClick={() => setFiltersOpen((open) => !open)}
+          aria-expanded={filtersOpen}
+          aria-controls="job-board-filters"
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+          </svg>
+          <span>{t('jobBoard.filters')}</span>
           {activeFilterCount > 0 && <span className="jb-mobile-toolbar__count">{activeFilterCount}</span>}
         </button>
       </div>
-      
+
+      {filtersOpen && (
+        <div
+          className="jb-drawer-backdrop"
+          onClick={closeFiltersDrawer}
+          aria-hidden="true"
+        />
+      )}
+
       {/* Sidebar Filters */}
       <aside id="job-board-filters" className={`jb-sidebar ${filtersOpen ? 'jb-sidebar--open' : ''}`}>
         <div className="jb-sidebar__head">
-          <h2 className="jb-sidebar__title">{t('jobBoard.filter_jobs')}</h2>
-          {hasActiveFilters && (
-            <button type="button" onClick={resetFilters} className="jb-sidebar__reset">
-              {t('jobBoard.reset_filters')}
+          <div className="jb-sidebar__title-group">
+            <h2 className="jb-sidebar__title">{t('jobBoard.filter_jobs')}</h2>
+            {activeFilterCount > 0 && (
+              <span
+                className="jb-sidebar__active-pill"
+                title={t('jobBoard.active_filters', { count: activeFilterCount })}
+              >
+                {activeFilterCount}
+              </span>
+            )}
+          </div>
+
+          <div className="jb-sidebar__head-actions">
+            {hasActiveFilters && (
+              <button type="button" onClick={resetFilters} className="jb-sidebar__reset">
+                {t('jobBoard.clear_all')}
+              </button>
+            )}
+            <button
+              ref={drawerCloseBtnRef}
+              type="button"
+              onClick={closeFiltersDrawer}
+              className="jb-sidebar__close"
+              aria-label={t('jobBoard.close_filters')}
+            >
+              ×
             </button>
-          )}
+          </div>
         </div>
 
         {profile?.role === 'candidat' && hasActiveFilters && (
@@ -521,7 +586,9 @@ export default function JobBoardPage() {
             { value: 'remote', label: t('jobBoard.remote') },
           ]}
         />
-          {filters.work_modes.includes('remote') && <p className="jb-field__hint jb-field__remote-hint">{t('jobBoard.remote_location_hint')}</p>}
+        {filters.work_modes.includes('remote') && (
+          <p className="jb-field__hint jb-field__remote-hint">{t('jobBoard.remote_location_hint')}</p>
+        )}
 
         <div className="jb-field">
           <label className="jb-field__label" htmlFor="filter-country">{t('jobBoard.country')}{requiresCity ? ' *' : ''}</label>
@@ -533,7 +600,7 @@ export default function JobBoardPage() {
             aria-required={requiresCity}
             options={[
               { value: '', label: requiresCity ? t('jobBoard.choose_country') : t('jobBoard.all_countries') },
-              ...sortedCountries.map(c => ({ value: c, label: c })),
+              ...sortedCountries.map((c) => ({ value: c, label: c })),
             ]}
           />
         </div>
@@ -557,7 +624,7 @@ export default function JobBoardPage() {
                     ? t('jobBoard.choose_city')
                     : t('jobBoard.all_cities'),
               },
-              ...citiesForCountry.map(c => ({ value: c, label: c })),
+              ...citiesForCountry.map((c) => ({ value: c, label: c })),
             ]}
           />
           {citySelectionMissing && <p className="jb-field__hint" id="city-filter-hint">{t('jobBoard.city_required_hint')}</p>}
@@ -578,20 +645,20 @@ export default function JobBoardPage() {
           ]}
         />
 
-<MultiSelectFilter
+        <MultiSelectFilter
           label={t('jobBoard.job_type')}
           name="job_type"
           selected={filters.job_type}
           placeholder={t('jobBoard.all_job_types')}
           onToggle={toggleMultiFilter}
           options={[
-            { value: 'full-time', label: 'Full-time' },
-            { value: 'part-time', label: 'Part-time' },
-            { value: 'contract', label: 'Contract' },
-            { value: 'internship', label: 'Internship' },
+            { value: 'full-time', label: formatJobType('full-time', t) },
+            { value: 'part-time', label: formatJobType('part-time', t) },
+            { value: 'contract', label: formatJobType('contract', t) },
+            { value: 'internship', label: formatJobType('internship', t) },
           ]}
         />
-        
+
         <div className="jb-field">
           <label className="jb-field__label" htmlFor="filter-min-salary">
             {t('jobBoardExtras.min_salary_placeholder')}
@@ -616,19 +683,30 @@ export default function JobBoardPage() {
             <span>{t('jobBoardExtras.only_with_salary')}</span>
           </label>
         </div>
+
+        {hasActiveFilters && (
+          <button type="button" onClick={resetFilters} className="jb-reset-btn">
+            {t('jobBoard.reset_filters')}
+          </button>
+        )}
       </aside>
 
       {/* Main List */}
       <main className="jb-main">
         <div className="jb-main__head">
           <div>
-            <h1 className="jb-main__title">{t('jobBoard.available_jobs')}</h1>
+            <div className="applications-page__title-row">
+              <h1 className="jb-main__title">{t('jobBoard.available_jobs')}</h1>
+              {!loading && !citySelectionMissing && (
+                <span className="applications-page__total-pill">{resultCount}</span>
+              )}
+            </div>
             <p className="jb-main__subtitle" aria-live="polite">
               {loading
                 ? t('jobBoard.loading_count')
                 : citySelectionMissing
-                ? t('jobBoard.city_required_hint')
-                : t('jobBoard.result_count', { count: resultCount })}
+                  ? t('jobBoard.city_required_hint')
+                  : t('jobBoard.result_count', { count: resultCount })}
             </p>
           </div>
           <div className="jb-sort">
@@ -636,7 +714,7 @@ export default function JobBoardPage() {
             <CustomSelect
               id="filter-sort"
               value={sort}
-              onChange={e => setSort(e.target.value)}
+              onChange={(e) => setSort(e.target.value)}
               className="custom-select--sort"
               options={[
                 { value: 'newest', label: t('jobBoard.sort_newest') },
@@ -684,144 +762,181 @@ export default function JobBoardPage() {
           <div className="jb-empty">
             <h3>{t('jobBoard.empty_title')}</h3>
             <p>{t('jobBoard.empty_copy')}</p>
-            <button type="button" onClick={resetFilters} className="jb-empty__reset">{t('jobBoard.reset_filters')}</button>
+            <button type="button" onClick={resetFilters} className="app-btn app-btn--secondary">
+              {t('jobBoard.reset_filters')}
+            </button>
           </div>
         ) : (
           <>
             <div className="jb-grid">
-              {jobs.map(job => {
-              const skillMatch = profile?.role === 'candidat' ? calculateJobSkillMatch(profile.skills, job) : { percent: 0, matched: [] }
-              const isRemote = job.work_mode === 'remote' || job.is_remote
-              const workMode = job.work_mode === 'hybrid' ? t('jobBoard.hybrid') : isRemote ? t('jobBoard.remote') : t('jobBoard.on_site')
-              const location = [job.city, job.country].filter(Boolean).join(', ') || (isRemote ? t('jobBoard.anywhere') : t('jobBoard.location_unspecified'))
-              const level = EXPERIENCE_KEYS[job.experience_level] ? t(EXPERIENCE_KEYS[job.experience_level]) : job.experience_level
-              const jobType = JOB_TYPE_KEYS[job.job_type] ? t(JOB_TYPE_KEYS[job.job_type]) : job.job_type
-              const salary = job.salary_min && job.salary_max
-                ? `${job.salary_min.toLocaleString()} – ${job.salary_max.toLocaleString()} RON`
-                : job.salary_min
-                  ? `${t('jobBoard.from')} ${job.salary_min.toLocaleString()} RON`
-                  : job.salary_max
-                    ? `${t('jobBoard.up_to')} ${job.salary_max.toLocaleString()} RON`
-                    : null
-              const isCandidate = profile?.role === 'candidat'
-              const alreadyApplied = appliedJobs.has(job.id)
-              const isViewed = isCandidate && !alreadyApplied && viewedJobs.has(job.id)
-              const openCompany = (e) => {
-                e.preventDefault()
-                e.stopPropagation()
-                navigate(`/companies/${job.company_id}`)
-              }
-              return (
-                <article key={job.id} className="jb-card">
-                  <Link to={`/job-board/${job.id}`} className="jb-card__link" onClick={rememberListPosition}>
-                    <div className="jb-card__header">
-                      <span className="dashboard-company-avatar dashboard-company-avatar--large" aria-hidden="true">{initials(job.companies?.name)}</span>
-                      <div className="jb-card__heading">
-                        <h2 className="jb-card__title">{job.title}</h2>
-                        <div className="jb-card__subline">
-                          {job.company_id ? (
-                            <span
-                              role="link"
-                              tabIndex={0}
-                              onClick={openCompany}
-                              onKeyDown={(e) => { if (e.key === 'Enter') openCompany(e) }}
-                              className="jb-card__company jb-card__company--link"
-                            >
-                              {job.companies?.name}
-                            </span>
-                          ) : (
-                            <span className="jb-card__company">{job.companies?.name}</span>
-                          )}
-                          {jobType && <span className="jb-card__type">{jobType}</span>}
+              {jobs.map((job) => {
+                const skillMatch = profile?.role === 'candidat' ? calculateJobSkillMatch(profile.skills, job) : { percent: 0, matched: [] }
+                const matchTone = skillMatch.percent > 0 ? getSkillMatchTone(skillMatch.percent) : null
+                const jobType = formatJobType(job.job_type, t)
+                const salary = formatJobSalary(job, locale, t)
+                const isCandidate = profile?.role === 'candidat'
+                const alreadyApplied = isCandidate && appliedJobs.has(job.id)
+                const isViewed = isCandidate && !alreadyApplied && viewedJobs.has(job.id)
+                const isSaved = savedJobs.has(job.id)
+                const companyId = job.company_id || job.companies?.id
+                const openCompany = (e) => {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  navigate(`/companies/${companyId}`)
+                }
+                const saveTooltip = isSaved
+                  ? t('jobBoard.remove_favorite', { defaultValue: 'Remove from favorites' })
+                  : t('jobBoard.add_favorite', { defaultValue: 'Save job' })
+
+                return (
+                  <article key={job.id} className="jb-card">
+                    <Link to={`/job-board/${job.id}`} className="jb-card__link" onClick={rememberListPosition}>
+                      <div className="jb-card__header">
+                        <CompanyAvatar
+                          name={job.companies?.name}
+                          logoUrl={job.companies?.logo_url}
+                          size="md"
+                        />
+
+                        <div className="jb-card__heading">
+                          <div className="jb-card__title-block">
+                            <h2 className="jb-card__title">{job.title}</h2>
+                            {alreadyApplied && (
+                              <span className="saved-job-card__status-badge saved-job-card__status-badge--applied">
+                                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                  <path d="M20 6 9 17l-5-5" />
+                                </svg>
+                                <span>{t('jobBoard.applied_badge')}</span>
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="jb-card__subline">
+                            {companyId ? (
+                              <span
+                                role="link"
+                                tabIndex={0}
+                                onClick={openCompany}
+                                onKeyDown={(e) => { if (e.key === 'Enter') openCompany(e) }}
+                                className="jb-card__company jb-card__company--link"
+                              >
+                                <span>{job.companies?.name}</span>
+                                {job.companies?.is_domain_verified && (
+                                  <span
+                                    className="app-card__verified-badge"
+                                    title={t('companyPublic.verified_domain')}
+                                    aria-label={t('companyPublic.verified_domain')}
+                                  >
+                                    ✓
+                                  </span>
+                                )}
+                              </span>
+                            ) : (
+                              <span className="jb-card__company">{job.companies?.name}</span>
+                            )}
+                            {jobType && <span className="jb-card__type">{jobType}</span>}
+                          </div>
                         </div>
                       </div>
-                    </div>
 
-                    <div className="jb-card__meta">
-                      <span className="jb-card__work-mode">{workMode}</span>
-                      <span>{location}</span>
-                      {level && <span>{level}</span>}
-                    </div>
+                      <JobMetaChips job={job} showType={false} compact className="jb-card__chips" />
 
-                    <div className="jb-card__facts">
-                      {salary
-                        ? <strong className="jb-card__salary-text">{salary}</strong>
-                        : <span className="jb-card__salary-text jb-card__salary-text--muted">{t('dashboard.jobCard.salary_unspecified')}</span>}
-                      {(skillMatch.percent > 0 || isViewed) && (
-                        <div className="jb-card__badges">
-                          {skillMatch.percent > 0 && (
-                            <span className="jb-card__badge jb-card__badge--match" title={skillMatch.matched.join(', ')}>
-                              {t('jobBoardExtras.skill_match', { percent: skillMatch.percent })}
-                            </span>
-                          )}
-                          {isViewed && <span className="jb-card__badge jb-card__badge--viewed">{t('jobBoard.viewed')}</span>}
-                        </div>
-                      )}
-                    </div>
+                      <div className="jb-card__facts">
+                        {salary ? (
+                          <strong className="jb-card__salary-text">{salary}</strong>
+                        ) : (
+                          <span className="jb-card__salary-text jb-card__salary-text--muted">
+                            {t('dashboard.jobCard.salary_unspecified')}
+                          </span>
+                        )}
 
-                    {job.description && (
-                      <div className="jb-card__desc-wrapper">
-                        <p className={`jb-card__desc ${expandedJobs.has(job.id) ? 'jb-card__desc--expanded' : ''}`}>
-                          {job.description}
-                        </p>
-                        {job.description.length > 140 && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.preventDefault()
-                              e.stopPropagation()
-                              setExpandedJobs(prev => {
-                                const next = new Set(prev)
-                                if (next.has(job.id)) next.delete(job.id)
-                                else next.add(job.id)
-                                return next
-                              })
-                            }}
-                            className="jb-card__desc-toggle"
-                          >
-                            {expandedJobs.has(job.id) ? t('jobBoard.see_less') : t('jobBoard.see_more')}
-                          </button>
+                        {(matchTone || isViewed) && (
+                          <div className="jb-card__badges">
+                            {matchTone && (
+                              <span
+                                className={`jb-card__badge jb-card__badge--match-${matchTone}`}
+                                title={skillMatch.matched.join(', ')}
+                              >
+                                {t('jobBoardExtras.skill_match', { percent: skillMatch.percent })}
+                              </span>
+                            )}
+                            {isViewed && <span className="jb-card__badge jb-card__badge--viewed">{t('jobBoard.viewed')}</span>}
+                          </div>
                         )}
                       </div>
-                    )}
-                  </Link>
-                  {(!profile || isCandidate) && (
-                    <div className="jb-card__footer">
-                      {isCandidate && (
+
+                      {job.description && (
+                        <div className="jb-card__desc-wrapper">
+                          <p className={`jb-card__desc ${expandedJobs.has(job.id) ? 'jb-card__desc--expanded' : ''}`}>
+                            {job.description}
+                          </p>
+                          {job.description.length > 140 && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.preventDefault()
+                                e.stopPropagation()
+                                setExpandedJobs((prev) => {
+                                  const next = new Set(prev)
+                                  if (next.has(job.id)) next.delete(job.id)
+                                  else next.add(job.id)
+                                  return next
+                                })
+                              }}
+                              className="jb-card__desc-toggle"
+                            >
+                              {expandedJobs.has(job.id) ? t('jobBoard.see_less') : t('jobBoard.see_more')}
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </Link>
+
+                    {(!profile || isCandidate) && (
+                      <div className="jb-card__footer">
+                        {isCandidate && (
+                          alreadyApplied ? (
+                            <Link
+                              to={`/applications?job=${job.id}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="jb-view-app-btn"
+                            >
+                              <span>{t('jobBoard.view_application')}</span>
+                              <span aria-hidden="true">→</span>
+                            </Link>
+                          ) : (
+                            <button
+                              type="button"
+                              className="jb-apply-btn"
+                              disabled={applyingJobId === job.id}
+                              onClick={(e) => handleQuickApply(e, job.id)}
+                            >
+                              {applyingJobId === job.id ? t('jobBoard.applying') : t('jobBoard.apply_quick')}
+                            </button>
+                          )
+                        )}
                         <button
                           type="button"
-                          className={`jb-apply-btn ${alreadyApplied ? 'jb-apply-btn--applied' : ''}`}
-                          disabled={applyingJobId === job.id || alreadyApplied}
-                          onClick={(e) => handleQuickApply(e, job.id)}
+                          onClick={(e) => toggleSaveJob(e, job.id)}
+                          className={`jb-card__favorite ${isSaved ? 'jb-card__favorite--saved' : ''}`}
+                          aria-label={saveTooltip}
+                          aria-pressed={isSaved}
+                          title={saveTooltip}
                         >
-                          {applyingJobId === job.id
-                            ? t('jobBoard.applying')
-                            : alreadyApplied
-                            ? t('jobBoard.applied')
-                            : t('jobBoard.apply_quick')}
+                          <FavoriteStar filled={isSaved} size={18} />
                         </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={(e) => toggleSaveJob(e, job.id)}
-                        className={`jb-card__favorite ${savedJobs.has(job.id) ? 'jb-card__favorite--saved' : ''}`}
-                        aria-label={savedJobs.has(job.id) ? t('jobBoard.remove_favorite', { defaultValue: 'Remove from favorites' }) : t('jobBoard.add_favorite', { defaultValue: 'Save job' })}
-                        aria-pressed={savedJobs.has(job.id)}
-                        title={savedJobs.has(job.id) ? t('jobBoard.remove_favorite', { defaultValue: 'Remove from favorites' }) : t('jobBoard.add_favorite', { defaultValue: 'Save job' })}
-                      >
-                        <FavoriteStar filled={savedJobs.has(job.id)} />
-                      </button>
-                    </div>
-                  )}
-                </article>
-            )})}
-          </div>
-          {loadMoreError && <p className="jb-filter-warning" role="alert">{loadMoreError}</p>}
-          {hasMore && (
-            <button type="button" className="jb-load-more" onClick={loadMoreJobs} disabled={loadingMore}>
-              {loadingMore ? t('jobBoard.loading_more') : t('jobBoard.load_more')}
-            </button>
-          )}
+                      </div>
+                    )}
+                  </article>
+                )
+              })}
+            </div>
+            {loadMoreError && <p className="jb-filter-warning" role="alert">{loadMoreError}</p>}
+            {hasMore && (
+              <button type="button" className="app-btn app-btn--secondary jb-load-more" onClick={loadMoreJobs} disabled={loadingMore}>
+                {loadingMore ? t('jobBoard.loading_more') : t('jobBoard.load_more')}
+              </button>
+            )}
           </>
         )}
       </main>
