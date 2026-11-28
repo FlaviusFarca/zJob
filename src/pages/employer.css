@@ -180,9 +180,24 @@
   width: 38px;
   height: 38px;
   border-radius: 10px;
-  background: #f1f5f9;
-  color: #475569;
+  background: #f3f4f6;
+  color: #374151;
   flex-shrink: 0;
+}
+
+.emp-kpi-card__icon--green {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.emp-kpi-card__icon--blue {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.emp-kpi-card__icon--amber {
+  background: #fffbeb;
+  color: #b45309;
 }
 
 .emp-kpi-card__body {
@@ -548,6 +563,99 @@
 
 .emp-table tr:last-child td {
   border-bottom: none;
+}
+
+.emp-table tbody tr {
+  transition: background-color 0.15s;
+}
+
+.emp-table tbody tr:hover {
+  background: #f8fafc;
+}
+
+.emp-subtitle-skeleton {
+  height: 16px;
+  width: 320px;
+  max-width: 100%;
+  border-radius: 6px;
+  background: #e2e8f0;
+  margin-top: 6px;
+}
+
+.emp-row__meta--nowrap {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Hiring Pipeline Card */
+.emp-pipeline {
+  padding: 16px 20px;
+}
+
+.emp-pipeline__bar {
+  display: flex;
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #f1f5f9;
+  gap: 2px;
+  margin-bottom: 14px;
+}
+
+.emp-pipeline__seg {
+  height: 100%;
+  transition: width 0.25s ease;
+}
+
+.emp-pipeline__seg--new { background: #3b82f6; }
+.emp-pipeline__seg--viewed { background: #6366f1; }
+.emp-pipeline__seg--interview { background: #f59e0b; }
+.emp-pipeline__seg--accepted { background: #059669; }
+
+.emp-pipeline__legend {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 12px;
+  margin-bottom: 14px;
+}
+
+.emp-pipeline__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.8125rem;
+  color: #475569;
+}
+
+.emp-pipeline__item-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.emp-pipeline__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.emp-pipeline__dot--new { background: #3b82f6; }
+.emp-pipeline__dot--viewed { background: #6366f1; }
+.emp-pipeline__dot--interview { background: #f59e0b; }
+.emp-pipeline__dot--accepted { background: #059669; }
+
+.emp-pipeline__count {
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.emp-pipeline__footer {
+  padding-top: 12px;
+  border-top: 1px solid #f1f5f9;
+  font-size: 0.8125rem;
+  color: #64748b;
 }
 
 .emp-table__actions {

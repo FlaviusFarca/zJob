@@ -120,6 +120,36 @@ export default function EmployerDashboardView({
   const verifiedCompaniesCount = companies.filter((c) => c.status === 'verified' || c.status === 'approved').length
   const pendingCompaniesCount = companies.filter((c) => c.status === 'pending').length
 
+  const pipelineCounts = jobs.reduce(
+    (acc, j) => {
+      for (const a of j.applications || []) {
+        if (a.status === 'noua') acc.new += 1
+        else if (a.status === 'vizualizata') acc.viewed += 1
+        else if (a.status === 'interviu' || a.status === 'interviews') acc.interview += 1
+        else if (a.status === 'acceptata') acc.accepted += 1
+      }
+      return acc
+    },
+    { new: 0, viewed: 0, interview: 0, accepted: 0 }
+  )
+  const firstJobWithNew = jobs.find((j) => (j.applications || []).some((a) => a.status === 'noua'))
+  const reviewedCount = totalApplications - newApplications
+  const reviewedPercent = totalApplications > 0 ? Math.round((reviewedCount / totalApplications) * 100) : 0
+
+  const getDynamicSubtitle = () => {
+    if (jobs.length === 0) return t('employerDashboard.subtitle_empty')
+    if (newApplications > 0 && pendingCompaniesCount > 0) {
+      return t('employerDashboard.subtitle_new_and_pending', { count: newApplications, pending: pendingCompaniesCount })
+    }
+    if (newApplications > 0) {
+      return t('employerDashboard.subtitle_new_only', { count: newApplications })
+    }
+    if (pendingCompaniesCount > 0) {
+      return t('employerDashboard.subtitle_pending_only', { count: pendingCompaniesCount })
+    }
+    return t('employerDashboard.subtitle_caught_up')
+  }
+
   const displayName =
     profile?.first_name?.trim() ||
     user?.email?.split('@')[0] ||
@@ -150,7 +180,11 @@ export default function EmployerDashboardView({
         <div>
           <p className="emp-eyebrow">{t('employerDashboard.eyebrow')}</p>
           <h1 className="emp-title">{t('employerDashboard.welcome', { name: displayName })}</h1>
-          <p className="emp-subtitle">{t('employerDashboard.subtitle')}</p>
+          {loading || companiesLoading ? (
+            <div className="emp-subtitle-skeleton" aria-hidden="true" />
+          ) : (
+            <p className="emp-subtitle">{getDynamicSubtitle()}</p>
+          )}
         </div>
 
         <div className="emp-header__actions">
@@ -183,7 +217,7 @@ export default function EmployerDashboardView({
       <section className="emp-kpi-grid" aria-label={t('employerDashboard.kpi_aria', { defaultValue: 'Key metrics' })}>
         <Link to="/jobs" className="emp-kpi-card">
           <div className="emp-kpi-card__left">
-            <span className="emp-kpi-card__icon" aria-hidden="true">
+            <span className="emp-kpi-card__icon emp-kpi-card__icon--green" aria-hidden="true">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <rect x="2" y="7" width="20" height="14" rx="2" />
                 <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
@@ -209,7 +243,7 @@ export default function EmployerDashboardView({
 
         <Link to="/jobs" className="emp-kpi-card">
           <div className="emp-kpi-card__left">
-            <span className="emp-kpi-card__icon" aria-hidden="true">
+            <span className="emp-kpi-card__icon emp-kpi-card__icon--blue" aria-hidden="true">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
                 <circle cx="9" cy="7" r="4" />
@@ -237,7 +271,7 @@ export default function EmployerDashboardView({
 
         <Link to="/dashboard/companies" className="emp-kpi-card">
           <div className="emp-kpi-card__left">
-            <span className="emp-kpi-card__icon" aria-hidden="true">
+            <span className={`emp-kpi-card__icon ${pendingCompaniesCount > 0 ? 'emp-kpi-card__icon--amber' : ''}`} aria-hidden="true">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <rect x="3" y="3" width="18" height="18" rx="2" />
                 <path d="M9 22V12h6v10" />
@@ -465,7 +499,7 @@ export default function EmployerDashboardView({
                       <CompanyAvatar name={company.name} size="sm" />
                       <div className="emp-row__text">
                         <p className="emp-row__title">{company.name}</p>
-                        <p className="emp-row__meta">
+                        <p className="emp-row__meta emp-row__meta--nowrap">
                           {t('companies.col_cui', { defaultValue: 'Tax ID' })}: {company.cui || '—'}
                         </p>
                       </div>
@@ -477,6 +511,88 @@ export default function EmployerDashboardView({
                 ))}
               </div>
             )}
+          </section>
+
+          {/* Hiring pipeline */}
+          <section className="emp-card">
+            <div className="emp-card__header">
+              <h2 className="emp-card__title">{t('employerDashboard.pipeline_title')}</h2>
+              <span className="emp-row__meta">{totalApplications}</span>
+            </div>
+
+            <div className="emp-pipeline">
+              {totalApplications === 0 ? (
+                <>
+                  <div className="emp-pipeline__bar" aria-hidden="true" />
+                  <p className="emp-empty__desc" style={{ marginBottom: '12px' }}>
+                    {t('employerDashboard.pipeline_empty')}
+                  </p>
+                  <Link to="/new" className="emp-card__link">
+                    {t('nav.post_job', { defaultValue: 'Post a job' })} →
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <div className="emp-pipeline__bar" role="img" aria-label={t('employerDashboard.pipeline_title')}>
+                    {[
+                      { key: 'new', count: pipelineCounts.new },
+                      { key: 'viewed', count: pipelineCounts.viewed },
+                      { key: 'interview', count: pipelineCounts.interview },
+                      { key: 'accepted', count: pipelineCounts.accepted },
+                    ]
+                      .filter((s) => s.count > 0)
+                      .map((s) => (
+                        <div
+                          key={s.key}
+                          className={`emp-pipeline__seg emp-pipeline__seg--${s.key}`}
+                          style={{ width: `${(s.count / totalApplications) * 100}%` }}
+                        />
+                      ))}
+                  </div>
+
+                  <div className="emp-pipeline__legend">
+                    <div className="emp-pipeline__item">
+                      <span className="emp-pipeline__item-left">
+                        <span className="emp-pipeline__dot emp-pipeline__dot--new" aria-hidden="true" />
+                        <span>{t('employerDashboard.app_status_noua', { defaultValue: 'New' })}</span>
+                      </span>
+                      <span className="emp-pipeline__count">{pipelineCounts.new}</span>
+                    </div>
+                    <div className="emp-pipeline__item">
+                      <span className="emp-pipeline__item-left">
+                        <span className="emp-pipeline__dot emp-pipeline__dot--viewed" aria-hidden="true" />
+                        <span>{t('employerDashboard.app_status_vizualizata', { defaultValue: 'Viewed' })}</span>
+                      </span>
+                      <span className="emp-pipeline__count">{pipelineCounts.viewed}</span>
+                    </div>
+                    <div className="emp-pipeline__item">
+                      <span className="emp-pipeline__item-left">
+                        <span className="emp-pipeline__dot emp-pipeline__dot--interview" aria-hidden="true" />
+                        <span>{t('dashboard.recentApplications.status_interview', { defaultValue: 'Interview' })}</span>
+                      </span>
+                      <span className="emp-pipeline__count">{pipelineCounts.interview}</span>
+                    </div>
+                    <div className="emp-pipeline__item">
+                      <span className="emp-pipeline__item-left">
+                        <span className="emp-pipeline__dot emp-pipeline__dot--accepted" aria-hidden="true" />
+                        <span>{t('candidateApplications.status.acceptata', { defaultValue: 'Accepted' })}</span>
+                      </span>
+                      <span className="emp-pipeline__count">{pipelineCounts.accepted}</span>
+                    </div>
+                  </div>
+
+                  <div className="emp-pipeline__footer">
+                    {newApplications > 0 && firstJobWithNew ? (
+                      <Link to={`/dashboard/jobs/${firstJobWithNew.id}/applications`} className="emp-card__link">
+                        {t('employerDashboard.pipeline_review', { count: newApplications })} →
+                      </Link>
+                    ) : (
+                      <span>{t('employerDashboard.pipeline_reviewed', { percent: reviewedPercent })}</span>
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
           </section>
         </div>
       </div>
