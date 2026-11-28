@@ -125,7 +125,7 @@ export default function EmployerApplicationsPage() {
             profiles (
               id, first_name, last_name, username, city, country, phone,
               availability, about_me, skills, work_experience, education,
-              languages, linkedin_url, github_url, portfolio_url, is_public
+              experience_level, languages, linkedin_url, github_url, portfolio_url, is_public
             )
           `)
           .eq('job_id', jobId)
@@ -332,6 +332,7 @@ export default function EmployerApplicationsPage() {
   }
 
   const handleUpdateStatus = async (appId, nextStatus, extra = {}) => {
+    const prevApp = applications.find((a) => a.id === appId)
     setApplications((prev) =>
       prev.map((a) => (a.id === appId ? { ...a, status: nextStatus, ...extra } : a))
     )
@@ -340,7 +341,12 @@ export default function EmployerApplicationsPage() {
       .update({ status: nextStatus, ...extra })
       .eq('id', appId)
 
-    if (updErr) setError(updErr.message)
+    if (updErr) {
+      if (prevApp) {
+        setApplications((prev) => prev.map((a) => (a.id === appId ? prevApp : a)))
+      }
+      setError(updErr.message)
+    }
   }
 
   const handleRejectionConfirm = async (appId) => {
@@ -415,7 +421,7 @@ export default function EmployerApplicationsPage() {
   const formatAppliedDate = (iso) => {
     if (!iso) return ''
     try {
-      return new Intl.DateTimeFormat(i18n.language === 'ro' ? 'ro-RO' : 'en-US', {
+      return new Intl.DateTimeFormat(i18n.resolvedLanguage?.startsWith('ro') ? 'ro-RO' : 'en-GB', {
         day: 'numeric',
         month: 'short',
         year: 'numeric',
@@ -1163,7 +1169,7 @@ export default function EmployerApplicationsPage() {
                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', paddingTop: '4px' }}>
                             {cand.phone && <span style={{ color: '#374151' }}>{cand.phone}</span>}
                             {cand.username && (
-                              <Link to={`/p/${cand.username}`} target="_blank" style={{ color: '#059669', fontWeight: 600, textDecoration: 'none' }}>
+                              <Link to={`/candidates/${cand.id}`} target="_blank" rel="noopener noreferrer" style={{ color: '#059669', fontWeight: 600, textDecoration: 'none' }}>
                                 {t('triage.view_profile', { defaultValue: 'View full profile' })} ↗
                               </Link>
                             )}
