@@ -459,3 +459,85 @@
   .home-search { flex-direction: column; }
   .home-search button { width: 100%; }
 }
+
+/* ── HomePage Alignment & Stretched Card Links ─────────────── */
+.home-preview-card__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.home-preview-card__head-text {
+  min-width: 0;
+  flex: 1;
+}
+.home-preview-card__company-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+}
+.home-preview-card__company-name {
+  font-size: 13.5px;
+  color: var(--home-text);
+  font-weight: 500;
+}
+.home-preview-card__chips {
+  margin-bottom: 16px;
+}
+.home-preview-card__salary-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.home-preview-card__posted {
+  font-size: 12px;
+  color: var(--home-muted);
+}
+.home-preview-card__retry {
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: var(--home-ink);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.home-preview-card__retry:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+}
+.home-skel--avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  flex-shrink: 0;
+}
+.home-latest__row--clickable {
+  position: relative;
+  cursor: pointer;
+}
+.home-latest__title-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.home-latest__company {
+  position: relative;
+  z-index: 2;
+}
+.home-latest__posted {
+  font-size: 12.5px;
+  color: var(--home-muted);
+}
+.home-latest__chips {
+  margin-top: 6px;
+}
+.home-latest__row--clickable:has(.home-latest__title-link:focus-visible) {
+  outline: 2px solid var(--home-green);
+  outline-offset: 2px;
+}
+.home-latest__title-link:focus-visible {
+  outline: none;
+}
