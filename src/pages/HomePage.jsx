@@ -80,7 +80,7 @@ export default function HomePage() {
     const [jobsResult, countResult] = await Promise.all([
       supabase
         .from('jobs')
-        .select('id, title, city, country, work_mode, is_remote, experience_level, job_type, salary_min, salary_max, created_at, company_id, companies ( id, name, logo_url, is_domain_verified )')
+        .select('id, title, city, country, work_mode, is_remote, experience_level, job_type, salary_min, salary_max, created_at, company_id, companies ( id, name, is_domain_verified )')
         .eq('status', 'activ')
         .order('created_at', { ascending: false })
         .limit(14),
@@ -123,7 +123,6 @@ export default function HomePage() {
         companyId: job.company_id || job.companies?.id || null,
         title: job.title,
         company,
-        logoUrl: job.companies?.logo_url || null,
         isVerified: Boolean(job.companies?.is_domain_verified),
         salary: formatJobSalary(job, locale, t),
         postedAt: formatRelativeTime(job.created_at, locale, t),
@@ -234,7 +233,7 @@ export default function HomePage() {
             ) : featuredJob ? (
               <div className="home-preview-card">
                 <div className="home-preview-card__head">
-                  <CompanyAvatar name={featuredJob.company} logoUrl={featuredJob.logoUrl} size="md" />
+                  <CompanyAvatar name={featuredJob.company} size="md" />
                   <div className="home-preview-card__head-text">
                     <Link to={`/job-board/${featuredJob.id}`} className="home-preview-card__title-link">
                       <strong className="home-preview-card__title">{featuredJob.title}</strong>
@@ -316,7 +315,7 @@ export default function HomePage() {
             {!loading && latestJobs.map((item) => (
               <article key={item.id} className="home-latest__row home-latest__row--clickable">
                 <div className="home-latest__row-main">
-                  <CompanyAvatar name={item.company} logoUrl={item.logoUrl} size="md" />
+                  <CompanyAvatar name={item.company} size="md" />
                   <div className="home-latest__info">
                     <h3 className="home-latest__title">
                       <Link to={`/job-board/${item.id}`} className="home-latest__title-link">
@@ -369,6 +368,34 @@ export default function HomePage() {
           </Link>
         </div>
       </section>
+
+      <footer className="home-footer">
+        <div className="home-footer__content">
+          <div className="home-footer__brand">
+            <span className="home-footer__logo">zJob</span>
+            <p className="home-footer__tagline">{t('legal.footer_tagline')}</p>
+            <div className="home-footer__legal">
+              <p className="home-footer__legal-line">{t('legal.footer_cui')}</p>
+              <p className="home-footer__legal-line">{t('legal.footer_address')}</p>
+              <p className="home-footer__legal-line">{t('legal.footer_email')}</p>
+            </div>
+          </div>
+          <div className="home-footer__links">
+            <Link to="/confidentialitate">{t('legal.footer_privacy')}</Link>
+            <Link to="/cookie-uri">{t('legal.footer_cookies')}</Link>
+            <Link to="/termeni">{t('legal.footer_terms')}</Link>
+            <button type="button" onClick={() => { localStorage.removeItem('zjob_cookie_consent'); window.location.reload() }} className="home-footer__cookie-settings">{t('legal.cookie_settings')}</button>
+          </div>
+        </div>
+        <div className="home-footer__bottom">
+          <span>&copy; {new Date().getFullYear()} zJob. {t('legal.footer_rights')}</span>
+          <span>
+            <a href="https://anpc.ro/" target="_blank" rel="noopener noreferrer" className="home-footer__bottom-link">{t('legal.footer_anpc')}</a>
+            {' · '}
+            <a href="https://ec.europa.eu/consumers/odr" target="_blank" rel="noopener noreferrer" className="home-footer__bottom-link">SOL/ODR</a>
+          </span>
+        </div>
+      </footer>
     </main>
   )
 }
