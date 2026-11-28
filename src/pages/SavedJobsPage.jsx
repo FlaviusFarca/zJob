@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabaseClient'
 import { useAuth } from '../lib/AuthProvider'
 import FavoriteStar from '../components/FavoriteStar'
+import CustomSelect from '../components/CustomSelect'
 import { useTranslation } from 'react-i18next'
 import { isDigitalProfileComplete } from '../lib/profileValidation'
 
@@ -184,15 +185,16 @@ export default function SavedJobsPage() {
               className="applications-search"
               aria-label={t('candidateApplications.search_placeholder', { defaultValue: 'Search role or company...' })}
             />
-            <select
+            <CustomSelect
               value={sortOrder}
               onChange={e => setSortOrder(e.target.value)}
-              className="applications-search saved-jobs-sort"
+              className="custom-select--sort"
               aria-label={t('jobBoard.sort_by', { defaultValue: 'Sort by' })}
-            >
-              <option value="recent">{t('savedJobs.sort_recent', { defaultValue: 'Saved: Most recent' })}</option>
-              <option value="salary_desc">{t('jobBoard.sort_salary_desc', { defaultValue: 'Highest salary' })}</option>
-            </select>
+              options={[
+                { value: 'recent', label: t('savedJobs.sort_recent', { defaultValue: 'Saved: Most recent' }) },
+                { value: 'salary_desc', label: t('jobBoard.sort_salary_desc', { defaultValue: 'Highest salary' }) },
+              ]}
+            />
           </div>
         )}
 

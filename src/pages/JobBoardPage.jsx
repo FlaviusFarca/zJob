@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabaseClient'
 import { useAuth } from '../lib/AuthProvider'
 import FavoriteStar from '../components/FavoriteStar'
+import CustomSelect from '../components/CustomSelect'
 import { useTranslation } from 'react-i18next'
 import { FILTERS_STORAGE_KEY, readCachedJobCount, readSavedJobFilters, saveCachedJobCount } from '../lib/jobBoardCache'
 import { EXPERIENCE_LEVEL_OPTIONS } from '../lib/jobConstants'
@@ -476,6 +477,24 @@ export default function JobBoardPage() {
           )}
         </div>
 
+        {profile?.role === 'candidat' && hasActiveFilters && (
+          <Link
+            to={(() => {
+              const p = new URLSearchParams()
+              if (filters.search.trim()) p.set('search', filters.search.trim())
+              if (filters.country) p.set('country', filters.country)
+              if (filters.city) p.set('city', filters.city)
+              if (filters.work_modes.length > 0) p.set('work_mode', filters.work_modes[0])
+              if (filters.experience_level.length > 0) p.set('experience_level', filters.experience_level[0])
+              const qs = p.toString()
+              return qs ? `/alerts?${qs}` : '/alerts'
+            })()}
+            className="jb-sidebar__alert-link"
+          >
+            + {t('jobAlerts.save_as_alert', { defaultValue: 'Salvează ca alertă' })}
+          </Link>
+        )}
+
         {/* Free text search */}
         <div className="jb-field">
           <label className="jb-field__label" htmlFor="filter-keyword">{t('jobBoard.keyword')}</label>
@@ -506,38 +525,41 @@ export default function JobBoardPage() {
 
         <div className="jb-field">
           <label className="jb-field__label" htmlFor="filter-country">{t('jobBoard.country')}{requiresCity ? ' *' : ''}</label>
-          <select
+          <CustomSelect
             id="filter-country"
             name="country"
             value={filters.country}
             onChange={handleCountryChange}
-            className={`jb-select ${requiresCity && !filters.country ? 'jb-select--required' : ''}`}
             aria-required={requiresCity}
-          >
-            <option value="">{requiresCity ? t('jobBoard.choose_country') : t('jobBoard.all_countries')}</option>
-            {sortedCountries.map(country => (
-              <option key={country} value={country}>{country}</option>
-            ))}
-          </select>
+            options={[
+              { value: '', label: requiresCity ? t('jobBoard.choose_country') : t('jobBoard.all_countries') },
+              ...sortedCountries.map(c => ({ value: c, label: c })),
+            ]}
+          />
         </div>
 
         <div className={`jb-field ${!filters.country ? 'jb-field--dependent' : ''}`}>
           <label className="jb-field__label" htmlFor="filter-city">{t('jobBoard.city')}{requiresCity ? ' *' : ''}</label>
-          <select
+          <CustomSelect
             id="filter-city"
             name="city"
             value={filters.city}
             onChange={handleFilterChange}
             disabled={!filters.country}
-            className={`jb-select ${requiresCity && filters.country && !filters.city ? 'jb-select--required' : ''}`}
             aria-required={requiresCity}
             aria-describedby={citySelectionMissing ? 'city-filter-hint' : undefined}
-          >
-            <option value="">{!filters.country ? t('jobBoard.choose_country_first') : requiresCity ? t('jobBoard.choose_city') : t('jobBoard.all_cities')}</option>
-            {citiesForCountry.map(city => (
-              <option key={city} value={city}>{city}</option>
-            ))}
-          </select>
+            options={[
+              {
+                value: '',
+                label: !filters.country
+                  ? t('jobBoard.choose_country_first')
+                  : requiresCity
+                    ? t('jobBoard.choose_city')
+                    : t('jobBoard.all_cities'),
+              },
+              ...citiesForCountry.map(c => ({ value: c, label: c })),
+            ]}
+          />
           {citySelectionMissing && <p className="jb-field__hint" id="city-filter-hint">{t('jobBoard.city_required_hint')}</p>}
         </div>
 
@@ -611,12 +633,18 @@ export default function JobBoardPage() {
           </div>
           <div className="jb-sort">
             <label className="jb-sort__label" htmlFor="filter-sort">{t('jobBoard.sort_by')}</label>
-            <select id="filter-sort" value={sort} onChange={e => setSort(e.target.value)} className="jb-select">
-              <option value="newest">{t('jobBoard.sort_newest')}</option>
-              <option value="salary_desc">{t('jobBoard.sort_salary_desc')}</option>
-              <option value="salary_asc">{t('jobBoard.sort_salary_asc')}</option>
-              {filters.search.trim() && <option value="relevance">{t('jobBoard.sort_relevance')}</option>}
-            </select>
+            <CustomSelect
+              id="filter-sort"
+              value={sort}
+              onChange={e => setSort(e.target.value)}
+              className="custom-select--sort"
+              options={[
+                { value: 'newest', label: t('jobBoard.sort_newest') },
+                { value: 'salary_desc', label: t('jobBoard.sort_salary_desc') },
+                { value: 'salary_asc', label: t('jobBoard.sort_salary_asc') },
+                ...(filters.search.trim() ? [{ value: 'relevance', label: t('jobBoard.sort_relevance') }] : []),
+              ]}
+            />
           </div>
         </div>
         {saveError && <p className="jb-filter-warning" role="alert">{saveError}</p>}

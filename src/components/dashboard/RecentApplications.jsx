@@ -78,7 +78,15 @@ export default function RecentApplications({ applications = [], loading, error, 
                       </div>
                     </td>
                     <td data-label={t('dashboard.recentApplications.col_role')}><Link className="dashboard-role-link" to={`/job-board/${job.id}`}>{job.title}</Link></td>
-                    <td data-label={t('dashboard.recentApplications.col_status')}><span className={`dashboard-status dashboard-status--${status.tone}`}>{status.label}</span></td>
+                    <td data-label={t('dashboard.recentApplications.col_status')}>
+                      <Link
+                        to={`/applications?id=${application.id}`}
+                        className={`dashboard-status dashboard-status--${status.tone}`}
+                        style={{ textDecoration: 'none' }}
+                      >
+                        {status.label}
+                      </Link>
+                    </td>
                     <td data-label={t('dashboard.recentApplications.col_date')} className="dashboard-date-cell">
   <time dateTime={application.created_at} title={new Date(application.created_at).toLocaleString(locale)}>{formatDate(application.created_at, locale)}</time>
 </td>

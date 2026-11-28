@@ -207,7 +207,7 @@ export default function JobDetailPage() {
                       {t('jobDetail.already_applied', { defaultValue: 'Applied ✓' })}
                     </button>
                     <Link
-                      to="/applications"
+                      to={`/applications?job=${job.id}`}
                       style={{ fontSize: '13.5px', fontWeight: 600, color: '#059669', textDecoration: 'none' }}
                     >
                       {t('jobDetail.view_application', { defaultValue: 'View application →' })}

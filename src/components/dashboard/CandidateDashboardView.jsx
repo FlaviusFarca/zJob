@@ -250,7 +250,7 @@ export default function CandidateDashboardView() {
           label={t('dashboard.stats.applications_viewed')}
           value={stats.viewed}
           loading={statsLoading}
-          actionTo="/applications"
+          actionTo="/applications?status=vizualizata"
         />
         <StatCard
           label={t('dashboard.stats.jobs_saved')}

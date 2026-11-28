@@ -1,17 +1,30 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../lib/AuthProvider'
 import { supabase } from '../lib/supabaseClient'
 import ChatWindow from '../components/ChatWindow'
+import CustomSelect from '../components/CustomSelect'
 import { useTranslation } from 'react-i18next'
 
 const APPLICATION_PAGE_SIZE = 20
 const APPLICATION_SELECT = `
-  id, status, created_at, rejection_reason, job_id,
-  jobs(id, title, city, country, is_remote, work_mode, job_type, companies(name, owner:profiles!owner_id(id, first_name, last_name))),
+  id, status, created_at, rejection_reason, job_id, cover_letter, cv_type,
+  jobs(
+    id, title, city, country, is_remote, work_mode, job_type, experience_level, salary_min, salary_max, status, company_id,
+    companies(id, name, is_domain_verified, owner:profiles!owner_id(id, first_name, last_name))
+  ),
   interviews(id, scheduled_at, meeting_link, message, status, created_at),
   application_timeline(id, status, created_at)
 `
+
+const VALID_STATUS_FILTERS = new Set(['all', 'noua', 'vizualizata', 'interviews', 'acceptata', 'respinsa', 'expirata'])
+const EXPERIENCE_KEYS = {
+  'fara experienta': 'jobBoard.no_experience',
+  entry: 'jobBoard.entry',
+  mid: 'jobBoard.mid',
+  senior: 'jobBoard.senior',
+  executiv: 'jobBoard.executive',
+}
 
 const ONGOING_STATUSES = ['noua', 'vizualizata']
 const COMPLETED_STATUSES = ['acceptata', 'respinsa', 'expirata']
@@ -214,6 +227,26 @@ function ApplicationItem({
   const appliedDate = formatRelativeDate(app.created_at, language, t)
   const pipeline = getPipelineStage(app)
   const isOngoing = ONGOING_STATUSES.includes(app.status)
+  const companyId = job.company_id || job.companies?.id
+  const isJobInactive = job.status && job.status !== 'activ'
+  const experienceLabel = job.experience_level
+    ? (EXPERIENCE_KEYS[job.experience_level] ? t(EXPERIENCE_KEYS[job.experience_level]) : job.experience_level)
+    : ''
+  const salaryLabel =
+    job.salary_min && job.salary_max
+      ? `${job.salary_min.toLocaleString(language)} – ${job.salary_max.toLocaleString(language)} RON`
+      : job.salary_min
+        ? `${t('jobBoard.from', { defaultValue: 'De la' })} ${job.salary_min.toLocaleString(language)} RON`
+        : job.salary_max
+          ? `${t('jobBoard.up_to', { defaultValue: 'Până la' })} ${job.salary_max.toLocaleString(language)} RON`
+          : ''
+  const cvTypeLabel =
+    app.cv_type === 'pdf'
+      ? t('candidateApplications.cv_type_pdf', { defaultValue: 'CV PDF atașat' })
+      : app.cv_type === 'both'
+        ? t('candidateApplications.cv_type_both', { defaultValue: 'Profil digital + CV PDF' })
+        : t('candidateApplications.cv_type_digital', { defaultValue: 'Profil digital zJob' })
+  const hasActiveInterview = Boolean(pendingInterview || acceptedInterview)
 
   const stageSteps = [
     t('candidateApplications.stage_submitted', { defaultValue: isEn ? 'Submitted' : 'Trimisă' }),
@@ -253,9 +286,14 @@ function ApplicationItem({
                 </Link>
               </h3>
 
+              {isJobInactive && (
+                <span className="saved-job-card__inactive-badge">
+                  {t('savedJobs.inactive', { defaultValue: 'Anunț inactiv' })}
+                </span>
+              )}
+
               {pendingInterview && (
                 <span className="app-card__interview-pill app-card__interview-pill--pending">
-                  <span className="app-card__pulse-dot" aria-hidden="true" />
                   {t('candidateApplications.interview_invitation', { defaultValue: 'Invitație la interviu' })}
                 </span>
               )}
@@ -271,19 +309,46 @@ function ApplicationItem({
               )}
             </div>
 
-            <div className="app-card__company">{job.companies?.name}</div>
+            <div className="app-card__company">
+              {companyId ? (
+                <Link to={`/companies/${companyId}`} className="app-card__company-link">
+                  <span>{job.companies?.name}</span>
+                  {job.companies?.is_domain_verified && (
+                    <span
+                      className="app-card__verified-badge"
+                      title={t('companyPublic.verified_domain', { defaultValue: 'Domeniu verificat' })}
+                      aria-label={t('companyPublic.verified_domain', { defaultValue: 'Domeniu verificat' })}
+                    >
+                      ✓
+                    </span>
+                  )}
+                </Link>
+              ) : (
+                <span>{job.companies?.name}</span>
+              )}
+            </div>
 
             <div className="app-card__meta">
-              <span className="app-card__mode-badge">{workMode}</span>
+              <span>{workMode}</span>
+              <span className="app-card__dot" aria-hidden="true">·</span>
               <span>{location}</span>
-              <span className="app-card__dot" aria-hidden="true">•</span>
+              {experienceLabel && (
+                <>
+                  <span className="app-card__dot" aria-hidden="true">·</span>
+                  <span>{experienceLabel}</span>
+                </>
+              )}
+              <span className="app-card__dot" aria-hidden="true">·</span>
               <span>{t(`jobTypes.${job.job_type}`, { defaultValue: job.job_type })}</span>
-              <span className="app-card__dot" aria-hidden="true">•</span>
+              {salaryLabel && (
+                <>
+                  <span className="app-card__dot" aria-hidden="true">·</span>
+                  <span className="app-card__salary-text">{salaryLabel}</span>
+                </>
+              )}
+              <span className="app-card__dot" aria-hidden="true">·</span>
               <time dateTime={app.created_at} title={appliedDate.exact}>
-                {t('candidateApplications.submitted_on', {
-                  date: appliedDate.relative,
-                  defaultValue: `Aplicat: ${appliedDate.relative}`,
-                })}
+                {appliedDate.relative}
               </time>
             </div>
           </div>
@@ -325,30 +390,30 @@ function ApplicationItem({
         </div>
       </div>
 
-      <div className="app-card__stepper" aria-label={t('candidateApplications.timeline', { defaultValue: 'Progres aplicație' })}>
-        {stageSteps.map((stepLabel, idx) => {
-          const stepNumber = idx + 1
-          const isCompleted = stepNumber < pipeline.step
-          const isCurrent = stepNumber === pipeline.step
-          return (
-            <div
-              key={stepLabel}
-              className={[
-                'app-card__step',
-                isCompleted ? 'is-completed' : '',
-                isCurrent ? 'is-current' : '',
-                isCurrent ? `is-${pipeline.outcome}` : '',
-              ].filter(Boolean).join(' ')}
-            >
-              <span className="app-card__step-bar" aria-hidden="true" />
-              <span className="app-card__step-label">{stepLabel}</span>
-            </div>
-          )
-        })}
-      </div>
-
       {isOpen && (
         <div id={panelId} className="app-card__panel">
+          <div className="app-card__stepper" aria-label={t('candidateApplications.timeline', { defaultValue: 'Progres aplicație' })}>
+            {stageSteps.map((stepLabel, idx) => {
+              const stepNumber = idx + 1
+              const isCompleted = stepNumber < pipeline.step
+              const isCurrent = stepNumber === pipeline.step
+              return (
+                <div
+                  key={stepLabel}
+                  className={[
+                    'app-card__step',
+                    isCompleted ? 'is-completed' : '',
+                    isCurrent ? 'is-current' : '',
+                    isCurrent ? `is-${pipeline.outcome}` : '',
+                  ].filter(Boolean).join(' ')}
+                >
+                  <span className="app-card__step-bar" aria-hidden="true" />
+                  <span className="app-card__step-label">{stepLabel}</span>
+                </div>
+              )
+            })}
+          </div>
+
           {app.status === 'expirata' && (
             <p className="app-card__expired-note">
               {t('candidateApplications.expired_note', {
@@ -434,7 +499,7 @@ function ApplicationItem({
             </div>
           )}
 
-          {app.status === 'acceptata' && job.companies?.owner && (
+          {(app.status === 'acceptata' || hasActiveInterview) && job.companies?.owner && (
             <section className="app-card__chat">
               <h4 className="app-card__section-title">
                 {t('candidateApplications.chat_with_employer', { defaultValue: 'Mesaje cu angajatorul' })}
@@ -442,6 +507,28 @@ function ApplicationItem({
               <ChatWindow applicationId={app.id} otherUser={job.companies.owner} />
             </section>
           )}
+
+          <section className="app-card__snapshot" aria-label={t('candidateApplications.application_snapshot', { defaultValue: 'Detalii candidatură' })}>
+            <div className="app-card__snapshot-row">
+              <div>
+                <span className="app-card__snapshot-label">
+                  {t('candidateApplications.cv_used_label', { defaultValue: 'Profil transmis' })}:
+                </span>{' '}
+                <strong className="app-card__snapshot-value">{cvTypeLabel}</strong>
+              </div>
+              <Link to="/profile" className="app-card__profile-link">
+                {t('candidateApplications.manage_profile_link', { defaultValue: 'Vezi profilul CV →' })}
+              </Link>
+            </div>
+            {app.cover_letter?.trim() && (
+              <div className="app-card__cover-letter">
+                <span className="app-card__snapshot-label">
+                  {t('candidateApplications.cover_letter_label', { defaultValue: 'Mesaj trimis angajatorului' })}
+                </span>
+                <p>{app.cover_letter}</p>
+              </div>
+            )}
+          </section>
 
           {app.application_timeline?.length > 0 && (
             <section
@@ -490,10 +577,23 @@ function ApplicationItem({
           )}
 
           <div className="app-card__panel-footer">
-            <Link to={`/job-board/${job.id}`} className="app-card__job-link">
-              {t('candidateApplications.view_job', { defaultValue: 'Vezi anunțul complet' })}{' '}
-              <span aria-hidden="true">↗</span>
-            </Link>
+            <div className="app-card__footer-links">
+              <Link to={`/job-board/${job.id}`} className="app-card__job-link">
+                {t('candidateApplications.view_job', { defaultValue: 'Vezi anunțul complet' })}{' '}
+                <span aria-hidden="true">↗</span>
+              </Link>
+              {companyId && (
+                <Link to={`/companies/${companyId}`} className="app-card__secondary-link">
+                  {t('candidateApplications.company_profile', { defaultValue: 'Profil companie' })}
+                </Link>
+              )}
+              <Link
+                to={`/job-board?search=${encodeURIComponent(job.title)}`}
+                className="app-card__secondary-link"
+              >
+                {t('candidateApplications.similar_jobs', { defaultValue: 'Joburi similare' })} →
+              </Link>
+            </div>
 
             <button
               type="button"
@@ -517,6 +617,7 @@ function ApplicationItem({
 export default function CandidateApplicationsPage() {
   const { profile } = useAuth()
   const { t } = useTranslation()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [applications, setApplications] = useState([])
   const [totalCount, setTotalCount] = useState(0)
   const [hasMore, setHasMore] = useState(false)
@@ -526,11 +627,29 @@ export default function CandidateApplicationsPage() {
   const [respondingInterviewId, setRespondingInterviewId] = useState(null)
   const [confirmDialog, setConfirmDialog] = useState(null)
   const [highlightedId, setHighlightedId] = useState(null)
-  const [statusFilter, setStatusFilter] = useState('all')
+  const [statusFilter, setStatusFilter] = useState(() => {
+    const param = searchParams.get('status')
+    return param && VALID_STATUS_FILTERS.has(param) ? param : 'all'
+  })
   const [searchQuery, setSearchQuery] = useState('')
   const [sortOrder, setSortOrder] = useState('newest')
   const [error, setError] = useState('')
   const highlightTimerRef = useRef(null)
+
+  useEffect(() => {
+    const param = searchParams.get('status')
+    if (param && VALID_STATUS_FILTERS.has(param)) {
+      setStatusFilter(param)
+    }
+  }, [searchParams])
+
+  const handleStatusFilterChange = (nextStatus) => {
+    setStatusFilter(nextStatus)
+    const nextParams = new URLSearchParams(searchParams)
+    if (nextStatus === 'all') nextParams.delete('status')
+    else nextParams.set('status', nextStatus)
+    setSearchParams(nextParams, { replace: true })
+  }
 
   useEffect(() => {
     return () => {
@@ -710,7 +829,7 @@ export default function CandidateApplicationsPage() {
     { id: 'expirata', label: t('candidateApplications.status.expirata', { defaultValue: 'Fără răspuns' }), count: applications.filter(a => a.status === 'expirata').length },
   ]
 
-  const jumpToApplication = (appId) => {
+  const jumpToApplication = useCallback((appId) => {
     setStatusFilter('all')
     setSearchQuery('')
     setHighlightedId(appId)
@@ -722,7 +841,25 @@ export default function CandidateApplicationsPage() {
       })
     })
     highlightTimerRef.current = setTimeout(() => setHighlightedId(null), 2200)
-  }
+  }, [])
+
+  useEffect(() => {
+    if (loading || applications.length === 0) return
+    const targetId = searchParams.get('id')
+    const targetJobId = searchParams.get('job')
+    if (!targetId && !targetJobId) return
+
+    const matched = applications.find(
+      app => (targetId && app.id === targetId) || (targetJobId && app.job_id === targetJobId)
+    )
+    if (matched) {
+      jumpToApplication(matched.id)
+      const nextParams = new URLSearchParams(searchParams)
+      nextParams.delete('id')
+      nextParams.delete('job')
+      setSearchParams(nextParams, { replace: true })
+    }
+  }, [loading, applications, searchParams, setSearchParams, jumpToApplication])
 
   const renderApplication = (app) => (
     <ApplicationItem
@@ -768,11 +905,15 @@ export default function CandidateApplicationsPage() {
             <div className="applications-page__title-row">
               <h1>{t('candidateApplications.title')}</h1>
               <span className="applications-page__total-pill">
-                <strong>{totalCount}</strong>{' '}
-                {t('candidateApplications.total_label', { defaultValue: 'aplicații' })}
+                {totalCount}
               </span>
             </div>
             <p>{t('candidateApplications.intro')}</p>
+          </div>
+          <div className="applications-page__actions">
+            <Link to="/job-board" className="app-btn app-btn--primary">
+              <span>{t('candidateApplications.explore_jobs', { defaultValue: 'Explorează joburi' })}</span>
+            </Link>
           </div>
         </header>
 
@@ -830,7 +971,7 @@ export default function CandidateApplicationsPage() {
                     statusFilter === option.id ? 'is-active' : '',
                     option.count === 0 && option.id !== 'all' ? 'is-zero' : '',
                   ].filter(Boolean).join(' ')}
-                  onClick={() => setStatusFilter(option.id)}
+                  onClick={() => handleStatusFilterChange(option.id)}
                 >
                   <span>{option.label}</span>
                   <span className="applications-filter-pill__count">{option.count}</span>
@@ -879,25 +1020,28 @@ export default function CandidateApplicationsPage() {
                 )}
               </div>
 
-              <select
+              <CustomSelect
                 value={sortOrder}
                 onChange={e => setSortOrder(e.target.value)}
-                className="applications-sort-select"
+                className="custom-select--sort"
                 aria-label={t('candidateApplications.sort_label', {
                   defaultValue: 'Sortează după data aplicării',
                 })}
-              >
-                <option value="newest">
-                  {t('candidateApplications.sort_applied_newest', {
-                    defaultValue: 'Aplicat: Cele mai recente',
-                  })}
-                </option>
-                <option value="oldest">
-                  {t('candidateApplications.sort_applied_oldest', {
-                    defaultValue: 'Aplicat: Cele mai vechi',
-                  })}
-                </option>
-              </select>
+                options={[
+                  {
+                    value: 'newest',
+                    label: t('candidateApplications.sort_applied_newest', {
+                      defaultValue: 'Aplicat: Cele mai recente',
+                    }),
+                  },
+                  {
+                    value: 'oldest',
+                    label: t('candidateApplications.sort_applied_oldest', {
+                      defaultValue: 'Aplicat: Cele mai vechi',
+                    }),
+                  },
+                ]}
+              />
             </div>
           </section>
         )}
@@ -934,7 +1078,7 @@ export default function CandidateApplicationsPage() {
               type="button"
               className="app-btn app-btn--secondary"
               onClick={() => {
-                setStatusFilter('all')
+                handleStatusFilterChange('all')
                 setSearchQuery('')
               }}
             >
