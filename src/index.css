@@ -2970,8 +2970,8 @@ button.auth-password-toggle:not(:disabled):active {
 .dashboard-job-card__meta span { font-size: 12px; }
 .dashboard-checklist__benefit { margin: 0 0 12px; color: #64748b; font-size: 12px; line-height: 1.5; }
 
-.candidate-dashboard__side { display: grid; gap: 24px; min-width: 0; }
-.dashboard-saved-list { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.candidate-dashboard__side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; min-width: 0; }
+.dashboard-saved-list { display: flex; flex-direction: column; gap: 4px; width: 100%; min-width: 0; margin: 0; padding: 0; list-style: none; }
 .dashboard-company-cell { min-width: 0; }
 
 .lang-switcher__btn { gap: 8px; }
@@ -3043,13 +3043,17 @@ a.dashboard-stat-card:focus-visible { outline: 3px solid rgba(16, 185, 129, .4);
 .dashboard-profile-compact__next:hover { text-decoration: underline; }
 .dashboard-profile-compact__next:focus-visible { outline: 3px solid rgba(16, 185, 129, .4); outline-offset: 3px; }
 
-.dashboard-saved-list li { position: relative; }
-.dashboard-saved-list__remove { position: absolute; top: 50%; right: 6px; transform: translateY(-50%); display: grid; width: 28px; height: 28px; place-items: center; border: 0; border-radius: 6px; background: transparent; color: #64748b; cursor: pointer; opacity: 0; transition: opacity .16s ease; }
+.dashboard-saved-list li { position: relative; min-width: 0; width: 100%; box-sizing: border-box; }
+.dashboard-saved-list__remove { position: absolute; top: 50%; right: 0; transform: translateY(-50%); z-index: 2; display: grid; width: 28px; height: 28px; place-items: center; border: 0; border-radius: 6px; background: #f8fafc; color: #64748b; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .16s ease; }
 .dashboard-saved-list li:hover .dashboard-saved-list__remove,
-.dashboard-saved-list__remove:focus-visible { opacity: 1; }
+.dashboard-saved-list li:focus-within .dashboard-saved-list__remove,
+.dashboard-saved-list__remove:focus-visible { opacity: 1; pointer-events: auto; }
 .dashboard-saved-list__remove:hover { background: #f1f5f9; color: #b91c1c; }
 .dashboard-saved-list__remove:focus-visible { outline: 3px solid rgba(16, 185, 129, .4); outline-offset: 2px; }
-@media (hover: none) { .dashboard-saved-list__remove { opacity: 1; } }
+@media (hover: none) {
+  .dashboard-saved-list__remove { opacity: 1; pointer-events: auto; }
+  .dashboard-saved-list__chevron { display: none; }
+}
 
 @media (max-width: 640px) {
   .dashboard-stat-card { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; }
@@ -10739,6 +10743,9 @@ a.dashboard-stat-card:hover .dashboard-stat-card__arrow {
 
 .dashboard-saved-list li {
   position: relative;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   border-radius: 8px;
   transition: background-color .15s ease;
 }
@@ -10746,12 +10753,14 @@ a.dashboard-stat-card:hover .dashboard-stat-card__arrow {
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  padding: 10px 32px 10px 4px;
+  padding: 10px 0;
   border-radius: 8px;
   color: inherit;
   text-decoration: none;
   width: 100%;
+  min-width: 0;
   box-sizing: border-box;
+  overflow: hidden;
   transition: background-color .15s ease;
 }
 .dashboard-saved-list__link:hover { background: #f8fafc; }
@@ -10761,10 +10770,12 @@ a.dashboard-stat-card:hover .dashboard-stat-card__arrow {
   flex-direction: column;
   gap: 2px;
   min-width: 0;
-  flex: 1 1 auto;
+  flex: 1 1 0%;
+  overflow: hidden;
 }
 .dashboard-saved-list__title {
   display: block;
+  max-width: 100%;
   font-size: 0.86rem;
   font-weight: 600;
   color: #0f172a;
@@ -10775,6 +10786,7 @@ a.dashboard-stat-card:hover .dashboard-stat-card__arrow {
 }
 .dashboard-saved-list__meta {
   display: block;
+  max-width: 100%;
   font-size: 0.78rem;
   color: #64748b;
   overflow: hidden;
@@ -10794,14 +10806,14 @@ a.dashboard-stat-card:hover .dashboard-stat-card__arrow {
   font-size: 0.95rem;
   font-weight: 600;
   flex-shrink: 0;
-  margin-left: auto;
   align-self: center;
-  transition: color .15s ease, transform .15s ease;
+  line-height: 1;
+  transition: opacity .15s ease, color .15s ease, transform .15s ease;
 }
 .dashboard-saved-list li:hover .dashboard-saved-list__chevron,
+.dashboard-saved-list li:focus-within .dashboard-saved-list__chevron,
 .dashboard-saved-list__link:focus-visible .dashboard-saved-list__chevron {
-  color: #047857;
-  transform: translateX(1px);
+  opacity: 0;
 }
 
 .dashboard-profile-compact__cta {

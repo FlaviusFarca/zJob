@@ -27,14 +27,13 @@ export default function SavedJobsPanel({ items, loading, onUnsave }) {
                   name={job.companies?.name}
                   logoUrl={job.companies?.logo_url}
                   size="sm"
-                  className="shrink-0"
                 />
-                <div className="dashboard-saved-list__content min-w-0 flex-1">
+                <div className="dashboard-saved-list__content">
                   <strong className="dashboard-saved-list__title">{job.title}</strong>
-                  {metaLine && <span className="dashboard-saved-list__meta truncate">{metaLine}</span>}
+                  {metaLine && <span className="dashboard-saved-list__meta">{metaLine}</span>}
                   {salaryText && <span className="dashboard-saved-list__salary">{salaryText}</span>}
                 </div>
-                <span className="dashboard-saved-list__chevron shrink-0" aria-hidden="true">→</span>
+                <span className="dashboard-saved-list__chevron" aria-hidden="true">→</span>
               </Link>
               <button
                 type="button"
