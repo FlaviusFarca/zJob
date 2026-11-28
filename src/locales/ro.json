@@ -349,6 +349,7 @@
       "jobs_saved_few": "Joburi salvate",
       "jobs_saved_other": "Joburi salvate",
       "this_week": "{{count}} săptămâna aceasta",
+      "in_progress": "{{count}} în curs",
       "view_rate": "{{rate}}% rată de vizualizare",
       "not_applied": "{{count}} fără aplicare",
       "error_load": "Nu am putut încărca toate statisticile.",

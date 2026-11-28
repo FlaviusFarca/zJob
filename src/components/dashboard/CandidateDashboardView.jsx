@@ -40,7 +40,7 @@ export default function CandidateDashboardView() {
   const jobsLink = experienceLevel ? `/job-board?experience_level=${encodeURIComponent(experienceLevel)}` : '/job-board'
   const searchLabel = experienceLevel ? t('dashboard.candidate.search_jobs_matched') : t('dashboard.candidate.search_jobs')
 
-  const [counts, setCounts] = useState({ applications: 0, viewed: 0, thisWeek: 0 })
+  const [counts, setCounts] = useState({ applications: 0, viewed: 0, thisWeek: 0, inProgress: 0 })
   const [appliedIds, setAppliedIds] = useState(() => new Set())
   const [applications, setApplications] = useState([])
   const [recommendedJobs, setRecommendedJobs] = useState([])
@@ -110,7 +110,7 @@ export default function CandidateDashboardView() {
               .select('id, status, created_at, jobs(id, title, companies(name)), interviews(status)')
               .eq('candidate_id', profileId)
               .order('created_at', { ascending: false })
-              .limit(DASHBOARD_LIMITS.applications)
+              .limit(Math.max(DASHBOARD_LIMITS.applications, 6))
               .abortSignal(signal)
           : Promise.resolve(null),
         loadStats || loadJobs
@@ -140,6 +140,9 @@ export default function CandidateDashboardView() {
             ).length,
             thisWeek: appRows.filter(
               (a) => a.created_at && new Date(a.created_at).getTime() >= weekCutoff
+            ).length,
+            inProgress: appRows.filter(
+              (a) => a.status !== APPLICATION_STATUS.rejected && a.status !== APPLICATION_STATUS.expired
             ).length,
           })
         }
@@ -252,13 +255,21 @@ export default function CandidateDashboardView() {
 
       <section className="candidate-dashboard__stats" aria-label={t('dashboard.stats.aria_label', 'Statistici')}>
         <StatCard
+          icon="applications"
           label={t('dashboard.stats.applications_submitted', { count: stats.applications })}
-          meta={counts.thisWeek > 0 ? t('dashboard.stats.this_week', { count: counts.thisWeek }) : ''}
+          meta={
+            counts.thisWeek > 0
+              ? t('dashboard.stats.this_week', { count: counts.thisWeek })
+              : counts.inProgress > 0
+                ? t('dashboard.stats.in_progress', { count: counts.inProgress })
+                : ''
+          }
           value={stats.applications}
           loading={statsLoading}
           actionTo="/applications"
         />
         <StatCard
+          icon="eye"
           label={t('dashboard.stats.applications_viewed', { count: stats.viewed })}
           meta={stats.applications > 0 ? t('dashboard.stats.view_rate', { rate: Math.round((stats.viewed / stats.applications) * 100) }) : ''}
           value={stats.viewed}
@@ -266,6 +277,7 @@ export default function CandidateDashboardView() {
           actionTo="/applications?status=vizualizata"
         />
         <StatCard
+          icon="bookmark"
           label={t('dashboard.stats.jobs_saved', { count: stats.saved })}
           meta={(() => {
             const notApplied = [...savedJobs].filter((id) => !appliedIds.has(id)).length

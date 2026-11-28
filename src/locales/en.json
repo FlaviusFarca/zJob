@@ -343,6 +343,7 @@
       "jobs_saved_one": "Job Saved",
       "jobs_saved_other": "Jobs Saved",
       "this_week": "{{count}} this week",
+      "in_progress": "{{count}} in progress",
       "view_rate": "{{rate}}% view rate",
       "not_applied": "{{count}} not applied",
       "error_load": "Could not load all statistics.",
