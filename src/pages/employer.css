@@ -1255,3 +1255,80 @@
     padding: 16px;
   }
 }
+
+/* Dashboard refinements: tabular numerals, header badge, and loading skeletons */
+.emp-kpi-card__value,
+.emp-job-item__count,
+.emp-app-row__date {
+  font-variant-numeric: tabular-nums;
+}
+
+.emp-card__title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.emp-card__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: #ecfdf5;
+  color: #059669;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.emp-empty--compact p {
+  margin: 0 0 12px;
+}
+
+.emp-skeleton-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 20px;
+}
+
+.emp-skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+}
+
+.emp-skeleton-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 9999px;
+  background: #e2e8f0;
+  flex-shrink: 0;
+}
+
+.emp-skeleton-line {
+  height: 14px;
+  border-radius: 6px;
+  background: #e2e8f0;
+}
+
+.emp-skeleton-line--xs {
+  width: 48px;
+  margin-left: auto;
+}
+
+.emp-skeleton-line--sm {
+  width: 84px;
+  margin-left: auto;
+}
+
+.emp-skeleton-line--md {
+  width: 45%;
+}
+
+.emp-skeleton-line--lg {
+  width: 65%;
+}

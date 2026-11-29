@@ -335,7 +335,13 @@ export default function EmployerDashboardView({
                   <div key={step.key} className={`emp-onboarding__step ${stateClass}`}>
                     <div className="emp-onboarding__step-left">
                       <span className="emp-onboarding__num" aria-hidden="true">
-                        {step.done ? '✓' : index + 1}
+                        {step.done ? (
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                            <polyline points="20 6 9 17 4 12" />
+                          </svg>
+                        ) : (
+                          index + 1
+                        )}
                       </span>
                       <div>
                         <p className="emp-onboarding__step-title">{step.title}</p>
@@ -383,12 +389,12 @@ export default function EmployerDashboardView({
       {renderCompanyBanners()}
       {renderErrorAlert()}
 
-      {/* KPI Summary Row — static, uniform metric cards */}
+      {/* KPI Summary Row — actionable metric cards */}
       <section
         className="emp-kpi-grid"
         aria-label={t('employerDashboard.kpi_aria', { defaultValue: 'Key metrics' })}
       >
-        <div className="emp-kpi-card emp-kpi-card--static">
+        <Link to="/jobs" className="emp-kpi-card">
           <div className="emp-kpi-card__left">
             <span className="emp-kpi-card__icon" aria-hidden="true">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -411,9 +417,14 @@ export default function EmployerDashboardView({
               </span>
             </div>
           </div>
-        </div>
+          <span className="emp-kpi-card__arrow" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="9 18 15 12 9 6" />
+            </svg>
+          </span>
+        </Link>
 
-        <div className="emp-kpi-card emp-kpi-card--static">
+        <a href="#recent-applications" className="emp-kpi-card">
           <div className="emp-kpi-card__left">
             <span className="emp-kpi-card__icon" aria-hidden="true">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -438,9 +449,14 @@ export default function EmployerDashboardView({
               </span>
             </div>
           </div>
-        </div>
+          <span className="emp-kpi-card__arrow" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="9 18 15 12 9 6" />
+            </svg>
+          </span>
+        </a>
 
-        <div className="emp-kpi-card emp-kpi-card--static">
+        <Link to="/dashboard/companies" className="emp-kpi-card">
           <div className="emp-kpi-card__left">
             <span className="emp-kpi-card__icon" aria-hidden="true">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -461,7 +477,12 @@ export default function EmployerDashboardView({
               </span>
             </div>
           </div>
-        </div>
+          <span className="emp-kpi-card__arrow" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="9 18 15 12 9 6" />
+            </svg>
+          </span>
+        </Link>
       </section>
 
       {/* Main Content Grid: Applications (Primary) + Recent Jobs (Compact Sidebar) */}
@@ -469,18 +490,38 @@ export default function EmployerDashboardView({
         {/* Section 1: Recent incoming applications */}
         <section id="recent-applications" className="emp-card emp-dashboard-grid__main">
           <div className="emp-card__header">
-            <h2 className="emp-card__title">
-              {t('employerDashboard.recent_apps_title', { defaultValue: 'Recent incoming applications' })}
-            </h2>
+            <div className="emp-card__title-group">
+              <h2 className="emp-card__title">
+                {t('employerDashboard.recent_apps_title', { defaultValue: 'Recent incoming applications' })}
+              </h2>
+              {!loading && stats.newApplications > 0 && (
+                <span className="emp-card__badge">
+                  {stats.newApplications} {t('employerDashboard.new_label', { defaultValue: 'new' })}
+                </span>
+              )}
+            </div>
           </div>
 
           {loading ? (
-            <div className="emp-empty">{t('common.loading', { defaultValue: 'Loading...' })}</div>
+            <div className="emp-skeleton-list" aria-busy="true" aria-label={t('common.loading', { defaultValue: 'Loading...' })}>
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="emp-skeleton-row">
+                  <span className="emp-skeleton-avatar" />
+                  <span className="emp-skeleton-line emp-skeleton-line--md" />
+                  <span className="emp-skeleton-line emp-skeleton-line--sm" />
+                </div>
+              ))}
+            </div>
           ) : applications.length === 0 ? (
             <div className="emp-empty emp-empty--compact">
-              {t('employerDashboard.no_recent_apps_compact', {
-                defaultValue: 'No incoming applications yet.',
-              })}
+              <p>
+                {t('employerDashboard.no_recent_apps_compact', {
+                  defaultValue: 'No incoming applications yet.',
+                })}
+              </p>
+              <Link to="/jobs" className="emp-card__link">
+                {t('employerDashboard.view_all_listings', { defaultValue: 'View all' })} →
+              </Link>
             </div>
           ) : (
             <div className="emp-app-list">
@@ -552,10 +593,20 @@ export default function EmployerDashboardView({
           </div>
 
           {loading ? (
-            <div className="emp-empty">{t('common.loading', { defaultValue: 'Loading...' })}</div>
+            <div className="emp-skeleton-list" aria-busy="true" aria-label={t('common.loading', { defaultValue: 'Loading...' })}>
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="emp-skeleton-row">
+                  <span className="emp-skeleton-line emp-skeleton-line--lg" />
+                  <span className="emp-skeleton-line emp-skeleton-line--xs" />
+                </div>
+              ))}
+            </div>
           ) : jobs.length === 0 ? (
             <div className="emp-empty emp-empty--compact">
-              {t('employerDashboard.no_recent_jobs', { defaultValue: 'No job listings yet.' })}
+              <p>{t('employerDashboard.no_recent_jobs', { defaultValue: 'No job listings yet.' })}</p>
+              <Link to="/new" className="emp-btn emp-btn--primary emp-btn--sm">
+                + {t('nav.post_job', { defaultValue: 'Post a job' })}
+              </Link>
             </div>
           ) : (
             <div className="emp-job-list">

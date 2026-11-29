@@ -1,0 +1,131 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-29T14:26:30+02:00",
+  "title": "Design System: zJob",
+  "extensions": {
+    "colorMeta": {
+      "emerald-signal": {
+        "role": "primary",
+        "displayName": "Emerald Signal",
+        "canonical": "#34D399",
+        "tonalRamp": ["#062e22", "#094a36", "#0b6b4e", "#0d8c66", "#16b380", "#34D399", "#6ee7b7", "#d1fae5"]
+      },
+      "emerald-action": {
+        "role": "primary",
+        "displayName": "Emerald Action",
+        "canonical": "#059669",
+        "tonalRamp": ["#022c22", "#064e3b", "#065f46", "#047857", "#059669", "#10b981", "#6ee7b7", "#ecfdf5"]
+      },
+      "midnight-navy": {
+        "role": "neutral",
+        "displayName": "Midnight Navy",
+        "canonical": "#0D1B2A",
+        "tonalRamp": ["#070f17", "#0D1B2A", "#15283d", "#1e3752", "#2b4a6b", "#47698c", "#8aa4bf", "#dce5ef"]
+      },
+      "cool-canvas": {
+        "role": "neutral",
+        "displayName": "Cool Canvas",
+        "canonical": "#f4f7fa",
+        "tonalRamp": ["#1e293b", "#334155", "#475569", "#64748b", "#94a3b8", "#cbd5e1", "#e2e8f0", "#f4f7fa"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Hero headlines on public landing pages." },
+      "headline": { "displayName": "Headline", "purpose": "Portal and dashboard page titles." },
+      "title": { "displayName": "Title", "purpose": "Card headers, modal titles, and section headings." },
+      "body": { "displayName": "Body", "purpose": "Descriptions, job details, and form copy." },
+      "label": { "displayName": "Label", "purpose": "Eyebrows, table headers, and compact status badges." }
+    },
+    "shadows": [
+      { "name": "subtle-rest", "value": "0 1px 3px rgba(0,0,0,0.06)", "purpose": "Lightweight lift for interactive cards and dropdowns." },
+      { "name": "elevated-card", "value": "0 4px 16px rgba(0,0,0,0.08)", "purpose": "Search containers, popovers, and active panels." },
+      { "name": "modal-overlay", "value": "0 8px 32px rgba(0,0,0,0.10)", "purpose": "Dialogs and floating drawers." },
+      { "name": "accent-glow", "value": "0 8px 24px rgba(52,211,153,0.28)", "purpose": "Hover/emphasis lift on primary emerald CTAs." }
+    ],
+    "motion": [
+      { "name": "ease-standard", "value": "200ms cubic-bezier(0.4, 0, 0.2, 1)", "purpose": "Default easing for button, link, and input state transitions." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1200px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Primary emerald CTA for form submissions and key actions.",
+      "html": "<button class=\"ds-btn-primary\">Caută joburi</button>",
+      "css": ".ds-btn-primary { background: #059669; color: #ffffff; padding: 10px 20px; border-radius: 8px; border: 0; font-family: 'DM Sans', system-ui, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; transition: background 200ms cubic-bezier(0.4, 0, 0.2, 1), box-shadow 200ms cubic-bezier(0.4, 0, 0.2, 1); } .ds-btn-primary:hover { background: #047857; box-shadow: 0 8px 24px rgba(52, 211, 153, 0.28); } .ds-btn-primary:focus-visible { outline: 2px solid #059669; outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Neutral outline button for secondary actions.",
+      "html": "<button class=\"ds-btn-secondary\">Vezi toate joburile</button>",
+      "css": ".ds-btn-secondary { background: #ffffff; color: #1e293b; padding: 10px 18px; border-radius: 8px; border: 1px solid #e2e8f0; font-family: 'DM Sans', system-ui, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; transition: border-color 200ms cubic-bezier(0.4, 0, 0.2, 1), background 200ms cubic-bezier(0.4, 0, 0.2, 1); } .ds-btn-secondary:hover { background: #f8fafc; border-color: #cbd5e1; } .ds-btn-secondary:focus-visible { outline: 2px solid #059669; outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Standard form input with cool slate resting surface and emerald focus ring.",
+      "html": "<input class=\"ds-input\" type=\"text\" placeholder=\"Ex: Designer, Python, Cluj-Napoca\" />",
+      "css": ".ds-input { background: #f8fafc; color: #0f172a; padding: 10px 14px; border-radius: 8px; border: 1px solid #e2e8f0; font-family: 'DM Sans', system-ui, sans-serif; font-size: 15px; width: 100%; transition: background 200ms cubic-bezier(0.4, 0, 0.2, 1), border-color 200ms cubic-bezier(0.4, 0, 0.2, 1); } .ds-input:focus { outline: 2px solid #059669; outline-offset: 1px; background: #ffffff; border-color: #059669; }"
+    },
+    {
+      "name": "Job Meta Chip",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Compact metadata tag for work mode, location, and salary.",
+      "html": "<span class=\"ds-chip\">Remote</span>",
+      "css": ".ds-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 6px; background: #f8fafc; border: 1px solid #e2e8f0; color: #334155; font-size: 0.8rem; font-weight: 500; line-height: 1.35; }"
+    },
+    {
+      "name": "Status Badge",
+      "kind": "custom",
+      "refersTo": "chip",
+      "description": "Pill badge with semantic dot for application lifecycle states.",
+      "html": "<span class=\"ds-status-badge\"><span class=\"ds-status-dot\"></span>Acceptat</span>",
+      "css": ".ds-status-badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 9999px; background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; font-size: 0.76rem; font-weight: 600; line-height: 1.35; } .ds-status-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }"
+    },
+    {
+      "name": "Content Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Flat-by-default white container with 1px hairline border.",
+      "html": "<div class=\"ds-card\"><strong>Frontend Developer</strong><p style=\"margin:6px 0 0;color:#475569;font-size:14px;\">Cluj-Napoca · Hybrid</p></div>",
+      "css": ".ds-card { background: #ffffff; color: #1e293b; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; transition: box-shadow 200ms cubic-bezier(0.4, 0, 0.2, 1); } .ds-card:hover { box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Clear Desk",
+    "overview": "zJob is designed as a crisp, low-bureaucracy workspace where every action—whether building a digital CV, scanning job requirements, or triaging applicants—is obvious at a glance. The visual language pairs cool, slate-tinted surfaces with high-contrast ink and decisive emerald accents, creating calm breathing room around dense hiring data without feeling sterile.\n\nComponents feel tactile and confident: gently rounded corners, crisp 1px borders, and clear emerald primary actions guide the eye naturally through multi-step workflows. Surfaces stay flat by default so content leads, reserving subtle ambient shadows for elevated cards, search bars, and modals.",
+    "keyCharacteristics": [
+      "Cool slate-tinted canvas (#f4f7fa) paired with pure white cards and 1px hairline borders.",
+      "Emerald green (#059669 / #34D399) reserved for primary actions, active states, and verified/positive signals.",
+      "Clean geometric sans-serif typography (DM Sans and Sora) with tight display tracking and generous body line-height.",
+      "Tactile, rounded geometry (8px–16px radii) with pill badges (9999px) for status indicators."
+    ],
+    "rules": [
+      { "name": "The Emerald Signal Rule", "body": "Reserve #059669 and #34D399 for primary CTAs, active navigation indicators, and verified/positive status. Never use emerald for decorative backgrounds or competing secondary buttons.", "section": "colors" },
+      { "name": "The Bilingual Fit Rule", "body": "All typographic containers must accommodate both Romanian (with diacritics ă, â, î, ș, ț) and English copy without clipping or awkward wrapping.", "section": "typography" },
+      { "name": "The Flat-By-Default Rule", "body": "Rest on #f4f7fa with 1px #e2e8f0 borders; apply shadows only when an element floats or responds to hover/focus.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do use #059669 for primary actions and reserve #34D399 for accents and active indicators.",
+      "Do pair #ffffff cards with 1px solid #e2e8f0 borders on the #f4f7fa canvas.",
+      "Do keep 8px radius on interactive controls (buttons, inputs) and 12px on container cards.",
+      "Do include :focus-visible emerald outlines on all interactive controls."
+    ],
+    "donts": [
+      "Don't stack heavy drop shadows on resting cards; keep surfaces flat-by-default.",
+      "Don't hardcode English-only widths or truncate Romanian diacritics.",
+      "Don't introduce unapproved accent hues outside the emerald/slate/semantic palette."
+    ]
+  }
+}
