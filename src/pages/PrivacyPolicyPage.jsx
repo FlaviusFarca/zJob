@@ -6,7 +6,6 @@ export default function PrivacyPolicyPage() {
   return (
     <main className="legal-page">
       <header className="legal-header">
-        <span className="legal-eyebrow">{t('legal.title_privacy')}</span>
         <h1>{t('legal.title_privacy')}</h1>
         <p className="legal-intro">{t('legal.data_collected_copy')}</p>
       </header>
@@ -48,7 +47,7 @@ export default function PrivacyPolicyPage() {
 
       <footer className="legal-footer">
         <p className="legal-disclaimer">
-          Acesta este un document generic pentru demonstrație. Înainte de lansare, înlocuiește placeholder-urile ([Nume companie], [CUI], [email], etc.) cu datele reale ale companiei tale și revizuirea juridică.
+          {t('legal.contact_footer', { defaultValue: 'Întrebări sau solicitări privind datele personale: contact@zjob.ro' })}
         </p>
       </footer>
     </main>

@@ -6,7 +6,6 @@ export default function TermsPage() {
   return (
     <main className="legal-page">
       <header className="legal-header">
-        <span className="legal-eyebrow">{t('legal.title_terms')}</span>
         <h1>{t('legal.title_terms')}</h1>
         <p className="legal-intro">{t('legal.terms_accept')}</p>
       </header>
@@ -33,7 +32,7 @@ export default function TermsPage() {
 
       <footer className="legal-footer">
         <p className="legal-disclaimer">
-          Acesta este un document generic pentru demonstrație. Înainte de lansare, revizuiește cu un avocat și completează cu datele reale ale companiei.
+          {t('legal.contact_footer', { defaultValue: 'Întrebări sau solicitări privind termenii de utilizare: contact@zjob.ro' })}
         </p>
       </footer>
     </main>
