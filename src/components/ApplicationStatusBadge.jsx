@@ -49,7 +49,12 @@ export function getApplicationStatusMeta(applicationOrStatus, t, audience = 'can
   }
 }
 
-export default function ApplicationStatusBadge({ application, status, audience = 'candidate', className = '' }) {
+export default function ApplicationStatusBadge({
+  application,
+  status,
+  audience = 'candidate',
+  className = '',
+}) {
   const { t } = useTranslation()
   const meta = getApplicationStatusMeta(application || status, t, audience)
   const classes = ['ui-status-badge', `ui-status-badge--${meta.tone}`, className]
@@ -57,7 +62,12 @@ export default function ApplicationStatusBadge({ application, status, audience =
     .join(' ')
 
   return (
-    <span className={classes} data-status={application?.status || status} data-tone={meta.tone}>
+    <span
+      className={classes}
+      data-status={application?.status || status}
+      data-tone={meta.tone}
+      data-audience={audience}
+    >
       <span className="ui-status-badge__dot" aria-hidden="true" />
       <span>{meta.label}</span>
     </span>
