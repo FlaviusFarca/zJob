@@ -22,7 +22,7 @@ export default function AdminVerificationsPage() {
   const [actionLoading, setActionLoading] = useState(false)
 
   useEffect(() => {
-    if (authLoading || !profile) return
+    if (authLoading || profile?.role !== 'admin') return
     fetchCompanies()
   }, [authLoading, profile])
 

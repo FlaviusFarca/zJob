@@ -47,7 +47,7 @@ export default function AdminVerificationDetailPage() {
       if (docs.length > 0 && docs[0].storage_path) {
         const { data: signedData, error: signedError } = await supabase.storage
           .from('company-docs')
-          .createSignedUrl(docs[0].storage_path, 3600) // 1 hour
+          .createSignedUrl(docs[0].storage_path, 120, { download: true })
 
         if (!signedError && signedData?.signedUrl) {
           setDocUrl(signedData.signedUrl)

@@ -74,7 +74,7 @@ export default function DashboardPage() {
   }
 
   if (!user) {
-    return <Navigate to="/login" replace />
+    return <Navigate to="/auth" replace />
   }
 
   if (profileError || !profile) {

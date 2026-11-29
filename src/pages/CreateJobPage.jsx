@@ -55,9 +55,12 @@ export default function CreateJobPage() {
   const draftLoadedRef = useRef(false)
   const noticeTimerRef = useRef(null)
 
+  const draftKey = profile?.id ? `${DRAFT_KEY}:${profile.id}` : null
+
   useEffect(() => {
+    if (!draftKey) return
     try {
-      const raw = localStorage.getItem(DRAFT_KEY)
+      const raw = localStorage.getItem(draftKey)
       if (raw) {
         const draft = JSON.parse(raw)
         setForm((prev) => ({
@@ -77,16 +80,16 @@ export default function CreateJobPage() {
     return () => {
       if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current)
     }
-  }, [t])
+  }, [t, draftKey])
 
   useEffect(() => {
-    if (!draftLoadedRef.current) return
+    if (!draftLoadedRef.current || !draftKey) return
     const timer = setTimeout(() => {
       try {
         if (hasDraftContent(form)) {
-          localStorage.setItem(DRAFT_KEY, JSON.stringify(form))
+          localStorage.setItem(draftKey, JSON.stringify(form))
         } else {
-          localStorage.removeItem(DRAFT_KEY)
+          localStorage.removeItem(draftKey)
         }
       } catch {
         // ignore storage errors
@@ -94,7 +97,7 @@ export default function CreateJobPage() {
     }, 400)
 
     return () => clearTimeout(timer)
-  }, [form])
+  }, [form, draftKey])
 
   useEffect(() => {
     if (!profile?.id) return

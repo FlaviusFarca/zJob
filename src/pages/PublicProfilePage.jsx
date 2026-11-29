@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { supabase } from '../lib/supabaseClient'
 import { useTranslation } from 'react-i18next'
-import { getEducationLevelLabel } from '../lib/profileHelpers'
+import { getEducationLevelLabel, toSafeHttpUrl } from '../lib/profileHelpers'
 
 function formatProfileMonth(value, language) {
   if (!value) return '?'
@@ -127,9 +127,9 @@ export default function PublicProfilePage() {
               )}
               {hasLinks && (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px', fontSize: '14px' }}>
-                  {profile.linkedin_url && <a href={profile.linkedin_url} target="_blank" rel="noopener noreferrer" style={{ color: '#087c59', fontWeight: 600 }}>LinkedIn</a>}
-                  {profile.github_url && <a href={profile.github_url} target="_blank" rel="noopener noreferrer" style={{ color: '#087c59', fontWeight: 600 }}>GitHub</a>}
-                  {profile.portfolio_url && <a href={profile.portfolio_url} target="_blank" rel="noopener noreferrer" style={{ color: '#087c59', fontWeight: 600 }}>{t('profile.portfolio', { defaultValue: 'Portofoliu' })}</a>}
+                  {toSafeHttpUrl(profile.linkedin_url) && <a href={toSafeHttpUrl(profile.linkedin_url)} target="_blank" rel="noopener noreferrer" style={{ color: '#087c59', fontWeight: 600 }}>LinkedIn</a>}
+                  {toSafeHttpUrl(profile.github_url) && <a href={toSafeHttpUrl(profile.github_url)} target="_blank" rel="noopener noreferrer" style={{ color: '#087c59', fontWeight: 600 }}>GitHub</a>}
+                  {toSafeHttpUrl(profile.portfolio_url) && <a href={toSafeHttpUrl(profile.portfolio_url)} target="_blank" rel="noopener noreferrer" style={{ color: '#087c59', fontWeight: 600 }}>{t('profile.portfolio', { defaultValue: 'Portofoliu' })}</a>}
                 </div>
               )}
             </div>
@@ -171,7 +171,7 @@ export default function PublicProfilePage() {
                       <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f8fafc', padding: '10px 16px', borderRadius: '8px' }}>
                         <span style={{ fontWeight: 600, color: '#0f172a' }}>{lang.language}</span>
                         <span style={{ color: 'var(--c-accent)', fontSize: '14px', fontWeight: 500 }}>{lang.level || lang.proficiency}</span>
-                        {lang.certificate_url && <a href={lang.certificate_url} target="_blank" rel="noopener noreferrer" style={{ color: '#087c59', fontSize: '12px', marginTop: '4px' }}>{t('profile.view_certificate')}</a>}
+                        {toSafeHttpUrl(lang.certificate_url) && <a href={toSafeHttpUrl(lang.certificate_url)} target="_blank" rel="noopener noreferrer" style={{ color: '#087c59', fontSize: '12px', marginTop: '4px' }}>{t('profile.view_certificate')}</a>}
                       </div>
                     ))}
                   </div>
@@ -231,7 +231,7 @@ export default function PublicProfilePage() {
                   <div key={i} style={{ padding: '14px 16px', border: '1px solid #e2e8f0', borderRadius: '9px', background: '#f8fafc' }}>
                     <strong style={{ color: '#0f172a' }}>{cert.name}</strong>
                     <div style={{ marginTop: '4px', color: '#64748b', fontSize: '13px' }}>{cert.issuer}{cert.year ? ` · ${cert.year}` : ''}</div>
-                    {cert.certificate_url && <a href={cert.certificate_url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginTop: '8px', color: '#087c59', fontSize: '13px' }}>{t('profile.view_certificate')}</a>}
+                    {toSafeHttpUrl(cert.certificate_url) && <a href={toSafeHttpUrl(cert.certificate_url)} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginTop: '8px', color: '#087c59', fontSize: '13px' }}>{t('profile.view_certificate')}</a>}
                   </div>
                 ))}
               </div>
@@ -247,7 +247,7 @@ export default function PublicProfilePage() {
                     <strong style={{ color: '#0f172a' }}>{project.title}</strong>
                     {(project.start_date || project.end_date || project.is_ongoing) && <div style={{ marginTop: '3px', color: '#64748b', fontSize: '13px' }}>{formatProfileMonth(project.start_date, language)} – {project.is_ongoing ? t('profile.ongoing') : formatProfileMonth(project.end_date, language)}</div>}
                     {project.technologies && <div style={{ marginTop: '4px', color: '#64748b', fontSize: '13px' }}>{project.technologies}</div>}
-                    {project.link && <a href={project.link} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginTop: '6px', color: '#087c59', fontSize: '13px' }}>{t('publicProfile.open_project')}</a>}
+                    {toSafeHttpUrl(project.link) && <a href={toSafeHttpUrl(project.link)} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginTop: '6px', color: '#087c59', fontSize: '13px' }}>{t('publicProfile.open_project')}</a>}
                     {project.description && <p style={{ margin: '8px 0 0', color: '#475569', fontSize: '14px', lineHeight: 1.6 }}>{project.description}</p>}
                   </div>
                 ))}

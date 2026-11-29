@@ -10,8 +10,9 @@ export default function AdminJobsPage() {
   const [search, setSearch] = useState('')
 
   useEffect(() => {
+    if (profile?.role !== 'admin') return
     fetchJobs()
-  }, [])
+  }, [profile?.role])
 
   async function fetchJobs() {
     setLoading(true)

@@ -293,7 +293,10 @@ export default function JobBoardPage() {
       if (filters.experience_level.length) query = query.in('experience_level', filters.experience_level)
       if (filters.job_type.length) query = query.in('job_type', filters.job_type)
       if (filters.search.trim()) {
-        query = query.or(`title.ilike.%${filters.search.trim()}%,description.ilike.%${filters.search.trim()}%`)
+        const safeSearch = filters.search.trim().replace(/[,()"'\\]/g, ' ').replace(/\s+/g, ' ').trim()
+        if (safeSearch) {
+          query = query.or(`title.ilike.%${safeSearch}%,description.ilike.%${safeSearch}%`)
+        }
       }
       if (filters.onlyWithSalary) {
         query = query.or('salary_min.not.is.null,salary_max.not.is.null')

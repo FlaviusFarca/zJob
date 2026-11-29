@@ -8,6 +8,7 @@ import CompanyAvatar from '../components/CompanyAvatar'
 import ApplicationStatusBadge, { getApplicationStatusMeta } from '../components/ApplicationStatusBadge'
 import JobMetaChips from '../components/JobMetaChips'
 import { formatJobSalary, formatShortDate, getLocaleTag } from '../lib/jobFormatting'
+import { toSafeHttpUrl } from '../lib/profileHelpers'
 import { useTranslation } from 'react-i18next'
 
 const APPLICATION_PAGE_SIZE = 20
@@ -406,9 +407,13 @@ function ApplicationItem({
                         <div>
                           <dt>{t('candidateApplications.location_link', { defaultValue: 'Link / Locație' })}</dt>
                           <dd>
-                            <a href={interview.meeting_link} target="_blank" rel="noopener noreferrer">
-                              {interview.meeting_link}
-                            </a>
+                            {toSafeHttpUrl(interview.meeting_link) ? (
+                              <a href={toSafeHttpUrl(interview.meeting_link)} target="_blank" rel="noopener noreferrer">
+                                {interview.meeting_link}
+                              </a>
+                            ) : (
+                              <span>{interview.meeting_link}</span>
+                            )}
                           </dd>
                         </div>
                       )}

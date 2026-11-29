@@ -92,8 +92,9 @@ export default function JobDetailPage() {
     async function fetchJob() {
       const { data, error } = await supabase
         .from('jobs')
-        .select('*, companies(*)')
+        .select('*, companies(id, name, address, website, description, domain, is_domain_verified, logo_url)')
         .eq('id', id)
+        .eq('status', 'activ')
         .single()
 
       if (!active) return

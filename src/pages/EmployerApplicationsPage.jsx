@@ -7,6 +7,7 @@ import { getEducationLevelLabel } from '../lib/profileHelpers'
 import { calculateJobSkillMatch } from '../lib/skillMatch'
 import { exportApplicantsToCsv } from '../lib/exportApplicantsCsv'
 import EducationFilterDropdown, { matchesSelectedEducation } from '../components/EducationFilterDropdown'
+import { toSafeHttpUrl } from '../lib/profileHelpers'
 import './employer.css'
 
 const DECISION_STAGES = ['interviu', 'acceptata', 'respinsa']
@@ -1213,18 +1214,18 @@ export default function EmployerApplicationsPage() {
                                 {t('triage.view_profile', { defaultValue: 'View full profile' })} ↗
                               </Link>
                             )}
-                            {cand.linkedin_url && (
-                              <a href={cand.linkedin_url} target="_blank" rel="noopener noreferrer" style={{ color: '#059669', fontWeight: 600 }}>
+                            {toSafeHttpUrl(cand.linkedin_url) && (
+                              <a href={toSafeHttpUrl(cand.linkedin_url)} target="_blank" rel="noopener noreferrer" style={{ color: '#059669', fontWeight: 600 }}>
                                 LinkedIn ↗
                               </a>
                             )}
-                            {cand.github_url && (
-                              <a href={cand.github_url} target="_blank" rel="noopener noreferrer" style={{ color: '#059669', fontWeight: 600 }}>
+                            {toSafeHttpUrl(cand.github_url) && (
+                              <a href={toSafeHttpUrl(cand.github_url)} target="_blank" rel="noopener noreferrer" style={{ color: '#059669', fontWeight: 600 }}>
                                 GitHub ↗
                               </a>
                             )}
-                            {cand.portfolio_url && (
-                              <a href={cand.portfolio_url} target="_blank" rel="noopener noreferrer" style={{ color: '#059669', fontWeight: 600 }}>
+                            {toSafeHttpUrl(cand.portfolio_url) && (
+                              <a href={toSafeHttpUrl(cand.portfolio_url)} target="_blank" rel="noopener noreferrer" style={{ color: '#059669', fontWeight: 600 }}>
                                 {t('profile.portfolio', { defaultValue: 'Portfolio' })} ↗
                               </a>
                             )}

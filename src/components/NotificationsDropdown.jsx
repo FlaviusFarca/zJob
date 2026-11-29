@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { supabase } from '../lib/supabaseClient'
+import { getSafeRedirectPath } from '../lib/auth'
 import { useAuth } from '../lib/AuthProvider'
 
 function formatRelativeTime(dateStr, lang = 'ro') {
@@ -160,7 +161,8 @@ export default function NotificationsDropdown() {
     }
     if (notif.link) {
       setOpen(false)
-      navigate(notif.link)
+      const safeLink = getSafeRedirectPath(notif.link, '/dashboard')
+      navigate(safeLink)
     }
   }
 

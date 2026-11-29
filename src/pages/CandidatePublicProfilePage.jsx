@@ -11,10 +11,7 @@ export default function CandidatePublicProfilePage() {
     async function loadProfile() {
       setLoading(true)
       const { data } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', id)
-        .eq('is_public', true)
+        .rpc('get_public_profile_by_id', { p_id: id })
         .maybeSingle()
 
       setCandidate(data || null)

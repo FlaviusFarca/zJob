@@ -667,7 +667,9 @@ export default function AuthPage() {
       }
 
       if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
-        setFeedback({ type: 'error', msg: mapAuthError({ code: 'user_already_exists' }, t, resolvedLang) })
+        // Avoid email enumeration: show the same verification screen as a fresh signup
+        setPendingEmail(normalized)
+        setPanel('verify_email')
         return
       }
 

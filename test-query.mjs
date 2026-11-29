@@ -1,18 +1,18 @@
 import { createClient } from '@supabase/supabase-js'
 
-const supabaseUrl = 'https://yokzdnkxvabnbyqzoopa.supabase.co'
-const supabaseKey = 'sb_publishable_zC9WnQFLaa8cz-pGqDZt-g_B_oNXbsT'
-const supabase = createClient(supabaseUrl, supabaseKey)
+const supabaseUrl = process.env.VITE_SUPABASE_URL
+const supabaseAnonKey = process.env.VITE_SUPABASE_ANON_KEY
 
-async function testQuery() {
-  const { data, error } = await supabase
-    .from('jobs')
-    .select('*, companies!inner(name)')
-    .eq('status', 'activ')
-
-  console.log('Error:', error)
-  console.log('Data count:', data?.length)
-  console.dir(data, { depth: null })
+if (!supabaseUrl || !supabaseAnonKey) {
+  console.error('Missing VITE_SUPABASE_URL or VITE_SUPABASE_ANON_KEY in environment.')
+  process.exit(1)
 }
 
-testQuery()
+const supabase = createClient(supabaseUrl, supabaseAnonKey)
+
+async function main() {
+  const { data, error } = await supabase.from('jobs').select('id, title, status').limit(5)
+  console.log({ data, error })
+}
+
+main()

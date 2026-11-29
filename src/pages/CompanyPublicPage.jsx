@@ -49,6 +49,7 @@ export default function CompanyPublicPage() {
           .from('companies')
           .select('id, name, address, website, description, domain, is_domain_verified, status')
           .eq('id', id)
+          .eq('status', 'verified')
           .single(),
         supabase
           .from('jobs')

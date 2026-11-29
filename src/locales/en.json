@@ -5,7 +5,7 @@
     "create_one_free": "Create one for free",
     "account_type_aria": "Account type",
     "gdpr_notice": "By creating an account, you agree to the <terms>Terms</terms> and <privacy>Privacy Policy</privacy>.",
-    "err_captcha_config": "Security verification is not configured (missing VITE_HCAPTCHA_SITEKEY).",
+    "err_captcha_config": "Security verification is temporarily unavailable. Please try again later.",
     "err_captcha_required": "Please complete the security check before continuing.",
     "fill_required": "Please enter your first and last name.",
     "password_min": "Password must be at least 8 characters long (excluding leading/trailing spaces).",

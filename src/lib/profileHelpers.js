@@ -87,21 +87,29 @@ export function isValidMonth(value) {
   return year >= 1900 && year <= CURRENT_YEAR + 10 && month >= 1 && month <= 12
 }
 
+export function toSafeHttpUrl(value) {
+  const trimmed = typeof value === 'string' ? value.trim() : ''
+  if (!trimmed) return null
+  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed) && !/^https?:/i.test(trimmed)) {
+    return null
+  }
+  const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`
+  try {
+    const url = new URL(candidate)
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null
+    return candidate
+  } catch {
+    return null
+  }
+}
+
 export function normalizeUrl(value) {
-  const trimmed = value?.trim() || ''
-  if (!trimmed) return ''
-  if (/^https?:\/\//i.test(trimmed)) return trimmed
-  return `https://${trimmed}`
+  return toSafeHttpUrl(value) || ''
 }
 
 export function isValidOptionalUrl(value) {
   if (!value?.trim()) return true
-  try {
-    const url = new URL(normalizeUrl(value))
-    return url.protocol === 'http:' || url.protocol === 'https:'
-  } catch {
-    return false
-  }
+  return toSafeHttpUrl(value) !== null
 }
 
 export function formatMonth(value, language = 'ro') {

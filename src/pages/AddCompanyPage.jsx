@@ -55,7 +55,6 @@ export default function AddCompanyPage() {
           address: form.address.trim() || null,
           website: form.website.trim() || null,
           description: form.description.trim() || null,
-          status: 'verified',
         })
 
       if (insertError) {

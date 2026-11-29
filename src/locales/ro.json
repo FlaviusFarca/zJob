@@ -5,7 +5,7 @@
     "create_one_free": "Creează unul gratuit",
     "account_type_aria": "Tip cont",
     "gdpr_notice": "Prin crearea contului accepți <terms>Termenii</terms> și <privacy>Politica de confidențialitate</privacy>.",
-    "err_captcha_config": "Verificarea de securitate nu este configurată (lipsește VITE_HCAPTCHA_SITEKEY).",
+    "err_captcha_config": "Verificarea de securitate este temporar indisponibilă. Te rugăm să încerci din nou mai târziu.",
     "err_captcha_required": "Te rugăm să bifezi verificarea de securitate înainte de a continua.",
     "fill_required": "Completează prenumele și numele.",
     "password_min": "Parola trebuie să aibă cel puțin 8 caractere (fără spații goale la început/sfârșit).",

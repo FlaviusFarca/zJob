@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
-import { formatMonth, getEducationLevelLabel } from '../../lib/profileHelpers'
+import { formatMonth, getEducationLevelLabel, toSafeHttpUrl } from '../../lib/profileHelpers'
 
 export default function CvPreviewModal({
   open,
@@ -112,9 +112,9 @@ export default function CvPreviewModal({
 
           {(linkedinUrl || githubUrl || portfolioUrl) && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px', fontSize: '13px', fontFamily: 'Arial, sans-serif', marginBottom: '12px' }}>
-              {linkedinUrl && <a href={linkedinUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#087c59' }}>LinkedIn</a>}
-              {githubUrl && <a href={githubUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#087c59' }}>GitHub</a>}
-              {portfolioUrl && <a href={portfolioUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#087c59' }}>{t('profile.portfolio', { defaultValue: 'Portofoliu' })}</a>}
+              {toSafeHttpUrl(linkedinUrl) && <a href={toSafeHttpUrl(linkedinUrl)} target="_blank" rel="noopener noreferrer" style={{ color: '#087c59' }}>LinkedIn</a>}
+              {toSafeHttpUrl(githubUrl) && <a href={toSafeHttpUrl(githubUrl)} target="_blank" rel="noopener noreferrer" style={{ color: '#087c59' }}>GitHub</a>}
+              {toSafeHttpUrl(portfolioUrl) && <a href={toSafeHttpUrl(portfolioUrl)} target="_blank" rel="noopener noreferrer" style={{ color: '#087c59' }}>{t('profile.portfolio', { defaultValue: 'Portofoliu' })}</a>}
             </div>
           )}
 
@@ -192,7 +192,7 @@ export default function CvPreviewModal({
                   </div>
                 )}
                 {p.technologies && <div style={{ fontSize: '13px', color: '#64748b', fontFamily: 'Arial, sans-serif', margin: '2px 0' }}>{p.technologies}</div>}
-                {p.link && <a href={p.link} target="_blank" rel="noopener noreferrer" style={{ fontSize: '13px', color: '#3b82f6', fontFamily: 'Arial, sans-serif' }}>{p.link}</a>}
+                {toSafeHttpUrl(p.link) && <a href={toSafeHttpUrl(p.link)} target="_blank" rel="noopener noreferrer" style={{ fontSize: '13px', color: '#3b82f6', fontFamily: 'Arial, sans-serif' }}>{p.link}</a>}
                 {p.description && <p style={{ margin: '6px 0 0', fontSize: '14px', color: '#64748b', lineHeight: 1.6 }}>{p.description}</p>}
               </div>
             ))}
@@ -208,8 +208,8 @@ export default function CvPreviewModal({
               <div key={i} style={{ marginBottom: '10px', fontFamily: 'Arial, sans-serif' }}>
                 <span style={{ fontWeight: 600, fontSize: '15px', color: '#0f172a' }}>{c.name}</span>
                 <span style={{ fontSize: '13px', color: '#475569', marginLeft: '8px' }}>&mdash; {c.issuer}{c.year ? `, ${c.year}` : ''}</span>
-                {c.certificate_url && (
-                  <a href={c.certificate_url} target="_blank" rel="noopener noreferrer" style={{ display: 'block', fontSize: '13px', color: '#087c59', marginTop: '3px' }}>
+                {toSafeHttpUrl(c.certificate_url) && (
+                  <a href={toSafeHttpUrl(c.certificate_url)} target="_blank" rel="noopener noreferrer" style={{ display: 'block', fontSize: '13px', color: '#087c59', marginTop: '3px' }}>
                     {t('profile.view_certificate')}
                   </a>
                 )}
@@ -227,8 +227,8 @@ export default function CvPreviewModal({
               {languages.map((l, i) => (
                 <span key={i} style={{ fontSize: '14px', fontFamily: 'Arial, sans-serif', color: '#334155' }}>
                   <strong>{l.language}</strong> &mdash; {l.level}
-                  {l.certificate_url && (
-                    <a href={l.certificate_url} target="_blank" rel="noopener noreferrer" style={{ marginLeft: '8px', color: '#087c59' }}>
+                  {toSafeHttpUrl(l.certificate_url) && (
+                    <a href={toSafeHttpUrl(l.certificate_url)} target="_blank" rel="noopener noreferrer" style={{ marginLeft: '8px', color: '#087c59' }}>
                       {t('profile.certificate')}
                     </a>
                   )}

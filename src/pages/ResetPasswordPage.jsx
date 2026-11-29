@@ -1,51 +1,70 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabaseClient'
+import { mapAuthError } from '../lib/auth'
 import { useTranslation } from 'react-i18next'
 import LanguageSwitcher from '../components/LanguageSwitcher'
 import { LeftPanel, MobileHeader } from '../components/AuthShared'
 
 export default function ResetPasswordPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const resolvedLang = i18n.resolvedLanguage?.startsWith('en') ? 'en' : 'ro'
   const navigate = useNavigate()
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [feedback, setFeedback] = useState(null)
-  
-  // Opțional, ne putem asigura că utilizatorul este pe fluxul de recovery
+  const [hasSession, setHasSession] = useState(true)
+
   useEffect(() => {
-    const hash = window.location.hash
-    if (!hash || !hash.includes('type=recovery')) {
-      // Daca nu e link de recovery, e posibil sa fi ajuns aici din greseala
-      // dar il lasam sa isi schimbe parola daca e deja autentificat
+    if (!supabase) return
+    let mounted = true
+    supabase.auth.getSession().then(({ data }) => {
+      if (mounted) setHasSession(Boolean(data?.session))
+    })
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (mounted && (event === 'PASSWORD_RECOVERY' || session)) {
+        setHasSession(true)
+      }
+    })
+    return () => {
+      mounted = false
+      listener?.subscription?.unsubscribe()
     }
   }, [])
 
   const handleUpdatePassword = async (e) => {
     e.preventDefault()
+    if (!supabase) {
+      setFeedback({ type: 'error', msg: mapAuthError({}, t, resolvedLang) })
+      return
+    }
+    if (!hasSession) {
+      setFeedback({ type: 'error', msg: 'Link-ul de resetare a expirat sau este invalid. Solicită un nou link.' })
+      return
+    }
     setLoading(true)
     setFeedback(null)
 
-    if (password.length < 8) {
-      setFeedback({ type: 'error', msg: 'Parola trebuie să aibă minim 8 caractere.' })
+    const trimmed = password.trim()
+    if (trimmed.length < 8 || trimmed.length > 128) {
+      setFeedback({ type: 'error', msg: 'Parola trebuie să aibă între 8 și 128 de caractere.' })
       setLoading(false)
       return
     }
 
     const { error } = await supabase.auth.updateUser({
-      password: password
+      password: trimmed,
     })
-    
+
     if (error) {
-      setFeedback({ type: 'error', msg: error.message })
+      setFeedback({ type: 'error', msg: mapAuthError(error, t, resolvedLang) })
     } else {
-      setFeedback({ type: 'success', msg: 'Parola a fost actualizată! Acum te poți autentifica.' })
+      await supabase.auth.signOut({ scope: 'global' })
+      setFeedback({ type: 'success', msg: 'Parola a fost actualizată! Toate sesiunile active au fost închise. Te poți autentifica acum.' })
       setPassword('')
-      // Dupa 3 secunde il trimitem la login
       setTimeout(() => {
-        // Deconectam utilizatorul, deoarece pe link-ul de resetare este conectat automat, dar vrem sa ii cerem sa se logheze iar, sau pur si simplu il trimitem pe home si va fi deja logat.
-        navigate('/auth')
-      }, 3000)
+        navigate('/auth', { replace: true })
+      }, 2500)
     }
     setLoading(false)
   }
