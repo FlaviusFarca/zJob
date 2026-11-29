@@ -305,6 +305,8 @@ export default function EmployerDashboardView({
       },
     ]
     const currentStepIndex = onboardingSteps.findIndex((s) => !s.done)
+    const completedCount = onboardingSteps.filter((s) => s.done).length
+    const progressPct = Math.round((completedCount / onboardingSteps.length) * 100)
 
     return (
       <div className="emp-page emp-page--dashboard">
@@ -314,12 +316,23 @@ export default function EmployerDashboardView({
 
           <section className="emp-card emp-onboarding__card">
             <header className="emp-onboarding__header">
-              <h1 className="emp-title">
-                {t('employerDashboard.onboarding_title', { name: displayName })}
-              </h1>
+              <div className="emp-onboarding__header-top">
+                <h1 className="emp-title">
+                  {t('employerDashboard.onboarding_title', { name: displayName })}
+                </h1>
+                <span className="emp-onboarding__progress-label">
+                  {completedCount}/{onboardingSteps.length}
+                </span>
+              </div>
               <p className="emp-subtitle">
                 {t('employerDashboard.onboarding_subtitle')}
               </p>
+              <div className="emp-onboarding__progress" aria-hidden="true">
+                <div
+                  className="emp-onboarding__progress-bar"
+                  style={{ width: `${progressPct}%` }}
+                />
+              </div>
             </header>
 
             <div className="emp-onboarding__steps">
@@ -396,7 +409,7 @@ export default function EmployerDashboardView({
       >
         <Link to="/jobs" className="emp-kpi-card">
           <div className="emp-kpi-card__left">
-            <span className="emp-kpi-card__icon" aria-hidden="true">
+            <span className="emp-kpi-card__icon emp-kpi-card__icon--green" aria-hidden="true">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <rect x="2" y="7" width="20" height="14" rx="2" />
                 <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
@@ -424,9 +437,9 @@ export default function EmployerDashboardView({
           </span>
         </Link>
 
-        <a href="#recent-applications" className="emp-kpi-card">
+        <div className="emp-kpi-card emp-kpi-card--static">
           <div className="emp-kpi-card__left">
-            <span className="emp-kpi-card__icon" aria-hidden="true">
+            <span className="emp-kpi-card__icon emp-kpi-card__icon--blue" aria-hidden="true">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
                 <circle cx="9" cy="7" r="4" />
@@ -438,27 +451,17 @@ export default function EmployerDashboardView({
               <span className="emp-kpi-card__value">{loading ? '—' : stats.totalApplications}</span>
               <span className="emp-kpi-card__meta">
                 {t('employerDashboard.kpi_applications', { defaultValue: 'Total applicants' })}
-                {!loading && stats.newApplications > 0 && (
-                  <>
-                    {' · '}
-                    <span className="emp-kpi-card__highlight">
-                      {stats.newApplications} {t('employerDashboard.new_label', { defaultValue: 'new' })}
-                    </span>
-                  </>
-                )}
               </span>
             </div>
           </div>
-          <span className="emp-kpi-card__arrow" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="9 18 15 12 9 6" />
-            </svg>
-          </span>
-        </a>
+        </div>
 
         <Link to="/dashboard/companies" className="emp-kpi-card">
           <div className="emp-kpi-card__left">
-            <span className="emp-kpi-card__icon" aria-hidden="true">
+            <span
+              className={`emp-kpi-card__icon${pendingCompanies.length > 0 ? ' emp-kpi-card__icon--amber' : ''}`}
+              aria-hidden="true"
+            >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <rect x="3" y="3" width="18" height="18" rx="2" />
                 <path d="M9 22V12h6v10" />
@@ -500,6 +503,9 @@ export default function EmployerDashboardView({
                 </span>
               )}
             </div>
+            <Link to="/jobs" className="emp-card__link emp-card__link--subtle">
+              {t('employerDashboard.view_all_listings', { defaultValue: 'View all' })}
+            </Link>
           </div>
 
           {loading ? (
@@ -545,12 +551,14 @@ export default function EmployerDashboardView({
                   ? `/dashboard/jobs/${jobId}/applications?applicationId=${app.id}`
                   : '/jobs'
 
+                const isNew = app.status === 'noua'
+
                 return (
                   <Link
                     key={app.id}
                     to={reviewTo}
-                    className="emp-app-row"
-                    aria-label={`${fullName} — ${app.jobs?.title || ''}`}
+                    className={`emp-app-row${isNew ? ' emp-app-row--new' : ''}`}
+                    aria-label={`${fullName} — ${app.jobs?.title || ''} — ${formatDate(app.created_at)}`}
                   >
                     <div className="emp-app-row__candidate">
                       <span className="emp-cand-avatar" aria-hidden="true">
@@ -628,22 +636,22 @@ export default function EmployerDashboardView({
                       <div className="emp-job-item__title" title={job.title}>
                         {job.title}
                       </div>
-                      <div className="emp-job-item__meta">
-                        <span>{job.companies?.name || '—'} · {loc}</span>
-                      </div>
-                      <div className={`emp-job-status emp-job-status--${meta.tone}`}>
-                        <span className="emp-job-status__dot" aria-hidden="true" />
-                        <span>{meta.label}</span>
+                      <div className="emp-job-item__sub">
+                        <span className={`emp-job-status emp-job-status--${meta.tone}`}>
+                          <span className="emp-job-status__dot" aria-hidden="true" />
+                          <span>{meta.label}</span>
+                        </span>
+                        <span className="emp-job-item__sep" aria-hidden="true">·</span>
+                        <span className="emp-job-item__meta-inline">
+                          {job.companies?.name || '—'} · {loc}
+                        </span>
                       </div>
                     </div>
 
                     <div className="emp-job-item__right">
-                      <div className="emp-job-item__stats">
-                        <span className="emp-job-item__count">{appCount}</span>
-                        <span className="emp-job-item__count-label">
-                          {t('employerDashboard.col_applicants', { defaultValue: 'Applicants' })}
-                        </span>
-                      </div>
+                      <span className={`emp-job-item__pill${appCount > 0 ? ' emp-job-item__pill--active' : ''}`}>
+                        {t('employerJobs.applicants_count', { count: appCount })}
+                      </span>
                       <span className="emp-chevron" aria-hidden="true">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                           <polyline points="9 18 15 12 9 6" />
