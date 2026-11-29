@@ -251,8 +251,8 @@ export default function SettingsPage() {
             <div>
               <h1 className="settings-header__title">{t('settings.title')}</h1>
               <p className="settings-header__subtitle">
-                {t('settings.subtitle', {
-                  defaultValue: 'Manage your account details, profile visibility, and password.',
+                {t('settings.subtitle_clean', {
+                  defaultValue: 'Manage your account details, security, and email preferences.',
                 })}
               </p>
             </div>
@@ -546,8 +546,12 @@ export default function SettingsPage() {
 
             <section className="settings-row">
               <div className="settings-row__meta">
-                <h2 className="settings-row__title">Email notifications</h2>
-                <p className="settings-row__desc">Control which zJob email notifications you receive.</p>
+                <h2 className="settings-row__title">
+                  {t('settings.email_notifications', { defaultValue: 'Email notifications' })}
+                </h2>
+                <p className="settings-row__desc">
+                  {t('settings.email_notifications_desc', { defaultValue: 'Control which zJob email notifications you receive.' })}
+                </p>
               </div>
               <div className="settings-row__body">
                 <EmailNotificationSettings />

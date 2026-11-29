@@ -138,8 +138,8 @@ export default function PublicProfilePage() {
           {/* About Me */}
           {profile.about_me && (
             <div style={{ marginBottom: '40px' }}>
-              <h2 style={{ fontSize: '20px', color: '#1e293b', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span>👋</span> {t('publicProfile.about_me')}
+              <h2 style={{ fontSize: '20px', color: '#1e293b', marginBottom: '16px' }}>
+                {t('publicProfile.about_me')}
               </h2>
               <div style={{ fontSize: '16px', color: '#475569', lineHeight: '1.8', whiteSpace: 'pre-wrap' }}>
                 {profile.about_me}
@@ -206,7 +206,7 @@ export default function PublicProfilePage() {
                       const levelLabel = getEducationLevelLabel(edu.level, t)
                       return (
                         <div key={i} style={{ position: 'relative', paddingLeft: '16px', borderLeft: '2px solid #e2e8f0' }}>
-                          <div style={{ position: 'absolute', left: '-5px', top: '6px', width: '8px', height: '8px', background: '#3b82f6', borderRadius: '50%' }}></div>
+                          <div style={{ position: 'absolute', left: '-5px', top: '6px', width: '8px', height: '8px', background: '#059669', borderRadius: '50%' }}></div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '4px' }}>
                             <h3 style={{ margin: 0, fontSize: '16px', color: '#0f172a' }}>{edu.degree || edu.school || edu.institution}</h3>
                             {levelLabel && <span className="edu-level-badge">{levelLabel}</span>}
@@ -228,7 +228,7 @@ export default function PublicProfilePage() {
               <h2 style={{ fontSize: '18px', color: '#1e293b', marginBottom: '16px', borderBottom: '2px solid #f1f5f9', paddingBottom: '8px' }}>{t('profile.nav.certifications')}</h2>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
                 {profile.certifications.map((cert, i) => (
-                  <div key={i} style={{ padding: '14px 16px', border: '1px solid #e2e8f0', borderRadius: '9px', background: '#f8fafc' }}>
+                  <div key={i} style={{ padding: '14px 16px', border: '1px solid #e2e8f0', borderRadius: '8px', background: '#f8fafc' }}>
                     <strong style={{ color: '#0f172a' }}>{cert.name}</strong>
                     <div style={{ marginTop: '4px', color: '#64748b', fontSize: '13px' }}>{cert.issuer}{cert.year ? ` · ${cert.year}` : ''}</div>
                     {toSafeHttpUrl(cert.certificate_url) && <a href={toSafeHttpUrl(cert.certificate_url)} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginTop: '8px', color: '#087c59', fontSize: '13px' }}>{t('profile.view_certificate')}</a>}
@@ -243,7 +243,7 @@ export default function PublicProfilePage() {
               <h2 style={{ fontSize: '18px', color: '#1e293b', marginBottom: '16px', borderBottom: '2px solid #f1f5f9', paddingBottom: '8px' }}>{t('profile.nav.projects')}</h2>
               <div style={{ display: 'grid', gap: '12px' }}>
                 {profile.projects.map((project, i) => (
-                  <div key={i} style={{ padding: '14px 16px', border: '1px solid #e2e8f0', borderRadius: '9px', background: '#f8fafc' }}>
+                  <div key={i} style={{ padding: '14px 16px', border: '1px solid #e2e8f0', borderRadius: '8px', background: '#f8fafc' }}>
                     <strong style={{ color: '#0f172a' }}>{project.title}</strong>
                     {(project.start_date || project.end_date || project.is_ongoing) && <div style={{ marginTop: '3px', color: '#64748b', fontSize: '13px' }}>{formatProfileMonth(project.start_date, language)} – {project.is_ongoing ? t('profile.ongoing') : formatProfileMonth(project.end_date, language)}</div>}
                     {project.technologies && <div style={{ marginTop: '4px', color: '#64748b', fontSize: '13px' }}>{project.technologies}</div>}

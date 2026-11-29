@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
@@ -76,11 +77,19 @@ export default function JobForm({
       ? t('employerJobs.location_anywhere', { defaultValue: 'Anywhere' })
       : t('createJob.preview_location_fallback', { defaultValue: 'Location' }))
 
+  const errorAlertRef = useRef(null)
+
+  useEffect(() => {
+    if (error && errorAlertRef.current) {
+      errorAlertRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    }
+  }, [error])
+
   return (
     <div className="job-form-layout">
       <form onSubmit={onSubmit} className="emp-card job-form-card" noValidate>
         {error && (
-          <div role="alert" className="emp-alert emp-alert--error">
+          <div ref={errorAlertRef} role="alert" className="emp-alert emp-alert--error">
             {error}
           </div>
         )}

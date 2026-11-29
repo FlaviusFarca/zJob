@@ -81,31 +81,15 @@ export default function EmailNotificationSettings() {
   }
 
   return (
-    <div
-      style={{
-        backgroundColor: '#ffffff',
-        border: '1px solid #e5e7eb',
-        borderRadius: '12px',
-        padding: '20px',
-        marginTop: '20px',
-      }}
-    >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-        <div>
-          <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#111827', margin: 0 }}>
-            Email notification preferences
-          </h3>
-          <p style={{ fontSize: '0.82rem', color: '#6b7280', marginTop: '4px' }}>
-            Choose which email notifications you want to receive from zJob.
-          </p>
+    <div>
+      {savedNotice && (
+        <div style={{ marginBottom: '8px', fontSize: '0.78rem', fontWeight: 600, color: '#047857' }}>
+          ✓ Saved
         </div>
-        {savedNotice && (
-          <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#047857' }}>✓ Saved</span>
-        )}
-      </div>
+      )}
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-        {items.map((item) => (
+      <div style={{ display: 'flex', flexDirection: 'column' }}>
+        {items.map((item, idx) => (
           <label
             key={item.key}
             style={{
@@ -113,9 +97,8 @@ export default function EmailNotificationSettings() {
               alignItems: 'center',
               justifyContent: 'space-between',
               gap: '16px',
-              padding: '12px',
-              borderRadius: '8px',
-              border: '1px solid #f3f4f6',
+              padding: '12px 0',
+              borderBottom: idx < items.length - 1 ? '1px solid #f1f5f9' : 'none',
               cursor: 'pointer',
             }}
           >
