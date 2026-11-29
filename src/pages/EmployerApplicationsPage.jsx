@@ -7,6 +7,7 @@ import { getEducationLevelLabel } from '../lib/profileHelpers'
 import { calculateJobSkillMatch } from '../lib/skillMatch'
 import { exportApplicantsToCsv } from '../lib/exportApplicantsCsv'
 import EducationFilterDropdown, { matchesSelectedEducation } from '../components/EducationFilterDropdown'
+import './employer.css'
 
 const DECISION_STAGES = ['interviu', 'acceptata', 'respinsa']
 const ALL_STAGES = ['noua', 'vizualizata', 'interviu', 'acceptata', 'respinsa']
@@ -83,6 +84,7 @@ export default function EmployerApplicationsPage() {
   const [availabilityFilter, setAvailabilityFilter] = useState('all')
   const [languageFilter, setLanguageFilter] = useState('all')
   const [cityFilter, setCityFilter] = useState('all')
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false)
   const [onlyWithLinks, setOnlyWithLinks] = useState(false)
   const [onlyWithCoverLetter, setOnlyWithCoverLetter] = useState(false)
   const [sortBy, setSortBy] = useState('match_desc')
@@ -456,14 +458,14 @@ export default function EmployerApplicationsPage() {
 
   if (loading) {
     return (
-      <div style={{ maxWidth: '1120px', margin: '0 auto', padding: '48px 24px', textAlign: 'center', color: '#6b7280', fontSize: '0.9rem' }}>
+      <div style={{ maxWidth: '1240px', margin: '0 auto', padding: '48px 24px', textAlign: 'center', color: '#6b7280', fontSize: '0.9rem' }}>
         {t('triage.loading', { defaultValue: 'Loading applications...' })}
       </div>
     )
   }
 
   return (
-    <div style={{ maxWidth: '1120px', margin: '0 auto', padding: '28px 24px 72px' }}>
+    <div style={{ maxWidth: '1240px', margin: '0 auto', padding: '24px 24px 72px' }}>
       {/* Header */}
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '16px', marginBottom: '20px' }}>
         <div>
@@ -501,59 +503,70 @@ export default function EmployerApplicationsPage() {
         )}
       </div>
 
-      {/* Statistici ATS despre aplicanți */}
+      {/* Statistici ATS despre aplicanți — bară unitară cu separatori de 1px */}
       <section
+        className="emp-kpi-strip emp-kpi-strip--4"
         aria-label={t('ats.stats_section', { defaultValue: 'Applicant statistics' })}
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
-          gap: '12px',
-          marginBottom: '16px',
-        }}
       >
-        <div style={statCardStyle}>
-          <div style={statLabelStyle}>{t('ats.stat_total', { defaultValue: 'Total candidates' })}</div>
-          <div style={statValueStyle}>{atsStats.total}</div>
-          <div style={statSubStyle}>
-            {t('ats.stat_new_breakdown', {
-              unreviewed: atsStats.counts.noua,
-              defaultValue: `${atsStats.counts.noua} unreviewed`,
-            })}
+        <div className="emp-kpi-strip__item">
+          <div className="emp-kpi-strip__top">
+            <span className="emp-kpi-strip__label">{t('ats.stat_total', { defaultValue: 'Total candidates' })}</span>
+          </div>
+          <div className="emp-kpi-strip__bottom">
+            <span className="emp-kpi-strip__value">{atsStats.total}</span>
+            <span className="emp-kpi-strip__sub">
+              {t('ats.stat_new_breakdown', {
+                unreviewed: atsStats.counts.noua,
+                defaultValue: `${atsStats.counts.noua} unreviewed`,
+              })}
+            </span>
           </div>
         </div>
 
-        <div style={statCardStyle}>
-          <div style={statLabelStyle}>{t('ats.stat_reviewed_rate', { defaultValue: 'Screening progress' })}</div>
-          <div style={statValueStyle}>{atsStats.reviewedPercent}%</div>
-          <div style={statSubStyle}>
-            {t('ats.stat_reviewed_sub', {
-              reviewed: atsStats.reviewedCount,
-              total: atsStats.total,
-              defaultValue: `${atsStats.reviewedCount} of ${atsStats.total} reviewed`,
-            })}
+        <div className="emp-kpi-strip__item">
+          <div className="emp-kpi-strip__top">
+            <span className="emp-kpi-strip__label">{t('ats.stat_reviewed_rate', { defaultValue: 'Screening progress' })}</span>
+          </div>
+          <div className="emp-kpi-strip__bottom">
+            <span className="emp-kpi-strip__value">{atsStats.reviewedPercent}%</span>
+            <span className="emp-kpi-strip__sub">
+              {t('ats.stat_reviewed_sub', {
+                reviewed: atsStats.reviewedCount,
+                total: atsStats.total,
+                defaultValue: `${atsStats.reviewedCount} of ${atsStats.total} reviewed`,
+              })}
+            </span>
           </div>
         </div>
 
-        <div style={statCardStyle}>
-          <div style={statLabelStyle}>{t('ats.stat_avg_match', { defaultValue: 'Avg. ATS skill match' })}</div>
-          <div style={statValueStyle}>{atsStats.avgMatch}%</div>
-          <div style={statSubStyle}>
-            {t('ats.stat_strong_matches', {
-              count: atsStats.strongMatches,
-              defaultValue: `${atsStats.strongMatches} strong matches (≥70%)`,
-            })}
+        <div className="emp-kpi-strip__item">
+          <div className="emp-kpi-strip__top">
+            <span className="emp-kpi-strip__label">{t('ats.stat_avg_match', { defaultValue: 'Avg. ATS skill match' })}</span>
+          </div>
+          <div className="emp-kpi-strip__bottom">
+            <span className="emp-kpi-strip__value">{atsStats.avgMatch}%</span>
+            <span className="emp-kpi-strip__sub">
+              {t('ats.stat_strong_matches', {
+                count: atsStats.strongMatches,
+                defaultValue: `${atsStats.strongMatches} strong matches (≥70%)`,
+              })}
+            </span>
           </div>
         </div>
 
-        <div style={statCardStyle}>
-          <div style={statLabelStyle}>{t('ats.stat_shortlisted', { defaultValue: 'Shortlisted pipeline' })}</div>
-          <div style={statValueStyle}>{atsStats.shortlisted}</div>
-          <div style={statSubStyle}>
-            {t('ats.stat_shortlisted_sub', {
-              interview: atsStats.counts.interviu,
-              accepted: atsStats.counts.acceptata,
-              defaultValue: `${atsStats.counts.interviu} interview · ${atsStats.counts.acceptata} accepted`,
-            })}
+        <div className="emp-kpi-strip__item">
+          <div className="emp-kpi-strip__top">
+            <span className="emp-kpi-strip__label">{t('ats.stat_shortlisted', { defaultValue: 'Shortlisted pipeline' })}</span>
+          </div>
+          <div className="emp-kpi-strip__bottom">
+            <span className="emp-kpi-strip__value">{atsStats.shortlisted}</span>
+            <span className="emp-kpi-strip__sub">
+              {t('ats.stat_shortlisted_sub', {
+                interview: atsStats.counts.interviu,
+                accepted: atsStats.counts.acceptata,
+                defaultValue: `${atsStats.counts.interviu} interview · ${atsStats.counts.acceptata} accepted`,
+              })}
+            </span>
           </div>
         </div>
       </section>
@@ -647,24 +660,58 @@ export default function EmployerApplicationsPage() {
             >
               ↓ Export CSV ({filteredApplications.length})
             </button>
+
+            <button
+              type="button"
+              aria-expanded={showAdvancedFilters}
+              onClick={() => setShowAdvancedFilters((v) => !v)}
+              style={{
+                ...compactSelectStyle,
+                borderColor: showAdvancedFilters ? '#059669' : '#d1d5db',
+                backgroundColor: showAdvancedFilters ? '#ecfdf5' : '#ffffff',
+                color: showAdvancedFilters ? '#047857' : '#374151',
+                fontWeight: 600,
+              }}
+            >
+              {t('ats.filters_btn', { defaultValue: 'Filters' })}
+              {(() => {
+                const activeCount =
+                  (minMatchFilter > 0 ? 1 : 0) +
+                  (experienceFilter !== 'all' ? 1 : 0) +
+                  (educationFilters.length > 0 ? 1 : 0) +
+                  (availabilityFilter !== 'all' ? 1 : 0) +
+                  (languageFilter !== 'all' ? 1 : 0) +
+                  (cityFilter !== 'all' ? 1 : 0) +
+                  (onlyWithLinks ? 1 : 0) +
+                  (onlyWithCoverLetter ? 1 : 0)
+                return activeCount > 0 ? ` (${activeCount})` : ''
+              })()}
+            </button>
           </div>
         </div>
 
-        {/* Rând 2: Căutare + 6 filtre ATS structurate */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(155px, 1fr))', gap: '8px' }}>
+        {/* Rând 2 compact: Căutare permanentă */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
           <input
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t('employerApplications.search_placeholder', { defaultValue: 'Search name, skill, role...' })}
             style={{
-              padding: '6px 10px',
-              borderRadius: '7px',
+              flex: '1 1 260px',
+              height: '36px',
+              padding: '6px 12px',
+              borderRadius: '8px',
               border: '1px solid #d1d5db',
-              fontSize: '0.8rem',
-              gridColumn: 'span 2',
+              fontSize: '0.84rem',
             }}
           />
+        </div>
+
+        {/* Filtre secundare (progressive disclosure) */}
+        {showAdvancedFilters && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', paddingTop: '10px', borderTop: '1px solid #f1f5f9' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '8px', alignItems: 'center' }}>
 
           <select
             value={minMatchFilter}
@@ -750,7 +797,9 @@ export default function EmployerApplicationsPage() {
             />
             <span>{t('ats.filter_has_cover_letter', { defaultValue: 'Includes cover letter' })}</span>
           </label>
-        </div>
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Lista compactă de aplicanți */}
@@ -981,9 +1030,9 @@ export default function EmployerApplicationsPage() {
                     </div>
                   </div>
 
-                  {/* Acțiuni decizie: Interview, Accepted, Rejected + See more */}
-                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                  {/* Acțiuni decizie: Segmented control (Interview / Accepted / Rejected) + See more */}
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px' }}>
+                    <div className="emp-seg-group" role="group" aria-label={t('ats.decision_stages', { defaultValue: 'Pipeline stage' })}>
                       {DECISION_STAGES.map((st) => {
                         const isCurrent = app.status === st
                         return (
@@ -998,16 +1047,7 @@ export default function EmployerApplicationsPage() {
                                 handleUpdateStatus(app.id, st)
                               }
                             }}
-                            style={{
-                              padding: '4px 10px',
-                              borderRadius: '6px',
-                              fontSize: '0.75rem',
-                              fontWeight: isCurrent ? 700 : 500,
-                              border: isCurrent ? '1.5px solid #059669' : '1px solid #d1d5db',
-                              backgroundColor: isCurrent ? '#ecfdf5' : '#ffffff',
-                              color: isCurrent ? '#047857' : '#374151',
-                              cursor: 'pointer',
-                            }}
+                            className={`emp-seg-btn${isCurrent ? ' emp-seg-btn--active' : ''}`}
                           >
                             {t(`triage.status_${st}`, { defaultValue: st })}
                           </button>

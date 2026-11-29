@@ -1573,6 +1573,7 @@
 }
 
 @media (min-width: 769px) {
+  .emp-page--jobs .emp-card,
   .emp-page--jobs .emp-table-wrap {
     overflow: visible;
   }
@@ -1636,4 +1637,165 @@
     width: 100%;
     justify-content: flex-end;
   }
+}
+
+/* Flat, hairline-divided KPI metric strip (replaces generic icon-in-box cards) */
+.emp-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  margin-bottom: 24px;
+  overflow: hidden;
+}
+
+.emp-kpi-strip__item {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 18px 22px;
+  border-right: 1px solid #f1f5f9;
+  text-decoration: none;
+  color: inherit;
+  transition: background-color 0.15s ease;
+}
+
+.emp-kpi-strip__item:last-child {
+  border-right: none;
+}
+
+.emp-kpi-strip__item--link:hover {
+  background: #f8fafc;
+}
+
+.emp-kpi-strip__item--link:focus-visible {
+  outline: 2px solid #059669;
+  outline-offset: -2px;
+}
+
+.emp-kpi-strip__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.emp-kpi-strip__label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #64748b;
+  letter-spacing: 0.01em;
+}
+
+.emp-kpi-strip__arrow {
+  font-size: 0.85rem;
+  color: #94a3b8;
+  transition: transform 0.15s ease, color 0.15s ease;
+}
+
+.emp-kpi-strip__item--link:hover .emp-kpi-strip__arrow {
+  color: #059669;
+  transform: translateX(2px);
+}
+
+.emp-kpi-strip__bottom {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.emp-kpi-strip__value {
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: #0f172a;
+  font-variant-numeric: tabular-nums;
+}
+
+.emp-kpi-strip__sub {
+  font-size: 0.8rem;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.emp-kpi-strip__badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+@media (max-width: 768px) {
+  .emp-kpi-strip {
+    grid-template-columns: 1fr;
+  }
+
+  .emp-kpi-strip__item {
+    border-right: none;
+    border-bottom: 1px solid #f1f5f9;
+    padding: 14px 18px;
+  }
+
+  .emp-kpi-strip__item:last-child {
+    border-bottom: none;
+  }
+}
+
+/* 4-column KPI strip & segmented pipeline control for EmployerApplicationsPage */
+.emp-kpi-strip--4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 900px) {
+  .emp-kpi-strip--4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .emp-kpi-strip--4 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.emp-seg-group {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #f8fafc;
+}
+
+.emp-seg-btn {
+  padding: 5px 10px;
+  border: none;
+  border-right: 1px solid #e2e8f0;
+  background: transparent;
+  color: #475569;
+  font-size: 0.76rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.emp-seg-btn:last-child {
+  border-right: none;
+}
+
+.emp-seg-btn:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.emp-seg-btn--active {
+  background: #ecfdf5;
+  color: #047857;
+  font-weight: 700;
 }

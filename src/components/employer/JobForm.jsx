@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
   EXPERIENCE_LEVEL_OPTIONS,
@@ -157,7 +158,7 @@ export default function JobForm({
                     onClick={() => onWorkModeChange(opt.value)}
                     className={`job-form-radio ${active ? 'job-form-radio--active' : ''}`}
                   >
-                    {t(opt.labelKey, { defaultValue: opt.fallback })}
+                    {t(opt.i18nKey, { defaultValue: opt.fallback })}
                   </button>
                 )
               })}
@@ -212,7 +213,7 @@ export default function JobForm({
               >
                 {JOB_TYPE_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
-                    {t(opt.labelKey, { defaultValue: opt.fallback })}
+                    {t(opt.i18nKey, { defaultValue: opt.fallback })}
                   </option>
                 ))}
               </select>
@@ -231,7 +232,7 @@ export default function JobForm({
               >
                 {EXPERIENCE_LEVEL_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
-                    {t(opt.labelKey, { defaultValue: opt.fallback })}
+                    {t(opt.i18nKey, { defaultValue: opt.fallback })}
                   </option>
                 ))}
               </select>
@@ -349,9 +350,9 @@ export default function JobForm({
         </div>
 
         <div className="job-form-actions">
-          <a href={cancelTo} className="emp-btn emp-btn--secondary">
+          <Link to={cancelTo} className="emp-btn emp-btn--secondary">
             {cancelLabel || t('common.cancel', { defaultValue: 'Cancel' })}
-          </a>
+          </Link>
           <button type="submit" disabled={submitting} className="emp-btn emp-btn--primary">
             {submitting
               ? t('common.saving', { defaultValue: 'Saving...' })

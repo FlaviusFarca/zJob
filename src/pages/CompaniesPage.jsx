@@ -16,6 +16,7 @@ export default function CompaniesPage() {
   const [companies, setCompanies] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [reloadTick, setReloadTick] = useState(0)
 
   useEffect(() => {
     if (!profile?.id) return
@@ -23,6 +24,7 @@ export default function CompaniesPage() {
 
     async function fetchCompanies() {
       setLoading(true)
+      setError('')
       try {
         const { data, error: fetchError } = await supabase
           .from('companies')
@@ -41,7 +43,7 @@ export default function CompaniesPage() {
 
     fetchCompanies()
     return () => { isMounted = false }
-  }, [profile?.id, t])
+  }, [profile?.id, t, reloadTick])
 
   const formatDate = (dateStr) => {
     if (!dateStr) return '—'
@@ -53,7 +55,7 @@ export default function CompaniesPage() {
   }
 
   return (
-    <div className="emp-page emp-page--narrow">
+    <div className="emp-page emp-page--jobs">
       <div className="emp-header">
         <div>
           <h1 className="emp-title">{t('companies.title')}</h1>
@@ -68,13 +70,28 @@ export default function CompaniesPage() {
 
       {error && (
         <div role="alert" className="emp-alert emp-alert--error">
-          {error}
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => setReloadTick((n) => n + 1)}
+            className="emp-btn emp-btn--secondary emp-btn--sm emp-alert__retry"
+          >
+            {t('common.retry', { defaultValue: 'Retry' })}
+          </button>
         </div>
       )}
 
       <div className="emp-card">
         {loading ? (
-          <div className="emp-empty">{t('companies.loading', { defaultValue: 'Loading...' })}</div>
+          <div className="emp-skeleton-list" aria-busy="true" aria-label={t('companies.loading', { defaultValue: 'Loading...' })}>
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="emp-skeleton-row">
+                <span className="emp-skeleton-avatar" />
+                <span className="emp-skeleton-line emp-skeleton-line--md" />
+                <span className="emp-skeleton-line emp-skeleton-line--sm" />
+              </div>
+            ))}
+          </div>
         ) : companies.length === 0 ? (
           <div className="emp-empty">
             <h2 className="emp-empty__title">{t('companies.empty_title')}</h2>
@@ -88,31 +105,33 @@ export default function CompaniesPage() {
             <table className="emp-table">
               <thead>
                 <tr>
-                  <th>{t('companies.col_company', { defaultValue: 'Company' })}</th>
-                  <th>{t('companies.col_cui', { defaultValue: 'Tax ID' })}</th>
-                  <th>{t('companies.col_status', { defaultValue: 'Status' })}</th>
-                  <th>{t('companies.col_created', { defaultValue: 'Added' })}</th>
-                  <th style={{ textAlign: 'right' }}>{t('companies.col_actions', { defaultValue: 'Actions' })}</th>
+                  <th scope="col">{t('companies.col_company', { defaultValue: 'Company' })}</th>
+                  <th scope="col">{t('companies.col_cui', { defaultValue: 'Tax ID' })}</th>
+                  <th scope="col">{t('companies.col_status', { defaultValue: 'Status' })}</th>
+                  <th scope="col">{t('companies.col_created', { defaultValue: 'Added' })}</th>
+                  <th scope="col" className="emp-table__th-actions">{t('companies.col_actions', { defaultValue: 'Actions' })}</th>
                 </tr>
               </thead>
               <tbody>
                 {companies.map((company) => (
                   <tr key={company.id}>
-                    <td>
+                    <td data-label={t('companies.col_company', { defaultValue: 'Company' })}>
                       <div className="emp-row__main">
                         <CompanyAvatar name={company.name} size="sm" />
                         <div className="emp-row__text">
-                          <div className="emp-row__title">{company.name}</div>
+                          <Link to={`/dashboard/company/${company.id}`} className="emp-row__title emp-row__title-link">
+                            {company.name}
+                          </Link>
                           {company.address && <div className="emp-row__meta">{company.address}</div>}
                         </div>
                       </div>
                     </td>
-                    <td>{company.cui || '—'}</td>
-                    <td>
+                    <td data-label={t('companies.col_cui', { defaultValue: 'Tax ID' })} className="emp-table__date">{company.cui || '—'}</td>
+                    <td data-label={t('companies.col_status', { defaultValue: 'Status' })}>
                       <CompanyStatusBadge status={company.status} />
                     </td>
-                    <td>{formatDate(company.created_at)}</td>
-                    <td>
+                    <td data-label={t('companies.col_created', { defaultValue: 'Added' })} className="emp-table__date">{formatDate(company.created_at)}</td>
+                    <td data-label={t('companies.col_actions', { defaultValue: 'Actions' })} className="emp-table__td-actions">
                       <div className="emp-table__actions">
                         <Link
                           to={`/dashboard/company/${company.id}`}
@@ -122,7 +141,7 @@ export default function CompaniesPage() {
                         </Link>
                         {(company.status === 'verified' || company.status === 'approved') && (
                           <Link
-                            to="/new"
+                            to={`/new?company_id=${company.id}`}
                             className="emp-btn emp-btn--primary emp-btn--sm"
                           >
                             {t('companies.post_job', { defaultValue: 'Post job' })}

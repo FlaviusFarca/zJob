@@ -402,89 +402,61 @@ export default function EmployerDashboardView({
       {renderCompanyBanners()}
       {renderErrorAlert()}
 
-      {/* KPI Summary Row — actionable metric cards */}
+      {/* KPI Summary Strip — flat, hairline-divided metric bar */}
       <section
-        className="emp-kpi-grid"
+        className="emp-kpi-strip"
         aria-label={t('employerDashboard.kpi_aria', { defaultValue: 'Key metrics' })}
       >
-        <Link to="/jobs" className="emp-kpi-card">
-          <div className="emp-kpi-card__left">
-            <span className="emp-kpi-card__icon emp-kpi-card__icon--green" aria-hidden="true">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="2" y="7" width="20" height="14" rx="2" />
-                <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16" />
-              </svg>
+        <Link to="/jobs" className="emp-kpi-strip__item emp-kpi-strip__item--link">
+          <div className="emp-kpi-strip__top">
+            <span className="emp-kpi-strip__label">
+              {t('employerDashboard.kpi_active_jobs', { defaultValue: 'Active jobs' })}
             </span>
-            <div className="emp-kpi-card__body">
-              <span className="emp-kpi-card__value">{loading ? '—' : stats.activeJobs}</span>
-              <span className="emp-kpi-card__meta">
-                {t('employerDashboard.kpi_active_jobs', { defaultValue: 'Active jobs' })}
-                {!loading && stats.totalJobs !== stats.activeJobs && (
-                  <>
-                    {' · '}
-                    {stats.pausedJobs > 0
-                      ? `${stats.pausedJobs} ${t('employerDashboard.paused_label', { defaultValue: 'paused' })}`
-                      : `${stats.totalJobs} ${t('employerDashboard.total_label', { defaultValue: 'total' })}`}
-                  </>
-                )}
-              </span>
-            </div>
+            <span className="emp-kpi-strip__arrow" aria-hidden="true">→</span>
           </div>
-          <span className="emp-kpi-card__arrow" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="9 18 15 12 9 6" />
-            </svg>
-          </span>
+          <div className="emp-kpi-strip__bottom">
+            <span className="emp-kpi-strip__value">{loading ? '—' : stats.activeJobs}</span>
+            {!loading && stats.totalJobs !== stats.activeJobs && (
+              <span className="emp-kpi-strip__sub">
+                {stats.pausedJobs > 0
+                  ? `${stats.pausedJobs} ${t('employerDashboard.paused_label', { defaultValue: 'paused' })}`
+                  : `${stats.totalJobs} ${t('employerDashboard.total_label', { defaultValue: 'total' })}`}
+              </span>
+            )}
+          </div>
         </Link>
 
-        <div className="emp-kpi-card emp-kpi-card--static">
-          <div className="emp-kpi-card__left">
-            <span className="emp-kpi-card__icon emp-kpi-card__icon--blue" aria-hidden="true">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                <circle cx="9" cy="7" r="4" />
-                <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-              </svg>
+        <div className="emp-kpi-strip__item">
+          <div className="emp-kpi-strip__top">
+            <span className="emp-kpi-strip__label">
+              {t('employerDashboard.kpi_applications', { defaultValue: 'Total applicants' })}
             </span>
-            <div className="emp-kpi-card__body">
-              <span className="emp-kpi-card__value">{loading ? '—' : stats.totalApplications}</span>
-              <span className="emp-kpi-card__meta">
-                {t('employerDashboard.kpi_applications', { defaultValue: 'Total applicants' })}
+          </div>
+          <div className="emp-kpi-strip__bottom">
+            <span className="emp-kpi-strip__value">{loading ? '—' : stats.totalApplications}</span>
+            {!loading && stats.newApplications > 0 && (
+              <span className="emp-kpi-strip__badge">
+                {stats.newApplications} {t('employerDashboard.new_label', { defaultValue: 'new' })}
               </span>
-            </div>
+            )}
           </div>
         </div>
 
-        <Link to="/dashboard/companies" className="emp-kpi-card">
-          <div className="emp-kpi-card__left">
-            <span
-              className={`emp-kpi-card__icon${pendingCompanies.length > 0 ? ' emp-kpi-card__icon--amber' : ''}`}
-              aria-hidden="true"
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <rect x="3" y="3" width="18" height="18" rx="2" />
-                <path d="M9 22V12h6v10" />
-              </svg>
+        <Link to="/dashboard/companies" className="emp-kpi-strip__item emp-kpi-strip__item--link">
+          <div className="emp-kpi-strip__top">
+            <span className="emp-kpi-strip__label">
+              {t('employerDashboard.kpi_companies', { defaultValue: 'Companies' })}
             </span>
-            <div className="emp-kpi-card__body">
-              <span className="emp-kpi-card__value">{companiesLoading ? '—' : companies.length}</span>
-              <span className="emp-kpi-card__meta">
-                {t('employerDashboard.kpi_companies', { defaultValue: 'Companies' })}
-                {!companiesLoading && !hasCompanyBanner && companies.length > 1 && (
-                  <>
-                    {' · '}
-                    {verifiedCompaniesCount} {t('employerDashboard.verified_label', { defaultValue: 'verified' })}
-                  </>
-                )}
-              </span>
-            </div>
+            <span className="emp-kpi-strip__arrow" aria-hidden="true">→</span>
           </div>
-          <span className="emp-kpi-card__arrow" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="9 18 15 12 9 6" />
-            </svg>
-          </span>
+          <div className="emp-kpi-strip__bottom">
+            <span className="emp-kpi-strip__value">{companiesLoading ? '—' : companies.length}</span>
+            {!companiesLoading && !hasCompanyBanner && companies.length > 1 && (
+              <span className="emp-kpi-strip__sub">
+                {verifiedCompaniesCount} {t('employerDashboard.verified_label', { defaultValue: 'verified' })}
+              </span>
+            )}
+          </div>
         </Link>
       </section>
 

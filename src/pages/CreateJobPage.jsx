@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../lib/AuthProvider'
 import { supabase } from '../lib/supabaseClient'
 import { useTranslation } from 'react-i18next'
@@ -41,6 +41,8 @@ export default function CreateJobPage() {
   const { profile } = useAuth()
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const requestedCompanyId = searchParams.get('company_id')
 
   const [myCompanies, setMyCompanies] = useState([])
   const [suggestedCompany, setSuggestedCompany] = useState(null)
@@ -116,10 +118,15 @@ export default function CreateJobPage() {
       setMyCompanies(list)
 
       if (list.length > 0) {
-        setForm((f) => ({
-          ...f,
-          company_id: list.some((c) => c.id === f.company_id) ? f.company_id : list[0].id,
-        }))
+        setForm((f) => {
+          const preferredId =
+            requestedCompanyId && list.some((c) => c.id === requestedCompanyId)
+              ? requestedCompanyId
+              : list.some((c) => c.id === f.company_id)
+                ? f.company_id
+                : list[0].id
+          return { ...f, company_id: preferredId }
+        })
       }
 
       if (domainMatchRes.data && !list.some((c) => c.id === domainMatchRes.data.id)) {
@@ -208,8 +215,17 @@ export default function CreateJobPage() {
 
   if (loading) {
     return (
-      <div className="emp-page">
-        <div className="emp-empty">{t('common.loading', { defaultValue: 'Loading...' })}</div>
+      <div className="emp-page emp-page--jobs">
+        <div className="emp-card">
+          <div className="emp-skeleton-list" aria-busy="true" aria-label={t('common.loading', { defaultValue: 'Loading...' })}>
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="emp-skeleton-row">
+                <span className="emp-skeleton-line emp-skeleton-line--lg" />
+                <span className="emp-skeleton-line emp-skeleton-line--xs" />
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     )
   }
@@ -244,7 +260,7 @@ export default function CreateJobPage() {
   }
 
   return (
-    <div className="emp-page">
+    <div className="emp-page emp-page--jobs">
       <header className="emp-header">
         <div>
           <h1 className="emp-title">{t('createJob.title', { defaultValue: 'Post a new job' })}</h1>
